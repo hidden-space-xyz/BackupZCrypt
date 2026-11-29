@@ -32,7 +32,7 @@ internal sealed class ChunkStore(
     /// stays bounded however many files are processed in parallel.
     /// </para>
     /// <para>
-    /// Chunks are deduplicated through <paramref name="storedChunks"/>, so a chunk already being
+    /// Chunks are deduplicated through the target's stored-chunk cache, so a chunk already being
     /// stored for this or another file is awaited instead of being encrypted and written a second
     /// time. The entry records the bytes actually read, so a file that grows or shrinks while it is
     /// read is captured consistently rather than failing the run.
@@ -41,9 +41,7 @@ internal sealed class ChunkStore(
     /// <param name="filePath">The absolute path of the file to read.</param>
     /// <param name="relativePath">The file's path relative to the backup root, as recorded in the manifest.</param>
     /// <param name="metadata">The file's metadata, read before its content and recorded in the entry.</param>
-    /// <param name="chunksDir">The directory encrypted chunk files are written into.</param>
-    /// <param name="cipher">The archive's chunk sealer and naming sub-key.</param>
-    /// <param name="storedChunks">The shared cache mapping a chunk hash to its in-flight or completed store operation.</param>
+    /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk slots and the record of the chunk files it wrote.</param>
     /// <param name="tracker">The progress tracker that is told about every chunk read.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -52,9 +50,7 @@ internal sealed class ChunkStore(
         string filePath,
         string relativePath,
         FileMetadata metadata,
-        string chunksDir,
-        ChunkCipherSet cipher,
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks,
+        ChunkTarget target,
         ChunkWriteContext context,
         ProgressTracker tracker,
         CancellationToken cancellationToken
@@ -95,15 +91,9 @@ internal sealed class ChunkStore(
                 pending.Add(
                     new PendingChunk(
                         chunkData.Length,
-                        Task.Run(() =>
-                            this.StoreChunkAsync(
-                                chunkData,
-                                chunksDir,
-                                cipher,
-                                storedChunks,
-                                context,
-                                cancellationToken
-                            )
+                        Task.Run(
+                            () => this.StoreChunkAsync(chunkData, target, context, cancellationToken),
+                            CancellationToken.None
                         )
                     )
                 );
@@ -154,17 +144,13 @@ internal sealed class ChunkStore(
     /// encryption of its chunks run in parallel.
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk, owned by this call.</param>
-    /// <param name="chunksDir">The directory encrypted chunk files are written into.</param>
-    /// <param name="cipher">The archive's chunk sealer and naming sub-key.</param>
-    /// <param name="storedChunks">The shared cache mapping a chunk hash to its in-flight or completed store operation.</param>
+    /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk slots and the record of the chunk files it wrote.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The Base64-encoded content hash of the chunk.</returns>
     private async Task<string> StoreChunkAsync(
         ReadOnlyMemory<byte> chunkData,
-        string chunksDir,
-        ChunkCipherSet cipher,
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks,
+        ChunkTarget target,
         ChunkWriteContext context,
         CancellationToken cancellationToken
     )
@@ -177,7 +163,11 @@ internal sealed class ChunkStore(
 
             chunkHash = SHA256.HashData(chunkData.Span);
             var chunkHashB64 = Convert.ToBase64String(chunkHash);
-            var chunkFilePath = BackupLayout.ChunkFilePath(chunksDir, cipher.NamingKey, chunkHash);
+            var chunkFilePath = BackupLayout.ChunkFilePath(
+                target.ChunksDir,
+                target.Cipher.NamingKey,
+                chunkHash
+            );
             var ownedHash = chunkHash;
 
             var chunkOperation = new Lazy<Task>(
@@ -186,15 +176,15 @@ internal sealed class ChunkStore(
                         chunkData,
                         ownedHash,
                         chunkFilePath,
-                        cipher.Sealer,
+                        target.Cipher.Sealer,
                         cancellationToken
                     ),
                 LazyThreadSafetyMode.ExecutionAndPublication
             );
 
-            var storedChunk = storedChunks.GetOrAdd(chunkHashB64, chunkOperation);
+            var storedChunk = target.StoredChunks.GetOrAdd(chunkHashB64, chunkOperation);
 
-            await AwaitStoredChunkAsync(chunkHashB64, storedChunk, chunkOperation, storedChunks)
+            await AwaitStoredChunkAsync(chunkHashB64, storedChunk, chunkOperation, target.StoredChunks)
                 .ConfigureAwait(false);
 
             if (ReferenceEquals(storedChunk, chunkOperation))

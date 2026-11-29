@@ -45,7 +45,7 @@ public sealed class BackupRestoreRoundtripTests
     /// <returns>One case per encryption, compression, and key-derivation combination under test.</returns>
     public static TheoryData<EncryptionAlgorithm, CompressionMode, KeyDerivationAlgorithm> Configs()
     {
-        TheoryData<EncryptionAlgorithm, CompressionMode, KeyDerivationAlgorithm> configs = new();
+        TheoryData<EncryptionAlgorithm, CompressionMode, KeyDerivationAlgorithm> configs = [];
 
         foreach (var encryption in Enum.GetValues<EncryptionAlgorithm>())
         {

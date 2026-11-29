@@ -48,7 +48,7 @@ internal sealed class BackupRequestValidator(
     /// The source walk done for a request, kept for as long as the request object lives so the
     /// error and warning passes over the same request walk the tree once.
     /// </summary>
-    private static readonly ConditionalWeakTable<BackupRequest, CachedScan> ScanCache = new();
+    private static readonly ConditionalWeakTable<BackupRequest, CachedScan> ScanCache = [];
 
     /// <summary>
     /// Analyzes a request for blocking errors such as invalid or missing paths, password problems,

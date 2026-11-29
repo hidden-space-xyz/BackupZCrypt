@@ -57,14 +57,27 @@ public sealed class EncryptionStrategyTests
     ];
 
     /// <summary>
-    /// Gets every production AEAD cipher as a one-parameter theory case, so all of them satisfy the
-    /// same contract.
+    /// Gets the algorithm of every production AEAD cipher as a one-parameter theory case, so all of
+    /// them satisfy the same contract.
     /// </summary>
     /// <remarks>
-    /// A member data source has to be public and static for xUnit to reach it; it only wraps
-    /// <see cref="RealCiphers"/>, which stays private for the one test that walks the ciphers itself.
+    /// A member data source has to be public and static for xUnit to reach it; it only lists the
+    /// algorithms of <see cref="RealCiphers"/>, which stays private for the one test that walks the
+    /// ciphers itself. Each case carries the algorithm rather than the strategy, so the runner can
+    /// serialize it and report every cipher as its own row.
     /// </remarks>
-    public static TheoryData<IEncryptionAlgorithmStrategy> RealCipherCases => new(RealCiphers());
+    public static TheoryData<EncryptionAlgorithm> RealCipherCases =>
+        [.. RealCiphers().Select(static cipher => cipher.Id)];
+
+    /// <summary>
+    /// Creates the production cipher that implements an algorithm.
+    /// </summary>
+    /// <param name="algorithm">The algorithm a theory case names.</param>
+    /// <returns>A fresh instance of the cipher.</returns>
+    private static IEncryptionAlgorithmStrategy CipherFor(EncryptionAlgorithm algorithm)
+    {
+        return RealCiphers().Single(cipher => cipher.Id == algorithm);
+    }
 
     /// <summary>
     /// Supplies every production AEAD cipher as a test case so all of them satisfy the same contract.
@@ -97,8 +110,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Roundtrip_RecoversPlaintext_AcrossSizes(IEncryptionAlgorithmStrategy cipher)
+    internal void Roundtrip_RecoversPlaintext_AcrossSizes(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         int[] sizes = [0, 1, 1024, 64 * 1024];
 
         foreach (var plaintext in sizes.Select(size => RandomBytes(size, seed: 1000 + size)))
@@ -112,8 +127,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Ciphertext_AppendsTag_AndDiffersFromPlaintext(IEncryptionAlgorithmStrategy cipher)
+    internal void Ciphertext_AppendsTag_AndDiffersFromPlaintext(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(1024, seed: 7);
 
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
@@ -126,8 +143,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Decrypt_WithWrongKey_Throws(IEncryptionAlgorithmStrategy cipher)
+    internal void Decrypt_WithWrongKey_Throws(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(512, seed: 11);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
 
@@ -141,8 +160,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void EncryptAndDecrypt_WithAKeyOfAnUnsupportedSize_Throw(IEncryptionAlgorithmStrategy cipher)
+    internal void EncryptAndDecrypt_WithAKeyOfAnUnsupportedSize_Throw(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(64, seed: 13);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
         var shortKey = Key[..7];
@@ -155,8 +176,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Decrypt_WithWrongNonce_Throws(IEncryptionAlgorithmStrategy cipher)
+    internal void Decrypt_WithWrongNonce_Throws(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(512, seed: 12);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
 
@@ -170,8 +193,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Decrypt_WithWrongAssociatedData_Throws(IEncryptionAlgorithmStrategy cipher)
+    internal void Decrypt_WithWrongAssociatedData_Throws(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(512, seed: 13);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
 
@@ -185,8 +210,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Decrypt_WithTamperedCiphertext_Throws(IEncryptionAlgorithmStrategy cipher)
+    internal void Decrypt_WithTamperedCiphertext_Throws(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(512, seed: 14);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
 
@@ -200,9 +227,11 @@ public sealed class EncryptionStrategyTests
     [Theory]
     [MemberData(nameof(RealCipherCases))]
     internal void Encrypt_WithDifferentNonce_ProducesDifferentCiphertext(
-        IEncryptionAlgorithmStrategy cipher
+        EncryptionAlgorithm algorithm
     )
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(1024, seed: 15);
 
         var first = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
@@ -217,9 +246,11 @@ public sealed class EncryptionStrategyTests
     [Theory]
     [MemberData(nameof(RealCipherCases))]
     internal void Decrypt_CiphertextShorterThanTag_ThrowsAtTheLengthBoundary(
-        IEncryptionAlgorithmStrategy cipher
+        EncryptionAlgorithm algorithm
     )
     {
+        var cipher = CipherFor(algorithm);
+
         var tagOnly = cipher.EncryptChunk([], Key, Nonce, AssociatedData);
 
         Assert.Multiple(
@@ -237,9 +268,11 @@ public sealed class EncryptionStrategyTests
     [Theory]
     [MemberData(nameof(RealCipherCases))]
     internal void Decrypt_TamperedTagOrTruncatedBody_ThrowsForEveryMutation(
-        IEncryptionAlgorithmStrategy cipher
+        EncryptionAlgorithm algorithm
     )
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(512, seed: 31);
         var ciphertext = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);
 
@@ -269,8 +302,10 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void Encrypt_EmptyNonce_ThrowsArgumentException(IEncryptionAlgorithmStrategy cipher)
+    internal void Encrypt_EmptyNonce_ThrowsArgumentException(EncryptionAlgorithm algorithm)
     {
+        var cipher = CipherFor(algorithm);
+
         _ = Assert.ThrowsAny<ArgumentException>(
             () => cipher.EncryptChunk(RandomBytes(64, seed: 51), Key, [], AssociatedData)
         );
@@ -279,9 +314,11 @@ public sealed class EncryptionStrategyTests
     [Theory]
     [MemberData(nameof(RealCipherCases))]
     internal void EncryptAndDecrypt_UndersizedKey_ThrowInsteadOfPaddingTheKey(
-        IEncryptionAlgorithmStrategy cipher
+        EncryptionAlgorithm algorithm
     )
     {
+        var cipher = CipherFor(algorithm);
+
         var undersizedKey = new byte[(EncryptionConstants.KeySize / 8) - 1];
 
         Assert.Multiple(
@@ -303,9 +340,11 @@ public sealed class EncryptionStrategyTests
     [Theory]
     [MemberData(nameof(RealCipherCases))]
     internal void Encrypt_SameKeyNonceAndPlaintext_ProducesIdenticalCiphertext(
-        IEncryptionAlgorithmStrategy cipher
+        EncryptionAlgorithm algorithm
     )
     {
+        var cipher = CipherFor(algorithm);
+
         var plaintext = RandomBytes(1024, seed: 71);
 
         var first = cipher.EncryptChunk(plaintext, Key, Nonce, AssociatedData);

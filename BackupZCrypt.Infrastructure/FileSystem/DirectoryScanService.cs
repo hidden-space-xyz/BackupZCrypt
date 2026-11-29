@@ -111,7 +111,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
             {
                 var fullPath = entry.ToFullPath();
                 var isLink =
-                    entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && IsLink(fullPath, entry.IsDirectory);
+                    entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && IsLinkReparsePoint(fullPath, entry.IsDirectory);
 
                 return new ScannedEntry(fullPath, entry.IsDirectory, isLink);
             },
@@ -134,7 +134,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
     /// <param name="fullPath">The full path of the reparse point.</param>
     /// <param name="isDirectory">Whether the entry is a folder.</param>
     /// <returns><see langword="true"/> when the entry links to another location.</returns>
-    private static bool IsLink(string fullPath, bool isDirectory)
+    private static bool IsLinkReparsePoint(string fullPath, bool isDirectory)
     {
         try
         {

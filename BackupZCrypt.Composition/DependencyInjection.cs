@@ -83,6 +83,7 @@ public static class DependencyInjection
         _ = services.AddSingleton<ISystemStorageService, SystemStorageService>();
         _ = services.AddSingleton<ISettingsService, SettingsService>();
 
+        _ = services.AddSingleton<ArchiveCipherFactory>();
         _ = services.AddSingleton<ChunkStore>();
         _ = services.AddSingleton<BackupOpener>();
         _ = services.AddSingleton<BackupWriter>();

@@ -34,7 +34,7 @@ public static class ManifestPathPolicy
     /// The characters Windows refuses inside a file or folder name.
     /// </summary>
     private static readonly SearchValues<char> WindowsInvalidFileNameChars =
-        SearchValues.Create(['<', '>', ':', '"', '|', '?', '*', '\\']);
+        SearchValues.Create('<', '>', ':', '"', '|', '?', '*', '\\');
 
     /// <summary>
     /// Device names Windows resolves specially even when they carry an extension.

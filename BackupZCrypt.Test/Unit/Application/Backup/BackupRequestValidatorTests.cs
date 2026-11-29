@@ -576,7 +576,7 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Theory]
-    [MemberData(nameof(SourceListingFailureCases))]
+    [MemberData(nameof(SourceListingFailureCases), DisableDiscoveryEnumeration = true)]
     internal async Task AnalyzeErrors_SourceListingThrows_ReportsTheMatchingAccessError(
         Exception thrown,
         MessageCode expectedCode,

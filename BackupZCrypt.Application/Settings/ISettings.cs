@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace BackupZCrypt.Application.Settings;
 
 /// <summary>
@@ -16,5 +18,11 @@ public interface ISettings<TSelf>
     /// <summary>
     /// Gets the file name (without directory) under which this settings type is stored.
     /// </summary>
+    [SuppressMessage(
+        "Minor Code Smell",
+        "S2743:Static fields should not be used in generic types",
+        Justification = "A static abstract interface member holds no shared state: every settings "
+            + "type implements its own file name, which is exactly what the pattern relies on."
+    )]
     public static abstract string FileName { get; }
 }

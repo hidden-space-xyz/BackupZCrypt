@@ -5,7 +5,7 @@ namespace BackupZCrypt.Domain.Algorithms;
 /// archive records and what the application looks it up by.
 /// </summary>
 /// <typeparam name="TId">The enum whose members name the implementations of this strategy family.</typeparam>
-public interface IAlgorithmStrategy<TId>
+public interface IAlgorithmStrategy<out TId>
     where TId : struct, Enum
 {
     /// <summary>

@@ -43,7 +43,7 @@ public sealed class FailureReasonTests
     }
 
     [Theory]
-    [MemberData(nameof(MappedExceptions))]
+    [MemberData(nameof(MappedExceptions), DisableDiscoveryEnumeration = true)]
     internal void From_KnownFailure_MapsToItsReason(Exception exception, MessageCode expected)
     {
         Assert.Equal(expected, FailureReason.From(exception).Code);

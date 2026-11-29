@@ -13,6 +13,11 @@ namespace BackupZCrypt.Desktop.Assets;
 internal static class Icons
 {
     /// <summary>
+    /// The solid radius-10 disc centered on the grid that the circular icons cut their glyphs out of.
+    /// </summary>
+    private const string Disc = "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z ";
+
+    /// <summary>
     /// Gets the create-backup icon: a shield silhouette (straight shoulders, Bezier-tapered tip) with a
     /// padlock cut out of it, built from a half-ring shackle over a rounded-rectangle body.
     /// </summary>
@@ -64,7 +69,7 @@ internal static class Icons
     /// 2.2px-wide rounded-cap stem.
     /// </summary>
     public static StreamGeometry Info { get; } = StreamGeometry.Parse(
-        "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z " +
+        Disc +
         "M13.4,7.7 A1.4,1.4 0 1 1 10.6,7.7 A1.4,1.4 0 1 1 13.4,7.7 Z " +
         "M10.9,11.7 A1.1,1.1 0 0 1 13.1,11.7 V15.9 A1.1,1.1 0 0 1 10.9,15.9 Z");
 
@@ -120,7 +125,7 @@ internal static class Icons
     /// tips 4.6 from the center along the diagonals).
     /// </summary>
     public static StreamGeometry ErrorCircle { get; } = StreamGeometry.Parse(
-        "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z " +
+        Disc +
         "M9.53,7.97 L12,10.44 L14.47,7.97 L16.03,9.53 L13.56,12 L16.03,14.47 L14.47,16.03 L12,13.56 " +
         "L9.53,16.03 L7.97,14.47 L10.44,12 L7.97,9.53 Z");
 
@@ -129,7 +134,7 @@ internal static class Icons
     /// <see cref="ShieldCheck"/> cut out, optically centered in the disc.
     /// </summary>
     public static StreamGeometry CheckCircle { get; } = StreamGeometry.Parse(
-        "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z " +
+        Disc +
         "M7.4,12.2 L8.8,10.8 L10.8,12.8 L15.2,8.4 L16.6,9.8 L10.8,15.6 Z");
 
     /// <summary>
@@ -176,7 +181,7 @@ internal static class Icons
     /// hands at twelve and three o'clock, 1.8px wide with rounded ends.
     /// </summary>
     public static StreamGeometry Clock { get; } = StreamGeometry.Parse(
-        "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z " +
+        Disc +
         "M11.1,6.6 A0.9,0.9 0 0 1 12.9,6.6 V11.1 H15.9 A0.9,0.9 0 0 1 15.9,12.9 H12 A0.9,0.9 0 0 1 11.1,12 Z");
 
     /// <summary>

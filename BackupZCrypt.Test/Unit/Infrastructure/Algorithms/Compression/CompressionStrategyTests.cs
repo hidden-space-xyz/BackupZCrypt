@@ -1,4 +1,5 @@
 using BackupZCrypt.Application.Algorithms;
+using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 
 namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.Compression;
@@ -27,13 +28,24 @@ namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.Compression;
 public sealed class CompressionStrategyTests
 {
     /// <summary>
-    /// Supplies every Zstandard level as a theory case so each behaves identically from the caller's
-    /// view. Public because <c>[MemberData]</c> sources have to be publicly reachable.
+    /// Supplies the mode of every Zstandard level as a theory case so each behaves identically from
+    /// the caller's view. Public because <c>[MemberData]</c> sources have to be publicly reachable;
+    /// each case carries the mode rather than the strategy so the runner can serialize it.
     /// </summary>
     /// <returns>One theory case per supported compression level.</returns>
-    public static TheoryData<ICompressionStrategy> Levels()
+    public static TheoryData<CompressionMode> Levels()
     {
-        return new(CreateLevels());
+        return [.. CreateLevels().Select(static strategy => strategy.Id)];
+    }
+
+    /// <summary>
+    /// Creates the strategy that implements a compression mode.
+    /// </summary>
+    /// <param name="mode">The mode a theory case names.</param>
+    /// <returns>A fresh instance of the strategy.</returns>
+    private static ICompressionStrategy LevelFor(CompressionMode mode)
+    {
+        return CreateLevels().Single(strategy => strategy.Id == mode);
     }
 
     /// <summary>
@@ -149,8 +161,10 @@ public sealed class CompressionStrategyTests
 
     [Theory]
     [MemberData(nameof(Levels))]
-    internal async Task Roundtrip_RecoversCompressibleData(ICompressionStrategy strategy)
+    internal async Task Roundtrip_RecoversCompressibleData(CompressionMode mode)
     {
+        var strategy = LevelFor(mode);
+
         var original = CompressiblePattern(200 * 1024);
 
         var compressed = await CompressToBytesAsync(strategy, original);
@@ -162,9 +176,11 @@ public sealed class CompressionStrategyTests
     [Theory]
     [MemberData(nameof(Levels))]
     internal async Task Roundtrip_IncompressibleData_RecoversItWithBoundedExpansion(
-        ICompressionStrategy strategy
+        CompressionMode mode
     )
     {
+        var strategy = LevelFor(mode);
+
         var original = RandomBytes(64 * 1024, seed: 2024);
 
         var compressed = await CompressToBytesAsync(strategy, original);
@@ -185,8 +201,10 @@ public sealed class CompressionStrategyTests
 
     [Theory]
     [MemberData(nameof(Levels))]
-    internal async Task Compress_ShrinksCompressibleInput(ICompressionStrategy strategy)
+    internal async Task Compress_ShrinksCompressibleInput(CompressionMode mode)
     {
+        var strategy = LevelFor(mode);
+
         var original = CompressiblePattern(200 * 1024);
 
         var compressed = await CompressToBytesAsync(strategy, original);

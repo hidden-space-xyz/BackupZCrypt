@@ -1,0 +1,51 @@
+using BackupZCrypt.Application.Algorithms;
+using BackupZCrypt.Domain.Algorithms;
+using BackupZCrypt.Domain.Archive;
+
+namespace BackupZCrypt.Application.Engine;
+
+/// <summary>
+/// Resolves the algorithms an archive names into what its operations encrypt and decrypt with: the
+/// key schedule derived from the password, and the chunk sealer and naming sub-key built from it.
+/// </summary>
+/// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
+/// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
+/// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
+internal sealed class ArchiveCipherFactory(
+    IStrategyRegistry<CompressionMode, ICompressionStrategy> compressionStrategies,
+    IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
+    IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
+)
+{
+    /// <summary>
+    /// Derives an archive's key schedule from its password and master salt.
+    /// </summary>
+    /// <param name="password">The password as the user typed it.</param>
+    /// <param name="masterSalt">The archive's master salt.</param>
+    /// <param name="algorithm">The key derivation function the archive names.</param>
+    /// <returns>The key schedule, owned and disposed of by the caller.</returns>
+    internal ArchiveKeys DeriveKeys(string password, byte[] masterSalt, KeyDerivationAlgorithm algorithm)
+    {
+        return ArchiveKeys.Derive(password, masterSalt, keyDerivationStrategies.Resolve(algorithm));
+    }
+
+    /// <summary>
+    /// Builds the chunk sealer and naming sub-key of an archive from its key schedule.
+    /// </summary>
+    /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
+    /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
+    /// <param name="compression">The compression applied to the archive's chunks before encryption.</param>
+    /// <returns>The set sharing the caller's key arrays.</returns>
+    internal ChunkCipherSet CreateChunkCipher(
+        ArchiveKeys keys,
+        EncryptionAlgorithm algorithm,
+        CompressionMode compression
+    )
+    {
+        return ChunkCipherSet.For(
+            keys,
+            encryptionStrategies.Resolve(algorithm),
+            compressionStrategies.ResolveOrNull(compression)
+        );
+    }
+}

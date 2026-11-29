@@ -56,7 +56,7 @@ public sealed class LayerDependencyTests
     /// Gets the projects under the dependency rules, as the theory data that runs the reference
     /// check once per project.
     /// </summary>
-    public static TheoryData<string> Projects => new(AllowedProjectReferences.Keys);
+    public static TheoryData<string> Projects => [.. AllowedProjectReferences.Keys];
 
     [Theory]
     [MemberData(nameof(Projects))]

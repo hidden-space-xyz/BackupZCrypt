@@ -26,7 +26,7 @@ internal static class PathNormalizationHelper
     /// The characters Windows refuses in a path once its root has been removed.
     /// </summary>
     private static readonly SearchValues<char> WindowsInvalidPathChars =
-        SearchValues.Create(['<', '>', ':', '"', '|', '?', '*']);
+        SearchValues.Create('<', '>', ':', '"', '|', '?', '*');
 
     /// <summary>
     /// Attempts to expand and resolve a raw path to its absolute form.

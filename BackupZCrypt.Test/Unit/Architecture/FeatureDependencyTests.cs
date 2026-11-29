@@ -108,12 +108,12 @@ public sealed class FeatureDependencyTests
     /// Gets the Application features under the rules, as the theory data that runs the check once
     /// per feature.
     /// </summary>
-    public static TheoryData<string> Features => new(FeatureReferences.Keys);
+    public static TheoryData<string> Features => [.. FeatureReferences.Keys];
 
     /// <summary>
     /// Gets the outer projects under the rules, as the theory data that runs the check once per project.
     /// </summary>
-    public static TheoryData<string> OuterProjects => new(OuterReferences.Keys);
+    public static TheoryData<string> OuterProjects => [.. OuterReferences.Keys];
 
     [Theory]
     [MemberData(nameof(Features))]

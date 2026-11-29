@@ -153,7 +153,14 @@ public sealed class BackupOpenerTests
     /// <returns>The opened backup, or the error explaining why it could not be opened.</returns>
     private Task<(OpenedBackup? Backup, LocalizableMessage? Error)> OpenAsync()
     {
-        BackupOpener opener = new(this.manifestService, CreateKeyDerivations());
+        BackupOpener opener = new(
+            this.manifestService,
+            new ArchiveCipherFactory(
+                Substitute.For<IStrategyRegistry<CompressionMode, ICompressionStrategy>>(),
+                Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>(),
+                CreateKeyDerivations()
+            )
+        );
 
         return opener.OpenAsync(
             BackupRoot,

@@ -227,15 +227,27 @@ internal sealed class FileOperationsService : IFileOperationsService
         }
         catch
         {
-            try
-            {
-                File.Delete(tempPath);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-            }
-
+            _ = TryDeleteTemporaryFile(tempPath);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Deletes the temporary file a failed write left behind, without letting a failure to delete it
+    /// replace the exception that failed the write.
+    /// </summary>
+    /// <param name="tempPath">The temporary file to delete.</param>
+    /// <returns><see langword="true"/> if the file is gone; otherwise, <see langword="false"/>.</returns>
+    private static bool TryDeleteTemporaryFile(string tempPath)
+    {
+        try
+        {
+            File.Delete(tempPath);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return false;
         }
     }
 

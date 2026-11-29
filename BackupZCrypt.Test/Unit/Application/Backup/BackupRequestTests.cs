@@ -22,8 +22,8 @@ public sealed class BackupRequestTests
     /// <returns>The requests to format.</returns>
     public static TheoryData<object> EveryRequest()
     {
-        return new TheoryData<object>
-        {
+        return
+        [
             new CreateBackupRequest(
                 "source",
                 "archive",
@@ -35,11 +35,11 @@ public sealed class BackupRequestTests
             new UpdateBackupRequest("source", "archive", Secret),
             new RestoreBackupRequest("archive", "restored", Secret),
             new VerifyBackupRequest("archive", Secret),
-        };
+        ];
     }
 
     [Theory]
-    [MemberData(nameof(EveryRequest))]
+    [MemberData(nameof(EveryRequest), DisableDiscoveryEnumeration = true)]
     internal void ToString_OfEveryRequest_RedactsThePasswordButKeepsThePaths(object request)
     {
         var text = request.ToString()!;

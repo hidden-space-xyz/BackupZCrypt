@@ -67,11 +67,9 @@ public sealed class PageViewsTests
                     .Select(static a => a.Name)
                     .ToArray();
 
-                await HeadlessUi.WaitUntilAsync(() =>
-                {
-                    var shown = window.GetLogicalDescendants().OfType<TextBlock>().Select(static t => t.Text).ToHashSet();
-                    return names.All(shown.Contains);
-                });
+                await HeadlessUi.WaitUntilAsync(() => names.All(TextsShownIn(window).Contains));
+
+                Assert.All(names, name => Assert.Contains(name, TextsShownIn(window)));
             }
             finally
             {
@@ -127,5 +125,15 @@ public sealed class PageViewsTests
                 window.Close();
             }
         });
+    }
+
+    /// <summary>
+    /// Collects the text of every text block below a control.
+    /// </summary>
+    /// <param name="root">The control whose descendants are read.</param>
+    /// <returns>The texts shown.</returns>
+    private static HashSet<string?> TextsShownIn(ILogical root)
+    {
+        return [.. root.GetLogicalDescendants().OfType<TextBlock>().Select(static t => t.Text)];
     }
 }

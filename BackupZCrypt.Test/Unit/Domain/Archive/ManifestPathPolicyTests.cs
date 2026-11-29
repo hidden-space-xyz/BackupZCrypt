@@ -20,8 +20,8 @@ public sealed class ManifestPathPolicyTests
     /// <returns>One rejected path per case.</returns>
     public static TheoryData<string> RejectedPaths()
     {
-        return new()
-        {
+        return
+        [
             string.Empty,
             "   ",
             "../escape.txt",
@@ -40,7 +40,7 @@ public sealed class ManifestPathPolicyTests
             "docs\\notes.md",
             "broken\uD800surrogate.txt",
             "café.txt",
-        };
+        ];
     }
 
     /// <summary>
@@ -49,8 +49,8 @@ public sealed class ManifestPathPolicyTests
     /// <returns>One Windows-incompatible path per case.</returns>
     public static TheoryData<string> WindowsIncompatiblePaths()
     {
-        return new()
-        {
+        return
+        [
             "CON",
             "CON .txt",
             "aux.txt",
@@ -66,7 +66,7 @@ public sealed class ManifestPathPolicyTests
             "quote\"d",
             "tab\tname",
             "C:/drive-qualified.txt",
-        };
+        ];
     }
 
     [Theory]

@@ -45,7 +45,7 @@ public sealed class PasswordStrengthFormatterTests
     /// <summary>
     /// Gets every defined strength, so that adding a member to the enum adds a case here automatically.
     /// </summary>
-    public static TheoryData<PasswordStrength> DefinedStrengths => new(Enum.GetValues<PasswordStrength>());
+    public static TheoryData<PasswordStrength> DefinedStrengths => [.. Enum.GetValues<PasswordStrength>()];
 
     [Theory]
     [MemberData(nameof(DefinedStrengths))]

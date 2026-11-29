@@ -2,10 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 
-using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.FileSystem;
-using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Application.Engine;
@@ -15,14 +13,12 @@ namespace BackupZCrypt.Application.Engine;
 /// writing anything, decrypting and reassembling chunks in parallel and checking every file against
 /// its manifest entry.
 /// </summary>
-/// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
-/// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
+/// <param name="cipherFactory">The factory of the chunk cipher an archive is read with.</param>
 /// <param name="fileOperationsService">The service used to read chunks and write restored files.</param>
 /// <param name="fileMetadataService">The service used to restore file metadata.</param>
 /// <param name="backupOpener">The opener of the backup being read.</param>
 internal sealed class BackupRestorer(
-    IStrategyRegistry<CompressionMode, ICompressionStrategy> compressionStrategies,
-    IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
+    ArchiveCipherFactory cipherFactory,
     IFileOperationsService fileOperationsService,
     IFileMetadataService fileMetadataService,
     BackupOpener backupOpener
@@ -476,10 +472,10 @@ internal sealed class BackupRestorer(
         return new ChunkReader(
             fileOperationsService,
             Path.Join(backupRoot, BackupConstants.ChunksDirectoryName),
-            ChunkCipherSet.For(
+            cipherFactory.CreateChunkCipher(
                 backup.Keys,
-                encryptionStrategies.Resolve(backup.Manifest.Header.EncryptionAlgorithm),
-                compressionStrategies.ResolveOrNull(backup.Manifest.Header.Compression)
+                backup.Manifest.Header.EncryptionAlgorithm,
+                backup.Manifest.Header.Compression
             )
         );
     }

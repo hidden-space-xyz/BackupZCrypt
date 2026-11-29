@@ -105,8 +105,11 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// </summary>
     /// <param name="text">The secret that was copied.</param>
     /// <param name="cancellationToken">A token cancelled when another secret is copied.</param>
-    /// <returns>A task that completes once the clipboard has been checked.</returns>
-    private async Task ClearLaterAsync(string text, CancellationToken cancellationToken)
+    /// <returns>
+    /// A task that resolves to <see langword="true"/> once the clipboard has been checked, or to
+    /// <see langword="false"/> when the clear was cancelled first.
+    /// </returns>
+    private async Task<bool> ClearLaterAsync(string text, CancellationToken cancellationToken)
     {
         try
         {
@@ -122,10 +125,12 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
                     await clipboard.ClearAsync();
                 }
             });
+
+            return true;
         }
         catch (OperationCanceledException)
         {
-            return;
+            return false;
         }
     }
 

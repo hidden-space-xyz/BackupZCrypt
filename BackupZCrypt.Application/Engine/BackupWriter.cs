@@ -2,11 +2,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 
-using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Application.Manifest;
-using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Application.Engine;
@@ -17,9 +15,7 @@ namespace BackupZCrypt.Application.Engine;
 /// optionally compressed, and individually encrypted with per-chunk nonces, and the manifest that
 /// lists them is published only once every chunk is on disk.
 /// </summary>
-/// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
-/// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
-/// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
+/// <param name="cipherFactory">The factory of the key schedule and chunk cipher an archive is written with.</param>
 /// <param name="fileOperationsService">The service used to measure source files.</param>
 /// <param name="directoryScanService">The service used to walk the source tree.</param>
 /// <param name="fileMetadataService">The service used to read file metadata.</param>
@@ -27,9 +23,7 @@ namespace BackupZCrypt.Application.Engine;
 /// <param name="chunkStore">The chunk store the files are written into.</param>
 /// <param name="backupOpener">The opener of the backup an update works on.</param>
 internal sealed class BackupWriter(
-    IStrategyRegistry<CompressionMode, ICompressionStrategy> compressionStrategies,
-    IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
-    IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies,
+    ArchiveCipherFactory cipherFactory,
     IFileOperationsService fileOperationsService,
     IDirectoryScanService directoryScanService,
     IFileMetadataService fileMetadataService,
@@ -93,16 +87,16 @@ internal sealed class BackupWriter(
         try
         {
             masterSalt = ArchiveKeys.GenerateMasterSalt();
-            using var keys = ArchiveKeys.Derive(
+            using var keys = cipherFactory.DeriveKeys(
                 password,
                 masterSalt,
-                keyDerivationStrategies.Resolve(algorithms.KeyDerivationAlgorithm)
+                algorithms.KeyDerivationAlgorithm
             );
 
-            var cipher = ChunkCipherSet.For(
+            var cipher = cipherFactory.CreateChunkCipher(
                 keys,
-                encryptionStrategies.Resolve(algorithms.EncryptionAlgorithm),
-                compressionStrategies.ResolveOrNull(algorithms.Compression)
+                algorithms.EncryptionAlgorithm,
+                algorithms.Compression
             );
 
             List<ChunkWorkItem> workItems = [.. snapshot.Files.Select(static f => new ChunkWorkItem(f, null))];
@@ -117,9 +111,11 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     workItems,
-                    chunksDir,
-                    cipher,
-                    new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal),
+                    new ChunkTarget(
+                        chunksDir,
+                        cipher,
+                        new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal)
+                    ),
                     context,
                     tracker,
                     cancellationToken
@@ -297,10 +293,10 @@ internal sealed class BackupWriter(
 
         var existingManifest = backup.Manifest;
         var keys = backup.Keys;
-        var cipher = ChunkCipherSet.For(
+        var cipher = cipherFactory.CreateChunkCipher(
             keys,
-            encryptionStrategies.Resolve(backup.Preamble.Algorithm),
-            compressionStrategies.ResolveOrNull(existingManifest.Header.Compression)
+            backup.Preamble.Algorithm,
+            existingManifest.Header.Compression
         );
 
         var chunksDir = await chunkStore.PrepareChunksDirectoryAsync(destinationPath, cancellationToken)
@@ -339,9 +335,7 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     plan.WorkItems,
-                    chunksDir,
-                    cipher,
-                    storedChunks,
+                    new ChunkTarget(chunksDir, cipher, storedChunks),
                     context,
                     tracker,
                     cancellationToken
@@ -528,18 +522,14 @@ internal sealed class BackupWriter(
     /// so the caller can abandon the run without touching the manifest.
     /// </remarks>
     /// <param name="workItems">The files to capture.</param>
-    /// <param name="chunksDir">The directory encrypted chunk files are written into.</param>
-    /// <param name="cipher">The archive's chunk sealer and naming sub-key.</param>
-    /// <param name="storedChunks">The shared cache mapping a chunk hash to its in-flight or completed store operation.</param>
+    /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk slots and the record of chunk files it wrote.</param>
     /// <param name="tracker">The progress tracker of the run.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The entries produced, the files that failed, and the first fatal error if one occurred.</returns>
     private async Task<ChunkRunOutcome> ChunkFilesAsync(
         IReadOnlyList<ChunkWorkItem> workItems,
-        string chunksDir,
-        ChunkCipherSet cipher,
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks,
+        ChunkTarget target,
         ChunkWriteContext context,
         ProgressTracker tracker,
         CancellationToken cancellationToken
@@ -578,9 +568,7 @@ internal sealed class BackupWriter(
                                     item.File.FullPath,
                                     item.File.RelativePath,
                                     metadata,
-                                    chunksDir,
-                                    cipher,
-                                    storedChunks,
+                                    target,
                                     context,
                                     tracker,
                                     token

@@ -46,13 +46,13 @@ public sealed class SettingsRoundTripTests
     /// default, so each one has to round-trip as null without dragging its populated sibling back to
     /// the default value with it.
     /// </summary>
-    /// <returns>Recent path settings with exactly one member populated.</returns>
-    public static TheoryData<RecentPathSettings> PartiallyPopulatedRecentPaths()
+    /// <returns>The source and destination paths of recent path settings with exactly one member populated.</returns>
+    public static TheoryData<string?, string?> PartiallyPopulatedRecentPaths()
     {
         return new()
         {
-            new RecentPathSettings(SourcePath, null),
-            new RecentPathSettings(null, DestinationPath),
+            { SourcePath, null },
+            { null, DestinationPath },
         };
     }
 
@@ -117,9 +117,11 @@ public sealed class SettingsRoundTripTests
     [Theory]
     [MemberData(nameof(PartiallyPopulatedRecentPaths))]
     internal async Task SaveThenGetOrCreate_RecentPathsWithOneUnsetMember_PreservesNullAndTheSetMember(
-        RecentPathSettings settings
+        string? lastSourcePath,
+        string? lastDestinationPath
     )
     {
+        RecentPathSettings settings = new(lastSourcePath, lastDestinationPath);
         using var dir = new TempDir();
         var service = new SettingsService(new FileOperationsService(), dir.Path);
 

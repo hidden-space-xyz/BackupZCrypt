@@ -79,7 +79,7 @@ public sealed class PasswordTextBoxTests
             try
             {
                 var peer = ControlAutomationPeer.CreatePeerForElement(box);
-                assert(box, Assert.IsAssignableFrom<IValueProvider>(peer), peer);
+                assert(box, Assert.IsType<IValueProvider>(peer, exactMatch: false), peer);
             }
             finally
             {

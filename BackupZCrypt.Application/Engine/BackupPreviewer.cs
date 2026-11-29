@@ -58,65 +58,87 @@ internal sealed class BackupPreviewer(
                 return Result<BackupPreview>.Failure(MessageCode.SourcePathNotExist);
             }
 
-            Dictionary<string, SourceFile> sourceFiles = new(StringComparer.Ordinal);
-            foreach (var file in snapshot.Files)
-            {
-                sourceFiles[file.RelativePath] = file;
-            }
-
-            List<string> removedPaths = [];
-            var matchedFiles = 0;
-            Dictionary<string, ChunkManifestFileEntry> recordedFiles = new(
-                StringComparer.Ordinal
+            return Result<BackupPreview>.Success(
+                this.CompareWithSource(backup.Manifest.Files, snapshot)
             );
+        }
+    }
 
-            foreach (var entry in backup.Manifest.Files)
+    /// <summary>
+    /// Compares the files a backup records with the source an update would read.
+    /// </summary>
+    /// <param name="recordedEntries">The entries of the backup's manifest.</param>
+    /// <param name="snapshot">The walked source.</param>
+    /// <returns>The comparison.</returns>
+    private BackupPreview CompareWithSource(
+        IReadOnlyList<ChunkManifestFileEntry> recordedEntries,
+        SourceSnapshot snapshot
+    )
+    {
+        HashSet<string> sourcePaths = new(
+            snapshot.Files.Select(static file => file.RelativePath),
+            StringComparer.Ordinal
+        );
+        Dictionary<string, ChunkManifestFileEntry> recordedFiles = new(StringComparer.Ordinal);
+        List<string> removedPaths = [];
+        var matchedFiles = 0;
+
+        foreach (var entry in recordedEntries)
+        {
+            recordedFiles[entry.OriginalPath] = entry;
+
+            if (sourcePaths.Contains(entry.OriginalPath))
             {
-                recordedFiles[entry.OriginalPath] = entry;
-
-                if (sourceFiles.ContainsKey(entry.OriginalPath))
-                {
-                    matchedFiles++;
-                }
-                else if (!snapshot.IsInsideInaccessibleDirectory(entry.OriginalPath))
-                {
-                    removedPaths.Add(entry.OriginalPath);
-                }
+                matchedFiles++;
             }
-
-            long bytesToProcess = 0;
-
-            foreach (var file in snapshot.Files)
+            else if (!snapshot.IsInsideInaccessibleDirectory(entry.OriginalPath))
             {
-                var metadata = this.TryGetMetadata(file.FullPath);
-                if (metadata is null)
-                {
-                    continue;
-                }
+                removedPaths.Add(entry.OriginalPath);
+            }
+        }
 
-                if (
+        removedPaths.Sort(StringComparer.Ordinal);
+
+        return new BackupPreview(
+            recordedEntries.Count,
+            SumRecordedBytes(recordedEntries),
+            matchedFiles,
+            removedPaths,
+            this.SumChangedBytes(snapshot.Files, recordedFiles)
+        );
+    }
+
+    /// <summary>
+    /// Adds up the sizes of the source files an update would read again because they are new or
+    /// changed, saturating instead of overflowing.
+    /// </summary>
+    /// <param name="sourceFiles">The files found in the source.</param>
+    /// <param name="recordedFiles">The backup's entries, keyed by canonical path.</param>
+    /// <returns>The total size in bytes of the files that would be read.</returns>
+    private long SumChangedBytes(
+        IEnumerable<SourceFile> sourceFiles,
+        Dictionary<string, ChunkManifestFileEntry> recordedFiles
+    )
+    {
+        long total = 0;
+
+        foreach (var file in sourceFiles)
+        {
+            var metadata = this.TryGetMetadata(file.FullPath);
+
+            if (
+                metadata is not null
+                && (
                     !recordedFiles.TryGetValue(file.RelativePath, out var recorded)
                     || !ManifestEntries.IsUnchanged(recorded, metadata)
                 )
-                {
-                    bytesToProcess = metadata.Size > long.MaxValue - bytesToProcess
-                        ? long.MaxValue
-                        : bytesToProcess + metadata.Size;
-                }
+            )
+            {
+                total = AddSaturating(total, metadata.Size);
             }
-
-            removedPaths.Sort(StringComparer.Ordinal);
-
-            return Result<BackupPreview>.Success(
-                new BackupPreview(
-                    backup.Manifest.Files.Count,
-                    SumRecordedBytes(backup.Manifest.Files),
-                    matchedFiles,
-                    removedPaths,
-                    bytesToProcess
-                )
-            );
         }
+
+        return total;
     }
 
     /// <summary>
@@ -163,14 +185,19 @@ internal sealed class BackupPreviewer(
     /// <returns>The total recorded size in bytes.</returns>
     private static long SumRecordedBytes(IEnumerable<ChunkManifestFileEntry> files)
     {
-        long total = 0;
+        return files.Aggregate(0L, static (total, file) => AddSaturating(total, file.TotalSize));
+    }
 
-        foreach (var file in files)
-        {
-            total = file.TotalSize > long.MaxValue - total ? long.MaxValue : total + file.TotalSize;
-        }
-
-        return total;
+    /// <summary>
+    /// Adds a size to a running total, saturating at <see cref="long.MaxValue"/> instead of
+    /// overflowing.
+    /// </summary>
+    /// <param name="total">The running total.</param>
+    /// <param name="size">The non-negative size to add.</param>
+    /// <returns>The new total.</returns>
+    private static long AddSaturating(long total, long size)
+    {
+        return size > long.MaxValue - total ? long.MaxValue : total + size;
     }
 
     /// <summary>

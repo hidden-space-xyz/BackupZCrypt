@@ -42,25 +42,47 @@ public sealed class KeyDerivationStrategyTests
     ];
 
     /// <summary>
-    /// Supplies every production key-derivation function as a test case so all of them satisfy the
-    /// same contract. Exposed publicly because <c>[MemberData]</c> sources must be public and static,
-    /// and declared as a property so it is not mistaken for an untagged test method.
+    /// Supplies the algorithm of every production key-derivation function as a test case so all of
+    /// them satisfy the same contract. Exposed publicly because <c>[MemberData]</c> sources must be
+    /// public and static, and declared as a property so it is not mistaken for an untagged test
+    /// method; each case carries the algorithm rather than the strategy so the runner can serialize it.
     /// </summary>
-    /// <value>One strategy instance per supported key-derivation algorithm.</value>
-    public static TheoryData<IKeyDerivationAlgorithmStrategy> Kdfs =>
-        new()
-        {
+    /// <value>One algorithm per supported key-derivation function.</value>
+    public static TheoryData<KeyDerivationAlgorithm> Kdfs =>
+        [.. CreateKdfs().Select(static kdf => kdf.Id)];
+
+    /// <summary>
+    /// Builds one instance of every production key-derivation function.
+    /// </summary>
+    /// <returns>One strategy instance per supported key-derivation algorithm.</returns>
+    private static IKeyDerivationAlgorithmStrategy[] CreateKdfs()
+    {
+        return
+        [
             new Argon2IdKeyDerivationStrategy(),
             new Pbkdf2KeyDerivationStrategy(),
             new ScryptKeyDerivationStrategy(),
-        };
+        ];
+    }
+
+    /// <summary>
+    /// Creates the production key-derivation function that implements an algorithm.
+    /// </summary>
+    /// <param name="algorithm">The algorithm a theory case names.</param>
+    /// <returns>A fresh instance of the strategy.</returns>
+    private static IKeyDerivationAlgorithmStrategy KdfFor(KeyDerivationAlgorithm algorithm)
+    {
+        return CreateKdfs().Single(kdf => kdf.Id == algorithm);
+    }
 
     [Theory]
     [MemberData(nameof(Kdfs))]
     internal void DeriveKey_DeterministicCorrectLength_AndSensitiveToSaltAndPassword(
-        IKeyDerivationAlgorithmStrategy kdf
+        KeyDerivationAlgorithm algorithm
     )
     {
+        var kdf = KdfFor(algorithm);
+
         var key = kdf.DeriveKey(Password, Salt, KeySizeBits);
 
         Assert.Equal(KeySizeBits / 8, key.Length);
@@ -80,9 +102,11 @@ public sealed class KeyDerivationStrategyTests
     [Theory]
     [MemberData(nameof(Kdfs))]
     internal void DeriveKey_WhenDerivationFails_ReportsACryptographicExceptionThatKeepsTheCause(
-        IKeyDerivationAlgorithmStrategy kdf
+        KeyDerivationAlgorithm algorithm
     )
     {
+        var kdf = KdfFor(algorithm);
+
         var error = Assert.Throws<CryptographicException>(
             () => kdf.DeriveKey(null!, Salt, KeySizeBits)
         );

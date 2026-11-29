@@ -275,36 +275,7 @@ internal sealed partial class PasswordService : IPasswordService
             );
         }
 
-        StringBuilder charSet = new();
-
-        if (options.HasFlag(PasswordGenerationOptions.IncludeUppercase))
-        {
-            _ = charSet.Append(UppercaseChars);
-        }
-
-        if (options.HasFlag(PasswordGenerationOptions.IncludeLowercase))
-        {
-            _ = charSet.Append(LowercaseChars);
-        }
-
-        if (options.HasFlag(PasswordGenerationOptions.IncludeNumbers))
-        {
-            _ = charSet.Append(NumberChars);
-        }
-
-        if (options.HasFlag(PasswordGenerationOptions.IncludeSpecialCharacters))
-        {
-            _ = charSet.Append(SpecialChars);
-        }
-
-        var availableChars = charSet.ToString();
-
-        if (options.HasFlag(PasswordGenerationOptions.ExcludeSimilarCharacters))
-        {
-            availableChars = new string([
-                .. availableChars.Where(c => !SimilarChars.Contains(c, StringComparison.Ordinal)),
-            ]);
-        }
+        var availableChars = BuildCharacterSet(options);
 
         if (string.IsNullOrEmpty(availableChars))
         {
@@ -362,6 +333,47 @@ internal sealed partial class PasswordService : IPasswordService
         {
             CryptographicOperations.ZeroMemory(randomBytes);
         }
+    }
+
+    /// <summary>
+    /// Builds the characters a generated password draws from.
+    /// </summary>
+    /// <param name="options">The flags selecting which character classes to include and exclusions to apply.</param>
+    /// <returns>The selected characters, which may be empty.</returns>
+    private static string BuildCharacterSet(PasswordGenerationOptions options)
+    {
+        StringBuilder charSet = new();
+
+        if (options.HasFlag(PasswordGenerationOptions.IncludeUppercase))
+        {
+            _ = charSet.Append(UppercaseChars);
+        }
+
+        if (options.HasFlag(PasswordGenerationOptions.IncludeLowercase))
+        {
+            _ = charSet.Append(LowercaseChars);
+        }
+
+        if (options.HasFlag(PasswordGenerationOptions.IncludeNumbers))
+        {
+            _ = charSet.Append(NumberChars);
+        }
+
+        if (options.HasFlag(PasswordGenerationOptions.IncludeSpecialCharacters))
+        {
+            _ = charSet.Append(SpecialChars);
+        }
+
+        var availableChars = charSet.ToString();
+
+        if (options.HasFlag(PasswordGenerationOptions.ExcludeSimilarCharacters))
+        {
+            availableChars = new string([
+                .. availableChars.Where(c => !SimilarChars.Contains(c, StringComparison.Ordinal)),
+            ]);
+        }
+
+        return availableChars;
     }
 
     /// <summary>

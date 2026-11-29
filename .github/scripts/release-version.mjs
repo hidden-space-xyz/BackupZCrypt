@@ -19,7 +19,7 @@ export function nextVersion(version, bump) {
 }
 
 export function resolveRelease(cwd = process.cwd()) {
-  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  const git = (...args) => execFileSync('/usr/bin/git', args, { cwd, encoding: 'utf8' }).trim();
   const tags = git('tag', '--list', 'v*', '--sort=-version:refname').split('\n');
   const stable = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
   const previous = tags.find((tag) => stable.test(tag)) ?? '';

@@ -16,8 +16,8 @@ public sealed class FileFailuresTests
     /// <returns>One exception per confined failure family.</returns>
     public static TheoryData<Exception> ConfinedFailures()
     {
-        return new()
-        {
+        return
+        [
             new IOException("read failed"),
             new FileNotFoundException("vanished"),
             new DirectoryNotFoundException("vanished"),
@@ -25,7 +25,7 @@ public sealed class FileFailuresTests
             new MissingChunkException(),
             new InvalidDataException("bad entry"),
             new UnauthorizedAccessException("denied"),
-        };
+        ];
     }
 
     /// <summary>
@@ -34,24 +34,24 @@ public sealed class FileFailuresTests
     /// <returns>One exception per failure that is not confined to a file.</returns>
     public static TheoryData<Exception> UnconfinedFailures()
     {
-        return new()
-        {
+        return
+        [
             new InvalidOperationException("engine bug"),
             new CryptographicException("not a file failure on its own"),
             new OperationCanceledException(),
             new ArgumentException("bad argument"),
-        };
+        ];
     }
 
     [Theory]
-    [MemberData(nameof(ConfinedFailures))]
+    [MemberData(nameof(ConfinedFailures), DisableDiscoveryEnumeration = true)]
     internal void IsConfinedToOneFile_FileLevelFailure_ReturnsTrue(Exception exception)
     {
         Assert.True(FileFailures.IsConfinedToOneFile(exception));
     }
 
     [Theory]
-    [MemberData(nameof(UnconfinedFailures))]
+    [MemberData(nameof(UnconfinedFailures), DisableDiscoveryEnumeration = true)]
     internal void IsConfinedToOneFile_OperationLevelFailure_ReturnsFalse(Exception exception)
     {
         Assert.False(FileFailures.IsConfinedToOneFile(exception));

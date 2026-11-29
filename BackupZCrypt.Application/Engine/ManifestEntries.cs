@@ -58,39 +58,54 @@ internal static class ManifestEntries
             }
 
             EnsureCanonicalHash(file.FileHash, "Invalid file hash.");
+            ValidateChunks(file, chunkSizes);
+        }
+    }
 
-            long totalChunkSize = 0;
+    /// <summary>
+    /// Validates the chunk references of one manifest entry against the sizes already recorded for
+    /// the same chunks by other entries.
+    /// </summary>
+    /// <param name="file">The manifest entry whose chunks are validated.</param>
+    /// <param name="chunkSizes">The size recorded for every chunk hash seen so far, extended with this entry's chunks.</param>
+    /// <exception cref="InvalidDataException">
+    /// A chunk size is impossible, one chunk hash is recorded with two sizes, or chunk sizes do not
+    /// add up to the file size.
+    /// </exception>
+    /// <exception cref="CryptographicException">A chunk hash is not canonical Base64 of the expected length.</exception>
+    private static void ValidateChunks(ChunkManifestFileEntry file, Dictionary<string, int> chunkSizes)
+    {
+        long totalChunkSize = 0;
 
-            foreach (var chunk in file.Chunks)
+        foreach (var chunk in file.Chunks)
+        {
+            if (chunk.Size is <= 0 or > BackupConstants.MaximumChunkSize)
             {
-                if (chunk.Size is <= 0 or > BackupConstants.MaximumChunkSize)
-                {
-                    throw new InvalidDataException("Manifest chunk size is outside the supported range.");
-                }
-
-                try
-                {
-                    totalChunkSize = checked(totalChunkSize + chunk.Size);
-                }
-                catch (OverflowException ex)
-                {
-                    throw new InvalidDataException("Manifest chunk sizes overflow the file size.", ex);
-                }
-
-                EnsureCanonicalHash(chunk.Hash, "Invalid chunk hash.");
-
-                if (!chunkSizes.TryAdd(chunk.Hash, chunk.Size) && chunkSizes[chunk.Hash] != chunk.Size)
-                {
-                    throw new InvalidDataException("One chunk hash has inconsistent size metadata.");
-                }
+                throw new InvalidDataException("Manifest chunk size is outside the supported range.");
             }
 
-            if (totalChunkSize != file.TotalSize)
+            try
             {
-                throw new InvalidDataException(
-                    "Manifest chunk sizes do not add up to the declared file size."
-                );
+                totalChunkSize = checked(totalChunkSize + chunk.Size);
             }
+            catch (OverflowException ex)
+            {
+                throw new InvalidDataException("Manifest chunk sizes overflow the file size.", ex);
+            }
+
+            EnsureCanonicalHash(chunk.Hash, "Invalid chunk hash.");
+
+            if (!chunkSizes.TryAdd(chunk.Hash, chunk.Size) && chunkSizes[chunk.Hash] != chunk.Size)
+            {
+                throw new InvalidDataException("One chunk hash has inconsistent size metadata.");
+            }
+        }
+
+        if (totalChunkSize != file.TotalSize)
+        {
+            throw new InvalidDataException(
+                "Manifest chunk sizes do not add up to the declared file size."
+            );
         }
     }
 

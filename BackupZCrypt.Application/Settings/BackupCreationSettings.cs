@@ -58,8 +58,11 @@ public sealed record class BackupCreationSettings(
     private static TId Offered<TId>(TId preferred, TId fallback, IReadOnlyList<TId> offered)
         where TId : struct, Enum
     {
-        return offered.Contains(preferred) ? preferred
-            : offered.Contains(fallback) ? fallback
-            : offered[0];
+        if (offered.Contains(preferred))
+        {
+            return preferred;
+        }
+
+        return offered.Contains(fallback) ? fallback : offered[0];
     }
 }

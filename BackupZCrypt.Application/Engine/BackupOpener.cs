@@ -1,7 +1,5 @@
-using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Manifest;
-using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Application.Engine;
@@ -11,10 +9,10 @@ namespace BackupZCrypt.Application.Engine;
 /// folder cannot be opened when it cannot.
 /// </summary>
 /// <param name="manifestService">The service used to read and decrypt the manifest.</param>
-/// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
+/// <param name="cipherFactory">The factory of the key schedule a backup is opened with.</param>
 internal sealed class BackupOpener(
     IManifestService manifestService,
-    IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
+    ArchiveCipherFactory cipherFactory
 )
 {
     /// <summary>
@@ -67,11 +65,7 @@ internal sealed class BackupOpener(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var keys = ArchiveKeys.Derive(
-            password,
-            preamble.MasterSalt,
-            keyDerivationStrategies.Resolve(preamble.KeyDerivation)
-        );
+        using var keys = cipherFactory.DeriveKeys(password, preamble.MasterSalt, preamble.KeyDerivation);
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
 
         if (manifest is null)

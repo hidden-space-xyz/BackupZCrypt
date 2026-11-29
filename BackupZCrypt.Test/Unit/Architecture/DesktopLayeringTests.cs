@@ -84,7 +84,7 @@ public sealed partial class DesktopLayeringTests
     /// <summary>
     /// Gets the areas under the rules, as the theory data that runs the check once per area.
     /// </summary>
-    public static TheoryData<string> Areas => new(AllowedAreas.Keys);
+    public static TheoryData<string> Areas => [.. AllowedAreas.Keys];
 
     /// <summary>
     /// Gets the folder of the desktop project.

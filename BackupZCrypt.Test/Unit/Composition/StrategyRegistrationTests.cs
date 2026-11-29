@@ -28,7 +28,7 @@ public sealed class StrategyRegistrationTests
     /// <returns>Every value of <see cref="EncryptionAlgorithm"/>.</returns>
     public static TheoryData<EncryptionAlgorithm> EncryptionAlgorithms()
     {
-        return new(Enum.GetValues<EncryptionAlgorithm>());
+        return [.. Enum.GetValues<EncryptionAlgorithm>()];
     }
 
     /// <summary>
@@ -37,7 +37,7 @@ public sealed class StrategyRegistrationTests
     /// <returns>Every value of <see cref="KeyDerivationAlgorithm"/>.</returns>
     public static TheoryData<KeyDerivationAlgorithm> KeyDerivationAlgorithms()
     {
-        return new(Enum.GetValues<KeyDerivationAlgorithm>());
+        return [.. Enum.GetValues<KeyDerivationAlgorithm>()];
     }
 
     /// <summary>
@@ -54,9 +54,7 @@ public sealed class StrategyRegistrationTests
     /// <returns>Every value of <see cref="CompressionMode"/> except <see cref="CompressionMode.None"/>.</returns>
     public static TheoryData<CompressionMode> CompressionModes()
     {
-        return new(
-            Enum.GetValues<CompressionMode>().Where(mode => mode is not CompressionMode.None)
-        );
+        return [.. Enum.GetValues<CompressionMode>().Where(mode => mode is not CompressionMode.None)];
     }
 
     [Theory]

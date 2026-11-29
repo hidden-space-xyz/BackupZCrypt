@@ -137,11 +137,9 @@ public sealed class OperationDialogTests
             await HeadlessUi.WaitUntilAsync(() => PanelVisible(dialog, "ResultPanel"));
             string?[] expected = [page.Session.Errors.Single(), page.Session.ResultWarnings.Single()];
 
-            await HeadlessUi.WaitUntilAsync(() =>
-            {
-                var shown = dialog.GetLogicalDescendants().OfType<TextBlock>().Select(static t => t.Text).ToHashSet();
-                return expected.All(shown.Contains);
-            });
+            await HeadlessUi.WaitUntilAsync(() => expected.All(TextsShownIn(dialog).Contains));
+
+            Assert.All(expected, text => Assert.Contains(text, TextsShownIn(dialog)));
 
             page.Session.DismissResultCommand.Execute(null);
             await dialog.Completion;
@@ -394,5 +392,15 @@ public sealed class OperationDialogTests
         return Result<BackupOutcome>.Success(
             BackupOutcome.AwaitingConfirmation([new LocalizableMessage(MessageCode.DestinationContainsBackup)])
         );
+    }
+
+    /// <summary>
+    /// Collects the text of every text block below a control.
+    /// </summary>
+    /// <param name="root">The control whose descendants are read.</param>
+    /// <returns>The texts shown.</returns>
+    private static HashSet<string?> TextsShownIn(ILogical root)
+    {
+        return [.. root.GetLogicalDescendants().OfType<TextBlock>().Select(static t => t.Text)];
     }
 }

@@ -104,9 +104,14 @@ public sealed class ClipboardServiceTests
             using ClipboardService withoutWindow = new();
             using ClipboardService withoutClipboard = new(static () => null, ShortLifetime);
 
-            await withoutWindow.SetTextAsync("text");
-            await withoutClipboard.SetSensitiveTextAsync("secret");
-            await Task.Delay(ShortLifetime * 4);
+            var failure = await Record.ExceptionAsync(async () =>
+            {
+                await withoutWindow.SetTextAsync("text");
+                await withoutClipboard.SetSensitiveTextAsync("secret");
+                await Task.Delay(ShortLifetime * 4, TestContext.Current.CancellationToken);
+            });
+
+            Assert.Null(failure);
         });
     }
 

@@ -45,33 +45,25 @@ public sealed class OnDiskFormatTests
     private const string Password = "Correct-Horse-Battery-Staple-42";
 
     /// <summary>
-    /// Gets the fixture archives, exposed as a theory data source so each gets its own result.
+    /// Gets the names of the fixture archives, exposed as a theory data source so each gets its own
+    /// result.
     /// </summary>
     /// <remarks>
     /// It is public only because <see cref="MemberDataAttribute"/> can reference nothing less
-    /// visible; every other member of this class is as private as the runner allows.
+    /// visible; every other member of this class is as private as the runner allows. Each case carries
+    /// the fixture's name rather than the fixture so the runner can serialize it.
     /// </remarks>
-    public static TheoryData<OnDiskFormatFixture> Fixtures
-    {
-        get
-        {
-            var data = new TheoryData<OnDiskFormatFixture>();
-
-            foreach (var fixture in OnDiskFormatFixtures.All)
-            {
-                data.Add(fixture);
-            }
-
-            return data;
-        }
-    }
+    public static TheoryData<string> Fixtures =>
+        [.. OnDiskFormatFixtures.All.Select(static fixture => fixture.Name)];
 
     [Theory]
     [MemberData(nameof(Fixtures))]
     internal async Task Restore_CommittedFixtureArchive_RebuildsTheOriginalTreeByteForByte(
-        OnDiskFormatFixture fixture
+        string fixtureName
     )
     {
+        var fixture = FixtureNamed(fixtureName);
+
         var archive = RequireFixture(fixture);
 
         await using var provider = TestHost.CreateProvider();
@@ -131,9 +123,11 @@ public sealed class OnDiskFormatTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     internal async Task Verify_CommittedFixtureArchive_ReportsEveryChunkIntact(
-        OnDiskFormatFixture fixture
+        string fixtureName
     )
     {
+        var fixture = FixtureNamed(fixtureName);
+
         var archive = RequireFixture(fixture);
 
         await using var provider = TestHost.CreateProvider();
@@ -155,9 +149,11 @@ public sealed class OnDiskFormatTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     internal void ManifestPreamble_OfCommittedFixture_KeepsThe34BytePlaintextLayout(
-        OnDiskFormatFixture fixture
+        string fixtureName
     )
     {
+        var fixture = FixtureNamed(fixtureName);
+
         var manifest = Path.Join(RequireFixture(fixture), "manifest.bzc");
         var raw = File.ReadAllBytes(manifest);
 
@@ -289,6 +285,16 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(128, EncryptionConstants.MacSize),
             () => Assert.Equal(16, EncryptionConstants.TagSize)
         );
+    }
+
+    /// <summary>
+    /// Finds the fixture definition a theory case names.
+    /// </summary>
+    /// <param name="name">The fixture's directory name.</param>
+    /// <returns>The fixture definition.</returns>
+    private static OnDiskFormatFixture FixtureNamed(string name)
+    {
+        return OnDiskFormatFixtures.All.Single(fixture => fixture.Name == name);
     }
 
     /// <summary>
