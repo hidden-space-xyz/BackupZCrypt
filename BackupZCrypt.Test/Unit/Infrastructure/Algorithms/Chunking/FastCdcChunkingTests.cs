@@ -293,6 +293,25 @@ public sealed class FastCdcChunkingTests
     }
 
     [Fact]
+    internal async Task Chunk_ConsumerStopsAfterTheFirstChunk_ReadsNoFurtherThanOneBuffer()
+    {
+        var strategy = new FastCdcChunkingStrategy();
+        await using MemoryStream source = new(RandomBytes(3 * ChunkMaxSize, seed: 82));
+        var firstChunkLength = 0;
+
+        await foreach (var chunk in strategy.ChunkAsync(source, TestContext.Current.CancellationToken))
+        {
+            firstChunkLength = chunk.Length;
+            break;
+        }
+
+        Assert.Multiple(
+            () => Assert.InRange(firstChunkLength, ChunkMinSize, ChunkMaxSize),
+            () => Assert.Equal(ChunkMaxSize, source.Position)
+        );
+    }
+
+    [Fact]
     internal async Task Chunk_NullSource_ThrowsArgumentNullException()
     {
         var strategy = new FastCdcChunkingStrategy();

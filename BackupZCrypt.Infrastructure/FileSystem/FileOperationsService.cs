@@ -345,7 +345,23 @@ internal sealed class FileOperationsService : IFileOperationsService
     /// <param name="filePath">The file about to be replaced.</param>
     private static void ClearReadOnlyAttribute(string filePath)
     {
-        if (!OperatingSystem.IsWindows() || !File.Exists(filePath))
+        if (OperatingSystem.IsWindows())
+        {
+            ClearReadOnlyFlag(filePath);
+        }
+    }
+
+    /// <summary>
+    /// Clears the read-only flag of a file if it exists and carries one.
+    /// </summary>
+    /// <remarks>
+    /// The flag is a portable file attribute, so the check is exposed to the test assembly and
+    /// verified on every platform even though only Windows needs it before a file is replaced.
+    /// </remarks>
+    /// <param name="filePath">The file whose read-only flag is cleared.</param>
+    internal static void ClearReadOnlyFlag(string filePath)
+    {
+        if (!File.Exists(filePath))
         {
             return;
         }

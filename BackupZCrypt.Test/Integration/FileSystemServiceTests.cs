@@ -246,6 +246,35 @@ public sealed class FileSystemServiceTests
     }
 
     [Fact]
+    internal async Task ScanDirectoryAsync_FileSymbolicLink_IsReportedAsSkippedInsteadOfBackedUp()
+    {
+        using var dir = new TempDir();
+        var service = new DirectoryScanService();
+        var root = dir.Combine("root");
+        _ = Directory.CreateDirectory(root);
+        var outside = dir.WriteText(Path.Join("outside", "secret.txt"), "s");
+        _ = dir.WriteText(Path.Join("root", "kept.txt"), "k");
+        var link = Path.Join(root, "linked-secret.txt");
+
+        try
+        {
+            _ = File.CreateSymbolicLink(link, outside);
+        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("This platform refuses file symbolic links: " + ex.Message);
+        }
+
+        var scan = await service.ScanDirectoryAsync(root, TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => Assert.Equal([Path.Join(root, "kept.txt")], scan.Files),
+            () => Assert.Equal([link], scan.SkippedLinks)
+        );
+    }
+
+    [Fact]
     internal async Task OpenReadStream_FileHeldOpenForWritingByAnotherHandle_CanStillBeRead()
     {
         using var dir = new TempDir();
@@ -341,6 +370,60 @@ public sealed class FileSystemServiceTests
         finally
         {
             File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    internal void ApplyRecordedFlags_ReadOnlyRecorded_IsSetReappliedUnchangedAndCleared()
+    {
+        using var dir = new TempDir();
+        var path = dir.WriteText("flags.txt", "content");
+
+        try
+        {
+            FileMetadataService.ApplyRecordedFlags(path, isReadOnly: true, isHidden: null);
+            var afterSet = File.GetAttributes(path);
+            FileMetadataService.ApplyRecordedFlags(path, isReadOnly: true, isHidden: null);
+            var afterReapply = File.GetAttributes(path);
+            FileMetadataService.ApplyRecordedFlags(path, isReadOnly: false, isHidden: null);
+            var afterClear = File.GetAttributes(path);
+
+            Assert.Multiple(
+                () => Assert.True(afterSet.HasFlag(FileAttributes.ReadOnly)),
+                () => Assert.Equal(afterSet, afterReapply),
+                () => Assert.False(afterClear.HasFlag(FileAttributes.ReadOnly))
+            );
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    internal void ClearReadOnlyFlag_ClearsOnlyAReadOnlyFileAndIgnoresAMissingOne()
+    {
+        using var dir = new TempDir();
+        var readOnly = dir.WriteText("locked.txt", "locked");
+        var writable = dir.WriteText("open.txt", "open");
+        var missing = dir.Combine("missing.txt");
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+
+        try
+        {
+            FileOperationsService.ClearReadOnlyFlag(readOnly);
+            FileOperationsService.ClearReadOnlyFlag(writable);
+            FileOperationsService.ClearReadOnlyFlag(missing);
+
+            Assert.Multiple(
+                () => Assert.False(File.GetAttributes(readOnly).HasFlag(FileAttributes.ReadOnly)),
+                () => Assert.False(File.GetAttributes(writable).HasFlag(FileAttributes.ReadOnly)),
+                () => Assert.False(File.Exists(missing))
+            );
+        }
+        finally
+        {
+            File.SetAttributes(readOnly, FileAttributes.Normal);
         }
     }
 

@@ -185,6 +185,88 @@ public sealed class ChunkedBackupInjectedFaultTests
     }
 
     [Fact]
+    internal async Task Create_CancelledWhileReadingAFile_PropagatesTheCancellationInsteadOfReportingTheFile()
+    {
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+        InterceptedMetadataService metadata = new(
+            onRead: (_, _) =>
+            {
+                cancellation.Cancel();
+                throw new OperationCanceledException(cancellation.Token);
+            }
+        );
+        await using var provider = TestHost.CreateProvider(services =>
+            services.AddSingleton<IFileMetadataService>(metadata)
+        );
+        var service = provider.GetRequiredService<IChunkedBackupService>();
+        using var source = new TempDir();
+        using var archive = new TempDir();
+
+        _ = source.WriteText("a.txt", "content whose backup is cancelled");
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () =>
+                service.CreateAsync(
+                    source.Path,
+                    archive.Path,
+                    Password,
+                    Algorithms,
+                    new RecordingProgress<BackupStatus>(),
+                    cancellation.Token
+                )
+        );
+
+        Assert.Multiple(
+            () => Assert.False(File.Exists(Path.Join(archive.Path, BackupConstants.ManifestFileName))),
+            () => Assert.Empty(ChunkFiles(archive.Path))
+        );
+    }
+
+    [Fact]
+    internal async Task Update_UnexpectedFailureWhileReadingAChangedFile_FailsAndLeavesTheArchiveExactlyAsItWas()
+    {
+        using var source = new TempDir();
+        using var archive = new TempDir();
+
+        _ = source.WriteText("a.txt", "the content the backup was created with");
+
+        await using (var plain = TestHost.CreateProvider())
+        {
+            await CreateBackupAsync(plain.GetRequiredService<IChunkedBackupService>(), source.Path, archive.Path);
+        }
+
+        _ = source.WriteText("a.txt", "a revision the update never gets to read");
+        var archiveBefore = Snapshot(archive.Path);
+
+        var reads = 0;
+        InterceptedMetadataService metadata = new(
+            onRead: (_, found) =>
+                Interlocked.Increment(ref reads) > 1 ? throw new InvalidOperationException("injected engine fault") : found
+        );
+        await using var provider = TestHost.CreateProvider(services =>
+            services.AddSingleton<IFileMetadataService>(metadata)
+        );
+        var service = provider.GetRequiredService<IChunkedBackupService>();
+
+        var result = await service.UpdateAsync(
+            source.Path,
+            archive.Path,
+            Password,
+            new RecordingProgress<BackupStatus>(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Multiple(
+            () => Assert.False(result.IsSuccess, "An engine fault was reported as a per-file failure."),
+            () => Assert.Equal(MessageCode.UnexpectedErrorFormat, Assert.Single(result.Errors).Code),
+            () => Assert.Equal<object>(["injected engine fault"], result.Errors[0].Args),
+            () => Assert.Equal(archiveBefore, Snapshot(archive.Path))
+        );
+    }
+
+    [Fact]
     internal async Task CreateThenUpdate_SourceHoldsALink_WarnsThatItWasLeftOut()
     {
         using var source = new TempDir();
