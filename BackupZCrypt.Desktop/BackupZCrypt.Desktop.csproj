@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <AvaloniaXamlIlCompactHelperNames>false</AvaloniaXamlIlCompactHelperNames>
     <AssemblyName>BackupZCrypt</AssemblyName>
     <ApplicationIcon>Resources\BackupZCrypt.ico</ApplicationIcon>
   </PropertyGroup>
