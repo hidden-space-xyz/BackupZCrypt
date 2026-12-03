@@ -127,8 +127,13 @@ internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgor
     protected abstract IAeadCipher CreateCipher();
 
     /// <summary>
-    /// Creates the concrete cipher and initializes it for one encryption or decryption.
+    /// Creates the concrete cipher, initializes it for one encryption or decryption, and feeds it the
+    /// associated data.
     /// </summary>
+    /// <remarks>
+    /// The associated data is read straight from the caller's span rather than copied into the
+    /// cipher parameters, so no copy of it, such as a chunk's content hash, outlives the call.
+    /// </remarks>
     /// <param name="forEncryption"><see langword="true"/> to encrypt; <see langword="false"/> to decrypt.</param>
     /// <param name="key">The encryption key.</param>
     /// <param name="nonce">The nonce of the operation.</param>
@@ -142,10 +147,8 @@ internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgor
     )
     {
         var cipher = CreateCipher();
-        cipher.Init(
-            forEncryption,
-            new AeadParameters(new KeyParameter(key), MacSize, nonce.ToArray(), associatedData.ToArray())
-        );
+        cipher.Init(forEncryption, new AeadParameters(new KeyParameter(key), MacSize, nonce.ToArray()));
+        cipher.ProcessAadBytes(associatedData);
 
         return cipher;
     }

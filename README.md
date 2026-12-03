@@ -89,14 +89,14 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 
 ### How your data is protected
 
-| Layer                | What BackupZCrypt does                                                                                                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Key derivation**   | Your password and a 32-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 2 lanes), Scrypt (N = 2¹⁸, r = 8, p = 1) or PBKDF2-SHA256 (800,000 iterations)                                              |
-| **Key separation**   | HKDF-SHA256 expands that master key into three purpose-bound sub-keys, so the key that names a chunk cannot decrypt it                                                                                                                |
-| **Chunk encryption** | Each chunk is compressed, then sealed with the chosen AEAD cipher under a fresh random 96-bit nonce stored with it, bound to its content hash and carrying a 128-bit authentication tag                                               |
-| **File names**       | Chunks are stored under `HMAC-SHA256(naming key, content hash)`, so the names in your backup folder reveal nothing about their contents                                                                                               |
-| **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 38-byte header (format version, cipher, key derivation function and salt) is readable, and that header is bound into the ciphertext so it cannot be swapped |
-| **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every restored file's SHA-256 is re-checked against the manifest                                                        |
+| Layer                | What BackupZCrypt does                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Key derivation**   | Your password and a 32-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 2 lanes), Scrypt (N = 2¹⁸, r = 8, p = 1) or PBKDF2-SHA256 (800,000 iterations)                                                         |
+| **Key separation**   | HKDF-SHA256 expands that master key into three purpose-bound sub-keys, so the key that names a chunk cannot decrypt it                                                                                                                           |
+| **Chunk encryption** | Each chunk is compressed, then sealed with the chosen AEAD cipher under a fresh random 96-bit nonce stored with it, bound to its content hash and carrying a 128-bit authentication tag                                                          |
+| **File names**       | Chunks are stored under `HMAC-SHA256(naming key, content hash)`, so the names in your backup folder reveal nothing about their contents                                                                                                          |
+| **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 38-byte header (signature, format version, cipher, key derivation function and salt) is readable, and that header is bound into the ciphertext so it cannot be swapped |
+| **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every restored file's SHA-256 is re-checked against the manifest                                                                   |
 
 Key material is wiped from memory after use, and file hashes are compared in constant time.
 

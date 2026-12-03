@@ -49,13 +49,18 @@ internal sealed class FileLockService : IFileLockService
     /// <returns><see langword="true"/> when another process holds the lock.</returns>
     public bool IsLockHeld(string lockFilePath)
     {
-        if (!File.Exists(lockFilePath) || IsLink(lockFilePath))
+        if (!File.Exists(lockFilePath))
         {
             return false;
         }
 
         try
         {
+            if (IsLink(lockFilePath))
+            {
+                return false;
+            }
+
             using FileStream probe = new(
                 lockFilePath,
                 FileMode.Open,

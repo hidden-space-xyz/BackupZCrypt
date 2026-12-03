@@ -40,10 +40,11 @@ namespace BackupZCrypt.Test.Integration;
 /// restore root without leaving anything behind when they fail.
 /// </para>
 /// <para>
-/// The tamper cases address the manifest by its on-disk layout: byte 0 is the encryption algorithm,
-/// byte 1 the key derivation, bytes 2 to 33 the master salt, bytes 34 to 45 the nonce, and the
-/// ciphertext follows from byte 46. Everything before the nonce is the unencrypted preamble that also
-/// serves as the AEAD associated data, so damaging any of it must make the backup refuse to open.
+/// The tamper cases address the manifest by its on-disk layout: bytes 0 to 2 are the <c>BZC</c>
+/// signature, byte 3 the format version, byte 4 the encryption algorithm, byte 5 the key derivation,
+/// bytes 6 to 37 the master salt, bytes 38 to 49 the nonce, and the ciphertext follows from byte 50.
+/// Everything before the nonce is the unencrypted preamble that also serves as the AEAD associated
+/// data, so damaging any of it must make the backup refuse to open.
 /// </para>
 /// </remarks>
 public sealed class ChunkedBackupSecurityTests
