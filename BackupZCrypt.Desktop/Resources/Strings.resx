@@ -849,4 +849,7 @@
   <data name="AlgorithmNotSupported" xml:space="preserve">
     <value>The selected encryption, key derivation, or compression option is not supported by this version. Choose another one in Settings.</value>
   </data>
+  <data name="BackupLockIsLink" xml:space="preserve">
+    <value>The lock file (backup.lock) in the backup folder is a link (symbolic link or junction), so it was not opened and nothing was changed. Delete the link and try again.</value>
+  </data>
 </root>

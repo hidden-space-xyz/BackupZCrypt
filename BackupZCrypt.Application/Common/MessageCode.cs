@@ -439,4 +439,9 @@ public enum MessageCode
     /// A create names an encryption, key derivation, or compression option this version does not have.
     /// </summary>
     AlgorithmNotSupported = 95,
+
+    /// <summary>
+    /// The backup's lock file is a symbolic link or junction, so the create or update did not open it.
+    /// </summary>
+    BackupLockIsLink = 96,
 }

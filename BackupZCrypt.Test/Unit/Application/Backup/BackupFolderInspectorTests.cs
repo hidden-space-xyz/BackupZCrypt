@@ -117,6 +117,27 @@ public sealed class BackupFolderInspectorTests
     }
 
     [Fact]
+    internal void LockFileThatIsALink_IsUserData()
+    {
+        this.Entries(Folder, BackupConstants.LockFileName);
+        this.MarkFile(BackupConstants.LockFileName);
+        _ = this.files.IsReparsePoint(Path.Join(Folder, BackupConstants.LockFileName)).Returns(true);
+
+        Assert.False(this.files.ContainsOnlyBackupFiles(Folder, out _));
+    }
+
+    [Fact]
+    internal void TemporaryFileThatIsALink_IsUserData()
+    {
+        var temporary = BackupLayout.NewTemporaryFileName();
+        this.Entries(Folder, temporary);
+        this.MarkFile(temporary);
+        _ = this.files.IsReparsePoint(Path.Join(Folder, temporary)).Returns(true);
+
+        Assert.False(this.files.ContainsOnlyBackupFiles(Folder, out _));
+    }
+
+    [Fact]
     internal void ChunksFolderHoldingAForeignFile_IsUserData()
     {
         this.Entries(Folder, BackupConstants.ChunksDirectoryName);

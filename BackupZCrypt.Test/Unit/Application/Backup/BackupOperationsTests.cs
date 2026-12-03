@@ -526,6 +526,41 @@ public sealed class BackupOperationsTests
             );
     }
 
+    [Theory]
+    [InlineData(RunOperation.Create)]
+    [InlineData(RunOperation.Update)]
+    internal async Task RunAsync_BackupLockIsALink_ReportsItWithoutRunning(RunOperation operation)
+    {
+        this.PassValidation();
+        _ = this.fileOperations.DirectoryExists(SourceDir).Returns(true);
+        _ = this.fileOperations.DirectoryExists(DestinationDir).Returns(true);
+        _ = this.fileLock
+            .AcquireExclusiveLock(Arg.Any<string>())
+            .Throws(new InvalidDataException("link"));
+        this.StubOperationsSucceed();
+
+        var result = await this.RunAsync(Request(operation), this.progress, CancellationToken.None);
+
+        Assert.Equal<MessageCode>([MessageCode.BackupLockIsLink], Codes(result.Errors));
+        await this.chunkedBackupService.DidNotReceive()
+            .CreateAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<ManifestHeader>(),
+                Arg.Any<IProgress<BackupStatus>>(),
+                Arg.Any<CancellationToken>()
+            );
+        await this.chunkedBackupService.DidNotReceive()
+            .UpdateAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<IProgress<BackupStatus>>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
     [Fact]
     internal async Task RunAsync_RestoreWhileTheBackupIsBeingModified_ReportsBackupInUse()
     {

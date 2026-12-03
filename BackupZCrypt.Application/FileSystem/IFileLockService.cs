@@ -12,10 +12,14 @@ public interface IFileLockService
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns>A handle that releases the lock when disposed.</returns>
     /// <exception cref="IOException">Another process holds the lock.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The path holds a symbolic link, junction, or other reparse point, which is never opened.
+    /// </exception>
     public IDisposable AcquireExclusiveLock(string lockFilePath);
 
     /// <summary>
-    /// Determines whether another process currently holds the lock file.
+    /// Determines whether another process currently holds the lock file. A link at the path is not a
+    /// held lock and is not opened.
     /// </summary>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns><see langword="true"/> when the lock file exists and is held open exclusively.</returns>

@@ -316,6 +316,46 @@ public sealed class BackupSafetyTests
     }
 
     [Fact]
+    internal async Task Update_BackupLockIsASymbolicLink_IsRefusedAndTheLinkedFileSurvives()
+    {
+        await using var provider = TestHost.CreateProvider();
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        using var outside = new TempDir();
+        _ = source.WriteText("a.txt", "a");
+        var ledger = outside.WriteText("ledger.txt", "irreplaceable");
+
+        AssertCompleted(await CreateAsync(provider, source.Path, destination.Path));
+        LinkOrSkip(Path.Join(destination.Path, BackupConstants.LockFileName), ledger);
+
+        var update = await UpdateAsync(provider, source.Path, destination.Path);
+
+        Assert.Multiple(
+            () => Assert.Equal([MessageCode.BackupLockIsLink], update.Errors.Select(static e => e.Code)),
+            () => Assert.Equal("irreplaceable", File.ReadAllText(ledger))
+        );
+    }
+
+    [Fact]
+    internal async Task Create_IntoAFolderWhoseLockFileIsASymbolicLink_IsRefusedAndTheLinkedFileSurvives()
+    {
+        await using var provider = TestHost.CreateProvider();
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        using var outside = new TempDir();
+        _ = source.WriteText("a.txt", "a");
+        var ledger = outside.WriteText("ledger.txt", "irreplaceable");
+        LinkOrSkip(Path.Join(destination.Path, BackupConstants.LockFileName), ledger);
+
+        var result = await CreateAsync(provider, source.Path, destination.Path);
+
+        Assert.Multiple(
+            () => Assert.Contains(MessageCode.DestinationNotEmpty, result.Errors.Select(static e => e.Code)),
+            () => Assert.Equal("irreplaceable", File.ReadAllText(ledger))
+        );
+    }
+
+    [Fact]
     internal async Task CreateAndUpdate_FolderThatCannotBeRead_IsReportedAndItsFilesStayInTheBackup()
     {
         if (!OperatingSystem.IsWindows())
@@ -556,6 +596,24 @@ public sealed class BackupSafetyTests
                 ? string.Join(", ", result.Value.Completion?.Errors.Select(static e => e.Code) ?? [])
                 : string.Join(", ", result.Errors.Select(static e => e.Code))
         );
+    }
+
+    /// <summary>
+    /// Creates a file symbolic link, skipping the test where the platform or account refuses them.
+    /// </summary>
+    /// <param name="link">The path of the link.</param>
+    /// <param name="target">The file the link points at.</param>
+    private static void LinkOrSkip(string link, string target)
+    {
+        try
+        {
+            _ = File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("This platform refuses file symbolic links: " + ex.Message);
+        }
     }
 
     /// <summary>

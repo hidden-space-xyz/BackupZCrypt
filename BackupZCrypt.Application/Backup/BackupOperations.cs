@@ -321,7 +321,10 @@ internal sealed class BackupOperations(
     /// <param name="engineRun">The backup service operation that carries out the request.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The outcome reported by the engine, or a failure when the backup is in use.</returns>
+    /// <returns>
+    /// The outcome reported by the engine, or a failure when the backup is in use or its lock file is
+    /// a link.
+    /// </returns>
     private async Task<Result<BackupResult>> RunUnderLockAsync(
         string sourcePath,
         string destinationPath,
@@ -344,6 +347,10 @@ internal sealed class BackupOperations(
             backupLock = fileLockService.AcquireExclusiveLock(
                 Path.Join(destinationPath, BackupConstants.LockFileName)
             );
+        }
+        catch (InvalidDataException)
+        {
+            return Result<BackupResult>.Failure(MessageCode.BackupLockIsLink);
         }
         catch (IOException)
         {

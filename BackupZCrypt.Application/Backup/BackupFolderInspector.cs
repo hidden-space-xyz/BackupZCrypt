@@ -48,7 +48,8 @@ internal static class BackupFolderInspector
 
             if ((string.Equals(name, BackupConstants.LockFileName, StringComparison.OrdinalIgnoreCase)
                     || BackupLayout.IsTemporaryFileName(name))
-                && fileOperationsService.FileExists(fullPath))
+                && fileOperationsService.FileExists(fullPath)
+                && !fileOperationsService.IsReparsePoint(fullPath))
             {
                 continue;
             }

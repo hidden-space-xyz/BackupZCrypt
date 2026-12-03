@@ -319,6 +319,79 @@ public sealed class FileSystemServiceTests
     }
 
     [Fact]
+    internal void AcquireExclusiveLock_LockFileIsASymbolicLink_IsRefusedAndTheLinkedFileSurvives()
+    {
+        using var dir = new TempDir();
+        var service = new FileLockService();
+        var linked = dir.WriteText(Path.Join("outside", "ledger.txt"), "irreplaceable");
+        var lockPath = dir.Combine("backup.lock");
+
+        try
+        {
+            _ = File.CreateSymbolicLink(lockPath, linked);
+        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("This platform refuses file symbolic links: " + ex.Message);
+        }
+
+        _ = Assert.Throws<InvalidDataException>(() => service.AcquireExclusiveLock(lockPath));
+
+        Assert.Multiple(
+            () => Assert.Equal("irreplaceable", File.ReadAllText(linked)),
+            () => Assert.NotNull(new FileInfo(lockPath).LinkTarget)
+        );
+    }
+
+    [Fact]
+    internal void AcquireExclusiveLock_LockFileIsADanglingSymbolicLink_IsRefusedAndCreatesNothing()
+    {
+        using var dir = new TempDir();
+        var service = new FileLockService();
+        var missing = dir.Combine("outside.txt");
+        var lockPath = dir.Combine("backup.lock");
+
+        try
+        {
+            _ = File.CreateSymbolicLink(lockPath, missing);
+        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("This platform refuses file symbolic links: " + ex.Message);
+        }
+
+        _ = Assert.Throws<InvalidDataException>(() => service.AcquireExclusiveLock(lockPath));
+
+        Assert.False(File.Exists(missing), "The lock was created through the link.");
+    }
+
+    [Fact]
+    internal void IsLockHeld_LockFileIsASymbolicLinkToAFileHeldOpen_IsNotAHeldLock()
+    {
+        using var dir = new TempDir();
+        var service = new FileLockService();
+        var linked = dir.WriteText(Path.Join("outside", "ledger.txt"), "irreplaceable");
+        var lockPath = dir.Combine("backup.lock");
+
+        try
+        {
+            _ = File.CreateSymbolicLink(lockPath, linked);
+        }
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("This platform refuses file symbolic links: " + ex.Message);
+        }
+
+        using (new FileStream(linked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.False(service.IsLockHeld(lockPath));
+        }
+    }
+
+    [Fact]
     internal void ApplyFileMetadata_RecordedMetadata_RoundTripsThroughGetFileMetadata()
     {
         using var dir = new TempDir();

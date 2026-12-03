@@ -849,4 +849,7 @@
   <data name="AlgorithmNotSupported" xml:space="preserve">
     <value>Esta versión no admite la opción de cifrado, derivación de clave o compresión seleccionada. Elige otra en Ajustes.</value>
   </data>
+  <data name="BackupLockIsLink" xml:space="preserve">
+    <value>El archivo de bloqueo (backup.lock) de la carpeta de la copia es un enlace (enlace simbólico o unión), así que no se ha abierto y no se ha modificado nada. Borra el enlace y vuelve a intentarlo.</value>
+  </data>
 </root>
