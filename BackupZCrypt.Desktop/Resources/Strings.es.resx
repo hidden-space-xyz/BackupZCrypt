@@ -721,7 +721,7 @@
     <value>Se encontró una copia, pero su manifiesto está dañado o incompleto.</value>
   </data>
   <data name="DetectUnsupported" xml:space="preserve">
-    <value>Esta copia usa un algoritmo que esta versión no admite.</value>
+    <value>Esta copia está escrita en un formato o con un algoritmo que esta versión no admite.</value>
   </data>
   <data name="PasswordHintTooShort" xml:space="preserve">
     <value>Usa al menos 8 caracteres.</value>
@@ -766,7 +766,7 @@
     <value>El manifiesto de la copia (manifest.bzc) está dañado o incompleto.</value>
   </data>
   <data name="ManifestUnsupported" xml:space="preserve">
-    <value>Esta copia usa un algoritmo que esta versión de BackupZCrypt no admite.</value>
+    <value>Esta copia está escrita en un formato o con un algoritmo que esta versión de BackupZCrypt no admite.</value>
   </data>
   <data name="BackupInUse" xml:space="preserve">
     <value>Otra operación está modificando la copia. Vuelve a intentarlo cuando termine.</value>

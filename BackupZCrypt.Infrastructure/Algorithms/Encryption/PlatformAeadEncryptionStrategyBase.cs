@@ -8,8 +8,8 @@ namespace BackupZCrypt.Infrastructure.Algorithms.Encryption;
 /// <summary>
 /// Base class for AEAD encryption strategies backed by a platform (BCL) AEAD primitive such as
 /// AES-GCM or ChaCha20-Poly1305. Handles the shared flow: the ciphertext and its appended
-/// authentication tag are produced directly into a single result buffer, that buffer is zeroed if
-/// the primitive throws, and inputs too short to contain a tag are rejected before decryption is
+/// authentication tag are produced directly into the caller's buffer, that buffer is zeroed if the
+/// primitive throws, and inputs too short to contain a tag are rejected before decryption is
 /// attempted. Derived types supply the concrete primitive via <see cref="EncryptCore"/> and
 /// <see cref="DecryptCore"/>.
 /// </summary>
@@ -21,22 +21,32 @@ internal abstract class PlatformAeadEncryptionStrategyBase : IEncryptionAlgorith
     public abstract EncryptionAlgorithm Id { get; }
 
     /// <summary>
-    /// Encrypts a single chunk with the derived type's AEAD primitive and returns the ciphertext
-    /// with the authentication tag appended.
+    /// Encrypts a single chunk with the derived type's AEAD primitive, writing the ciphertext with
+    /// the authentication tag appended into <paramref name="destination"/>.
     /// </summary>
     /// <param name="plaintext">The chunk to encrypt.</param>
     /// <param name="key">The encryption key.</param>
     /// <param name="nonce">The unique per-chunk nonce.</param>
     /// <param name="associatedData">The additional authenticated data bound to the ciphertext but not encrypted.</param>
-    /// <returns>The ciphertext followed by the authentication tag.</returns>
-    public byte[] EncryptChunk(
+    /// <param name="destination">The buffer that receives the ciphertext followed by the authentication tag.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destination"/> is not exactly as long as the plaintext plus the tag.
+    /// </exception>
+    public void EncryptChunk(
         ReadOnlySpan<byte> plaintext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     )
     {
-        var result = new byte[plaintext.Length + EncryptionConstants.TagSize];
+        if (destination.Length - EncryptionConstants.TagSize != plaintext.Length)
+        {
+            throw new ArgumentException(
+                "The destination must be exactly as long as the plaintext plus the authentication tag.",
+                nameof(destination)
+            );
+        }
 
         try
         {
@@ -44,16 +54,14 @@ internal abstract class PlatformAeadEncryptionStrategyBase : IEncryptionAlgorith
                 key,
                 nonce,
                 plaintext,
-                result.AsSpan(0, plaintext.Length),
-                result.AsSpan(plaintext.Length),
+                destination[..plaintext.Length],
+                destination[plaintext.Length..],
                 associatedData
             );
-
-            return result;
         }
         catch
         {
-            CryptographicOperations.ZeroMemory(result);
+            CryptographicOperations.ZeroMemory(destination);
             throw;
         }
     }
@@ -73,8 +81,8 @@ internal abstract class PlatformAeadEncryptionStrategyBase : IEncryptionAlgorith
     public byte[] DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData
     )
     {
         if (ciphertext.Length < EncryptionConstants.TagSize)
@@ -117,11 +125,11 @@ internal abstract class PlatformAeadEncryptionStrategyBase : IEncryptionAlgorith
     /// <param name="associatedData">The additional authenticated data bound to the ciphertext but not encrypted.</param>
     protected abstract void EncryptCore(
         byte[] key,
-        byte[] nonce,
+        ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> plaintext,
         Span<byte> ciphertext,
         Span<byte> tag,
-        byte[] associatedData
+        ReadOnlySpan<byte> associatedData
     );
 
     /// <summary>
@@ -136,10 +144,10 @@ internal abstract class PlatformAeadEncryptionStrategyBase : IEncryptionAlgorith
     /// <param name="associatedData">The additional authenticated data supplied during encryption.</param>
     protected abstract void DecryptCore(
         byte[] key,
-        byte[] nonce,
+        ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> ciphertext,
         ReadOnlySpan<byte> tag,
         Span<byte> plaintext,
-        byte[] associatedData
+        ReadOnlySpan<byte> associatedData
     );
 }

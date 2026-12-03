@@ -6,21 +6,36 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Encodes and decodes the manifest file of an archive. The file is a 34-byte unencrypted preamble
-/// header (cipher byte, key derivation byte, and 32-byte master salt) that also serves as the AEAD
-/// associated data, followed by the 12-byte nonce and the AEAD-encrypted JSON document.
+/// Encodes and decodes the manifest file of an archive. The file is a 38-byte unencrypted preamble
+/// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
+/// and the 32-byte master salt) that also serves as the AEAD associated data, followed by the
+/// 12-byte nonce and the AEAD-encrypted JSON document.
 /// </summary>
 /// <remarks>
-/// This is the byte layout every archive already on disk was written with, so it lives in one
-/// place, free of file-system access, and is pinned by the committed format fixtures.
+/// This byte layout is the archive format, so it lives in one place, free of file-system access,
+/// and is pinned by the committed format fixtures. The format version speaks for the whole archive,
+/// the stored chunk layout included: a manifest that does not open with the signature and
+/// <see cref="FormatVersion"/> belongs to an archive this version does not read.
 /// </remarks>
 public static class ManifestCodec
 {
     /// <summary>
-    /// The size in bytes of the unencrypted preamble header that opens a manifest: one encryption
-    /// algorithm byte, one key derivation byte, and the 32-byte master salt.
+    /// The version of the archive format this build writes and reads.
     /// </summary>
-    public const int PreambleHeaderSize = 34;
+    public const byte FormatVersion = 1;
+
+    /// <summary>
+    /// The number of leading bytes that tell whether this version can open a manifest: the
+    /// signature, the format version, and the two algorithm identifiers.
+    /// </summary>
+    public const int IdentificationSize = 6;
+
+    /// <summary>
+    /// The size in bytes of the unencrypted preamble header that opens a manifest: the signature,
+    /// the format version, one encryption algorithm byte, one key derivation byte, and the 32-byte
+    /// master salt.
+    /// </summary>
+    public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
 
     /// <summary>
     /// The shortest manifest that can hold a preamble, a nonce, and an authentication tag.
@@ -40,10 +55,52 @@ public static class ManifestCodec
     };
 
     /// <summary>
-    /// Parses the unencrypted preamble of a manifest file, validating the algorithm identifiers.
+    /// The offset of the format version, right behind the signature.
+    /// </summary>
+    private const int VersionOffset = 3;
+
+    /// <summary>
+    /// The offset of the encryption algorithm byte.
+    /// </summary>
+    private const int AlgorithmOffset = 4;
+
+    /// <summary>
+    /// The offset of the key derivation algorithm byte.
+    /// </summary>
+    private const int KeyDerivationOffset = 5;
+
+    /// <summary>
+    /// Gets the signature every manifest opens with: the ASCII letters <c>BZC</c>.
+    /// </summary>
+    private static ReadOnlySpan<byte> Signature => "BZC"u8;
+
+    /// <summary>
+    /// Determines whether this version can open the manifest that starts with the given bytes: it
+    /// carries the signature and <see cref="FormatVersion"/>, and names algorithms this version has.
+    /// </summary>
+    /// <param name="manifestStart">The first bytes of the manifest file.</param>
+    /// <returns>
+    /// <see langword="true"/> when at least <see cref="IdentificationSize"/> bytes are given and
+    /// they identify a manifest this version reads.
+    /// </returns>
+    public static bool IsSupported(ReadOnlySpan<byte> manifestStart)
+    {
+        return manifestStart.Length >= IdentificationSize
+            && manifestStart[..Signature.Length].SequenceEqual(Signature)
+            && manifestStart[VersionOffset] == FormatVersion
+            && Enum.IsDefined((EncryptionAlgorithm)manifestStart[AlgorithmOffset])
+            && Enum.IsDefined((KeyDerivationAlgorithm)manifestStart[KeyDerivationOffset]);
+    }
+
+    /// <summary>
+    /// Parses the unencrypted preamble of a manifest file, validating the signature, the format
+    /// version, and the algorithm identifiers.
     /// </summary>
     /// <param name="manifestFile">The complete manifest file.</param>
-    /// <returns>The parsed preamble, or <see langword="null"/> when it names an algorithm this version does not have.</returns>
+    /// <returns>
+    /// The parsed preamble, or <see langword="null"/> when the manifest is not written in the format
+    /// this version reads or names an algorithm this version does not have.
+    /// </returns>
     /// <exception cref="InvalidDataException">The file is too short to hold a preamble and a nonce.</exception>
     public static ManifestPreamble? ReadPreamble(ReadOnlySpan<byte> manifestFile)
     {
@@ -52,15 +109,12 @@ public static class ManifestCodec
             throw new InvalidDataException("Manifest is too short to hold a preamble.");
         }
 
-        var algorithm = (EncryptionAlgorithm)manifestFile[0];
-        var keyDerivation = (KeyDerivationAlgorithm)manifestFile[1];
-
-        return !Enum.IsDefined(algorithm) || !Enum.IsDefined(keyDerivation)
+        return !IsSupported(manifestFile)
             ? null
             : new ManifestPreamble(
-                algorithm,
-                keyDerivation,
-                manifestFile.Slice(2, EncryptionConstants.SaltSize).ToArray(),
+                (EncryptionAlgorithm)manifestFile[AlgorithmOffset],
+                (KeyDerivationAlgorithm)manifestFile[KeyDerivationOffset],
+                manifestFile.Slice(IdentificationSize, EncryptionConstants.SaltSize).ToArray(),
                 manifestFile.Slice(PreambleHeaderSize, EncryptionConstants.NonceSize).ToArray(),
                 manifestFile[(PreambleHeaderSize + EncryptionConstants.NonceSize)..].ToArray()
             );
@@ -143,8 +197,9 @@ public static class ManifestCodec
     /// generated nonce.
     /// </summary>
     /// <remarks>
-    /// The serialized document and its ciphertext are zeroed before returning; the returned file is
-    /// owned by the caller, who should zero it once it has been written.
+    /// The document is encrypted straight into the returned file, and its serialized form is zeroed
+    /// before returning; the returned file is owned by the caller, who should zero it once it has
+    /// been written.
     /// </remarks>
     /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
     /// <param name="masterSalt">The decoded 32-byte master salt recorded in the preamble.</param>
@@ -168,7 +223,6 @@ public static class ManifestCodec
         ArgumentNullException.ThrowIfNull(encryption);
 
         byte[]? manifestBytes = null;
-        byte[]? encryptedBytes = null;
 
         try
         {
@@ -186,23 +240,27 @@ public static class ManifestCodec
 
             manifestBytes = JsonSerializer.SerializeToUtf8Bytes(document, DocumentSerializerOptions);
 
-            var nonce = new byte[EncryptionConstants.NonceSize];
-            RandomNumberGenerator.Fill(nonce);
-
             var preambleHeader = BuildPreambleHeader(
                 algorithm,
                 manifestData.Header.KeyDerivationAlgorithm,
                 masterSalt
             );
 
-            encryptedBytes = encryption.EncryptChunk(manifestBytes, encryptionKey, nonce, preambleHeader);
-
+            const int PayloadOffset = PreambleHeaderSize + EncryptionConstants.NonceSize;
             var manifestFile = new byte[
-                PreambleHeaderSize + EncryptionConstants.NonceSize + encryptedBytes.Length
+                checked(PayloadOffset + manifestBytes.Length + EncryptionConstants.TagSize)
             ];
+            var nonce = manifestFile.AsSpan(PreambleHeaderSize, EncryptionConstants.NonceSize);
+
             preambleHeader.CopyTo(manifestFile, 0);
-            nonce.CopyTo(manifestFile, PreambleHeaderSize);
-            encryptedBytes.CopyTo(manifestFile, PreambleHeaderSize + EncryptionConstants.NonceSize);
+            RandomNumberGenerator.Fill(nonce);
+            encryption.EncryptChunk(
+                manifestBytes,
+                encryptionKey,
+                nonce,
+                preambleHeader,
+                manifestFile.AsSpan(PayloadOffset)
+            );
 
             return manifestFile;
         }
@@ -212,17 +270,13 @@ public static class ManifestCodec
             {
                 CryptographicOperations.ZeroMemory(manifestBytes);
             }
-
-            if (encryptedBytes is not null)
-            {
-                CryptographicOperations.ZeroMemory(encryptedBytes);
-            }
         }
     }
 
     /// <summary>
     /// Builds the fixed-size preamble header that is stored unencrypted at the head of the manifest and also
-    /// serves as the AEAD associated data, binding the ciphertext to the algorithms and master salt.
+    /// serves as the AEAD associated data, binding the ciphertext to the format version, the algorithms,
+    /// and the master salt.
     /// </summary>
     /// <param name="algorithm">The encryption algorithm the manifest is protected with.</param>
     /// <param name="keyDerivation">The key derivation algorithm used to derive the master key.</param>
@@ -244,9 +298,11 @@ public static class ManifestCodec
         }
 
         var preambleHeader = new byte[PreambleHeaderSize];
-        preambleHeader[0] = (byte)algorithm;
-        preambleHeader[1] = (byte)keyDerivation;
-        masterSalt.CopyTo(preambleHeader, 2);
+        Signature.CopyTo(preambleHeader);
+        preambleHeader[VersionOffset] = FormatVersion;
+        preambleHeader[AlgorithmOffset] = (byte)algorithm;
+        preambleHeader[KeyDerivationOffset] = (byte)keyDerivation;
+        masterSalt.CopyTo(preambleHeader, IdentificationSize);
         return preambleHeader;
     }
 

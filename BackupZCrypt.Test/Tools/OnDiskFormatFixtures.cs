@@ -36,7 +36,6 @@ public static class OnDiskFormatFixtures
     public static readonly string[] SubKeyLabels =
     [
         "chunk-encryption",
-        "chunk-nonce",
         "chunk-naming",
         "manifest-encryption",
     ];
@@ -94,16 +93,32 @@ public static class OnDiskFormatFixtures
         "928c856c5cef08c0b6ddb3fd15a0627696eedae2b918df900b7c449ff07037c2";
 
     /// <summary>
-    /// The <c>chunk-nonce</c> sub-key expanded from the same master key, used to pin the
-    /// deterministic per-chunk AEAD nonce.
+    /// The <c>chunk-encryption</c> sub-key expanded from the same master key, which the golden stored
+    /// chunk is sealed under.
     /// </summary>
-    public const string GoldenChunkNonceKeyHex =
-        "a1bdc141f016ae95a7395ce392848c8d35270675263cbfb5a8ffaa61fc3ea157";
+    public const string GoldenChunkEncryptionKeyHex =
+        "c1e8b496572cfd4c474374db2a6a402910662ca5fb462be072a305d7591f645b";
 
     /// <summary>
-    /// The fixed chunk payload the golden chunk hash, name, and nonce are computed over.
+    /// The golden chunk as it is stored: <see cref="GoldenChunkNonce"/> followed by
+    /// <see cref="GoldenChunkContent"/> encrypted with AES-GCM under
+    /// <see cref="GoldenChunkEncryptionKeyHex"/> and authenticated against its content hash. It pins
+    /// the stored chunk layout: where the nonce sits and what the associated data is.
+    /// </summary>
+    public const string GoldenStoredChunkHex =
+        "a0a1a2a3a4a5a6a7a8a9aaabab06c6c53d1e806e876a3448e211f29d963206d0e657b6e0753ee237005d5a8ca67fd8510f87e83ec3";
+
+    /// <summary>
+    /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.
     /// </summary>
     public static byte[] GoldenChunkContent => "BackupZCrypt golden chunk"u8.ToArray();
+
+    /// <summary>
+    /// The fixed nonce the golden stored chunk is sealed under. A real sealing draws its nonce at
+    /// random; fixing it here is what makes the stored bytes reproducible.
+    /// </summary>
+    public static byte[] GoldenChunkNonce =>
+        [.. Enumerable.Range(0xA0, 12).Select(static i => (byte)i)];
 
     /// <summary>
     /// Gets the repository root, located by walking up from the test assembly to the solution file.

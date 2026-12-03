@@ -55,7 +55,7 @@ internal sealed class ManifestService(
 
     /// <summary>
     /// Inspects the manifest in a backup folder without decrypting it: its presence, its length, and
-    /// the algorithm identifiers of its preamble.
+    /// the signature, format version, and algorithm identifiers of its preamble.
     /// </summary>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -93,12 +93,10 @@ internal sealed class ManifestService(
                 return ManifestKind.Damaged;
             }
 
-            var identifiers = new byte[2];
-            await stream.ReadExactlyAsync(identifiers, cancellationToken).ConfigureAwait(false);
+            var identification = new byte[ManifestCodec.IdentificationSize];
+            await stream.ReadExactlyAsync(identification, cancellationToken).ConfigureAwait(false);
 
-            return
-                Enum.IsDefined((EncryptionAlgorithm)identifiers[0])
-                && Enum.IsDefined((KeyDerivationAlgorithm)identifiers[1])
+            return ManifestCodec.IsSupported(identification)
                 ? ManifestKind.Encrypted
                 : ManifestKind.Unsupported;
         }
@@ -113,7 +111,8 @@ internal sealed class ManifestService(
     }
 
     /// <summary>
-    /// Reads and parses the unencrypted preamble of a chunked manifest, validating the algorithm identifiers.
+    /// Reads and parses the unencrypted preamble of a chunked manifest, validating its signature,
+    /// format version, and algorithm identifiers.
     /// </summary>
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>

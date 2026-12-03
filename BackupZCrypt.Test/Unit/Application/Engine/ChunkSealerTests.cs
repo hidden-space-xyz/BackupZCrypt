@@ -20,10 +20,10 @@ namespace BackupZCrypt.Test.Unit.Application.Engine;
 /// </summary>
 /// <remarks>
 /// The committed format fixtures pin what the reader accepts; the known-answer case here pins what
-/// the writer produces, computed independently with the platform's AES-GCM. The remaining cases pin
-/// the guards around the layout: what a reader refuses before it allocates, what it refuses after it
-/// authenticates, that nothing reaches the destination from a chunk that fails authentication, and
-/// that the derived values and intermediate copies are wiped.
+/// the writer produces, recomputed independently with the platform's AES-GCM under the nonce the
+/// stored chunk carries. The remaining cases pin the guards around the layout: what a reader refuses
+/// before it allocates, what it refuses after it authenticates, that nothing reaches the destination
+/// from a chunk that fails authentication, and that the intermediate copies are wiped.
 /// </remarks>
 public sealed class ChunkSealerTests
 {
@@ -34,10 +34,10 @@ public sealed class ChunkSealerTests
     private const int SampleSize = 64 * 1024;
 
     /// <summary>
-    /// The largest compressed chunk the writer may seal: the reader's limit less the tag.
+    /// The largest compressed chunk the writer may seal: the reader's limit less the nonce and the tag.
     /// </summary>
     private const int LargestSealableCompressedSize =
-        EngineLimits.MaximumStoredChunkSize - EncryptionConstants.TagSize;
+        EngineLimits.MaximumStoredChunkSize - ChunkCrypto.SealOverhead;
 
     /// <summary>
     /// Gets both storage modes, so every round-trip case runs with and without compression.
@@ -48,23 +48,21 @@ public sealed class ChunkSealerTests
     internal async Task Seal_Uncompressed_MatchesAnIndependentlyComputedCiphertext()
     {
         var key = CreateFixedKey(0x10);
-        var nonceKey = CreateFixedKey(0x40);
         var chunk = OnDiskFormatFixtures.GoldenChunkContent;
         var chunkHash = SHA256.HashData(chunk);
-        ChunkSealer sealer = new(key, nonceKey, new AesEncryptionStrategy(), null);
+        ChunkSealer sealer = new(key, new AesEncryptionStrategy(), null);
 
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        var nonce = HMACSHA256.HashData(nonceKey, chunkHash)[..EncryptionConstants.NonceSize];
-        byte[] associatedData = [.. chunkHash, .. nonce];
+        var nonce = stored[..EncryptionConstants.NonceSize];
         var ciphertext = new byte[chunk.Length];
         var tag = new byte[EncryptionConstants.TagSize];
         using (AesGcm aes = new(key, EncryptionConstants.TagSize))
         {
-            aes.Encrypt(nonce, chunk, ciphertext, tag, associatedData);
+            aes.Encrypt(nonce, chunk, ciphertext, tag, chunkHash);
         }
 
-        Assert.Equal([.. ciphertext, .. tag], stored);
+        Assert.Equal([.. nonce, .. ciphertext, .. tag], stored);
     }
 
     [Theory]
@@ -96,7 +94,7 @@ public sealed class ChunkSealerTests
 
     [Theory]
     [MemberData(nameof(CompressionModes))]
-    internal async Task Seal_SameChunkTwice_ProducesIdenticalBytesSoDeduplicationHolds(bool compressed)
+    internal async Task Seal_SameChunkTwice_NeverReusesANonce(bool compressed)
     {
         var sealer = CreateSealer(compressed);
         var chunk = CreateSample();
@@ -105,18 +103,36 @@ public sealed class ChunkSealerTests
         var first = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
         var second = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        Assert.Equal(first, second);
+        Assert.Equal(first.Length, second.Length);
+        Assert.NotEqual(first[..EncryptionConstants.NonceSize], second[..EncryptionConstants.NonceSize]);
+        Assert.Equal(chunk, await OpenAsync(sealer, first, chunkHash, chunk.Length));
+        Assert.Equal(chunk, await OpenAsync(sealer, second, chunkHash, chunk.Length));
     }
 
     [Fact]
-    internal async Task Seal_Uncompressed_StoresExactlyThePlaintextPlusTheTag()
+    internal async Task Seal_CompressorYieldingOtherBytesForTheSameChunk_IsSealedUnderAnotherNonce()
+    {
+        var key = CreateRandomKey();
+        var chunk = CreateSample();
+        var chunkHash = SHA256.HashData(chunk);
+        ChunkSealer before = new(key, new AesEncryptionStrategy(), SubstituteCompression([1, 2, 3, 4], asMemoryStream: true));
+        ChunkSealer after = new(key, new AesEncryptionStrategy(), SubstituteCompression([4, 3, 2, 1], asMemoryStream: true));
+
+        var first = await before.SealAsync(chunk, chunkHash, CancellationToken.None);
+        var second = await after.SealAsync(chunk, chunkHash, CancellationToken.None);
+
+        Assert.NotEqual(first[..EncryptionConstants.NonceSize], second[..EncryptionConstants.NonceSize]);
+    }
+
+    [Fact]
+    internal async Task Seal_Uncompressed_StoresExactlyThePlaintextPlusTheNonceAndTheTag()
     {
         var sealer = CreateSealer(compressed: false);
         var chunk = CreateSample();
 
         var stored = await sealer.SealAsync(chunk, SHA256.HashData(chunk), CancellationToken.None);
 
-        Assert.Equal(chunk.Length + EncryptionConstants.TagSize, stored.Length);
+        Assert.Equal(chunk.Length + ChunkCrypto.SealOverhead, stored.Length);
         Assert.Equal(stored.Length, sealer.MaximumStoredSize(chunk.Length));
     }
 
@@ -219,7 +235,7 @@ public sealed class ChunkSealerTests
     internal void IsPlausibleStoredSize_Uncompressed_AcceptsOnlyTheExactLength()
     {
         var sealer = CreateSealer(compressed: false);
-        var exact = SampleSize + EncryptionConstants.TagSize;
+        var exact = SampleSize + ChunkCrypto.SealOverhead;
 
         Assert.True(sealer.IsPlausibleStoredSize(exact, SampleSize));
         Assert.False(sealer.IsPlausibleStoredSize(exact - 1, SampleSize));
@@ -227,12 +243,12 @@ public sealed class ChunkSealerTests
     }
 
     [Fact]
-    internal void IsPlausibleStoredSize_Compressed_AcceptsAnyLengthBetweenTheTagAndTheLimit()
+    internal void IsPlausibleStoredSize_Compressed_AcceptsAnyLengthBetweenTheNonceAndTagAndTheLimit()
     {
         var sealer = CreateSealer(compressed: true);
 
-        Assert.False(sealer.IsPlausibleStoredSize(EncryptionConstants.TagSize - 1, SampleSize));
-        Assert.True(sealer.IsPlausibleStoredSize(EncryptionConstants.TagSize, SampleSize));
+        Assert.False(sealer.IsPlausibleStoredSize(ChunkCrypto.SealOverhead - 1, SampleSize));
+        Assert.True(sealer.IsPlausibleStoredSize(ChunkCrypto.SealOverhead, SampleSize));
         Assert.True(sealer.IsPlausibleStoredSize(EngineLimits.MaximumStoredChunkSize, SampleSize));
         Assert.False(sealer.IsPlausibleStoredSize(EngineLimits.MaximumStoredChunkSize + 1L, SampleSize));
     }
@@ -249,7 +265,7 @@ public sealed class ChunkSealerTests
     internal async Task Seal_CompressionAtExactlyTheLimit_IsSealedAndAcceptedByTheReader()
     {
         var compression = SubstituteCompression(new byte[LargestSealableCompressedSize], asMemoryStream: true);
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), new AesEncryptionStrategy(), compression);
+        ChunkSealer sealer = new(CreateRandomKey(), new AesEncryptionStrategy(), compression);
         var chunk = CreateSample();
 
         var stored = await sealer.SealAsync(chunk, SHA256.HashData(chunk), CancellationToken.None);
@@ -264,7 +280,7 @@ public sealed class ChunkSealerTests
     internal async Task Seal_CompressionLargerThanTheReaderAccepts_IsRefused(bool asMemoryStream)
     {
         var compression = SubstituteCompression(new byte[LargestSealableCompressedSize + 1], asMemoryStream);
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), new AesEncryptionStrategy(), compression);
+        ChunkSealer sealer = new(CreateRandomKey(), new AesEncryptionStrategy(), compression);
         var chunk = CreateSample();
 
         _ = await Assert.ThrowsAsync<InvalidDataException>(
@@ -279,16 +295,30 @@ public sealed class ChunkSealerTests
     {
         byte[] compressedBytes = [9, 8, 7, 6, 5, 4, 3, 2, 1];
         var compression = SubstituteCompression(compressedBytes, asMemoryStream);
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), new AesEncryptionStrategy(), compression);
+        ChunkSealer sealer = new(CreateRandomKey(), new AesEncryptionStrategy(), compression);
         var chunk = CreateSample();
 
         var stored = await sealer.SealAsync(chunk, SHA256.HashData(chunk), CancellationToken.None);
 
-        Assert.Equal(compressedBytes.Length + EncryptionConstants.TagSize, stored.Length);
+        Assert.Equal(compressedBytes.Length + ChunkCrypto.SealOverhead, stored.Length);
     }
 
     [Fact]
-    internal async Task Seal_WipesTheNonceTheAssociatedDataAndTheCompressionBuffer()
+    internal async Task Seal_BindsTheChunkHashAsAssociatedDataUnderTheNonceItStores()
+    {
+        RecordingEncryption encryption = new();
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
+        var chunk = CreateSample();
+        var chunkHash = SHA256.HashData(chunk);
+
+        var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
+
+        Assert.Equal(stored[..EncryptionConstants.NonceSize], Assert.Single(encryption.Nonces));
+        Assert.Equal(chunkHash, Assert.Single(encryption.AssociatedData));
+    }
+
+    [Fact]
+    internal async Task Seal_WipesTheCompressionBuffer()
     {
         await using MemoryStream compressedOutput = new();
         compressedOutput.Write([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -297,24 +327,20 @@ public sealed class ChunkSealerTests
         _ = compression
             .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<Stream>(compressedOutput));
-        RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), encryption, compression);
+        ChunkSealer sealer = new(CreateRandomKey(), new AesEncryptionStrategy(), compression);
         var chunk = CreateSample();
 
         _ = await sealer.SealAsync(chunk, SHA256.HashData(chunk), CancellationToken.None);
 
         Assert.All(compressedOutput.GetBuffer().AsSpan(0, 8).ToArray(), static b => Assert.Equal(0, b));
-        AssertAllWiped(encryption.Nonces);
-        AssertAllWiped(encryption.AssociatedData);
     }
 
     [Theory]
     [MemberData(nameof(CompressionModes))]
-    internal async Task Open_Success_WipesTheDecryptedChunkTheNonceAndTheAssociatedData(bool compressed)
+    internal async Task Open_Success_WipesTheDecryptedChunk(bool compressed)
     {
         RecordingEncryption encryption = new();
         ChunkSealer sealer = new(
-            CreateRandomKey(),
             CreateRandomKey(),
             encryption,
             compressed ? new ZstdCompressionStrategy() : null
@@ -322,61 +348,47 @@ public sealed class ChunkSealerTests
         var chunk = CreateSample();
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
-        encryption.Clear();
 
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         _ = await sealer.OpenAsync(stored, chunkHash, chunk.Length, Stream.Null, hasher, CancellationToken.None);
 
-        _ = Assert.Single(encryption.Decrypted);
-        AssertAllWiped(encryption.Decrypted);
-        AssertAllWiped(encryption.Nonces);
-        AssertAllWiped(encryption.AssociatedData);
+        AssertAllWiped([Assert.Single(encryption.Decrypted)]);
     }
 
     [Fact]
     internal async Task Open_SizeMismatchAfterAuthentication_StillWipesTheDecryptedChunk()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), encryption, null);
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
         var chunk = CreateSample();
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
-        encryption.Clear();
 
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         _ = await Assert.ThrowsAsync<CryptographicException>(
             () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, hasher, CancellationToken.None)
         );
 
-        _ = Assert.Single(encryption.Decrypted);
-        AssertAllWiped(encryption.Decrypted);
-        AssertAllWiped(encryption.Nonces);
-        AssertAllWiped(encryption.AssociatedData);
+        AssertAllWiped([Assert.Single(encryption.Decrypted)]);
     }
 
     [Fact]
-    internal async Task Open_FailedAuthentication_StillWipesTheNonceAndTheAssociatedData()
+    internal async Task Open_StoredChunkShorterThanANonceAndATag_IsRefusedBeforeDecrypting()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), encryption, null);
-        var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
-        var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
-        stored[0] ^= 0x01;
-        encryption.Clear();
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
+        var stored = new byte[ChunkCrypto.SealOverhead - 1];
 
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        _ = await Assert.ThrowsAnyAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length, Stream.Null, hasher, CancellationToken.None)
+        _ = await Assert.ThrowsAsync<CryptographicException>(
+            () => sealer.OpenAsync(stored, SHA256.HashData([1]), 1, Stream.Null, hasher, CancellationToken.None)
         );
 
-        Assert.NotEmpty(encryption.Nonces);
-        AssertAllWiped(encryption.Nonces);
-        AssertAllWiped(encryption.AssociatedData);
+        Assert.Empty(encryption.Nonces);
     }
 
     [Fact]
-    internal async Task Seal_ChunkNotBackedByAnArray_IsSealedLikeTheSameBytesInAnArray()
+    internal async Task Seal_ChunkNotBackedByAnArray_OpensToTheSameBytesAsOneInAnArray()
     {
         var sealer = CreateSealer(compressed: true);
         var chunk = CreateSample();
@@ -386,7 +398,8 @@ public sealed class ChunkSealerTests
         var fromArray = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
         var fromNative = await sealer.SealAsync(native.Memory, chunkHash, CancellationToken.None);
 
-        Assert.Equal(fromArray, fromNative);
+        Assert.Equal(fromArray.Length, fromNative.Length);
+        Assert.Equal(chunk, await OpenAsync(sealer, fromNative, chunkHash, chunk.Length));
     }
 
     [Fact]
@@ -396,7 +409,7 @@ public sealed class ChunkSealerTests
         _ = compression
             .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidDataException("compressor failed"));
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), new AesEncryptionStrategy(), compression);
+        ChunkSealer sealer = new(CreateRandomKey(), new AesEncryptionStrategy(), compression);
         var chunk = CreateSample();
 
         var exception = await Assert.ThrowsAsync<InvalidDataException>(
@@ -413,7 +426,7 @@ public sealed class ChunkSealerTests
         _ = compression
             .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<Stream>(new FailingDisposeStream([1, 2, 3])));
-        ChunkSealer sealer = new(CreateRandomKey(), CreateRandomKey(), encryption, compression);
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, compression);
         var chunk = CreateSample();
 
         _ = await Assert.ThrowsAsync<IOException>(
@@ -432,14 +445,31 @@ public sealed class ChunkSealerTests
     }
 
     /// <summary>
-    /// Builds a sealer over AES-GCM with fresh random keys, optionally compressing with Zstandard.
+    /// Opens a stored chunk and returns the plaintext it wrote.
+    /// </summary>
+    /// <param name="sealer">The sealer the chunk was sealed with.</param>
+    /// <param name="stored">The stored bytes of the chunk.</param>
+    /// <param name="chunkHash">The content hash of the chunk.</param>
+    /// <param name="chunkSize">The plaintext length of the chunk.</param>
+    /// <returns>The plaintext.</returns>
+    private static async Task<byte[]> OpenAsync(ChunkSealer sealer, byte[] stored, byte[] chunkHash, int chunkSize)
+    {
+        await using MemoryStream destination = new();
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        _ = await sealer.OpenAsync(stored, chunkHash, chunkSize, destination, hasher, CancellationToken.None);
+
+        return destination.ToArray();
+    }
+
+    /// <summary>
+    /// Builds a sealer over AES-GCM with a fresh random key, optionally compressing with Zstandard.
     /// </summary>
     /// <param name="compressed">Whether chunks are compressed before encryption.</param>
     /// <returns>The sealer.</returns>
     private static ChunkSealer CreateSealer(bool compressed)
     {
         return new ChunkSealer(
-            CreateRandomKey(),
             CreateRandomKey(),
             new AesEncryptionStrategy(),
             compressed ? new ZstdCompressionStrategy() : null
@@ -565,8 +595,9 @@ public sealed class ChunkSealerTests
     }
 
     /// <summary>
-    /// An AES-GCM strategy that keeps a reference to every nonce and associated-data array it is
-    /// handed and every plaintext array it returns, so a test can check they were wiped afterwards.
+    /// An AES-GCM strategy that keeps a copy of every nonce and associated data it is handed, so a
+    /// test can check what a chunk was sealed under, and a reference to every plaintext array it
+    /// returns, so a test can check it was wiped afterwards.
     /// </summary>
     private sealed class RecordingEncryption : IEncryptionAlgorithmStrategy
     {
@@ -576,12 +607,12 @@ public sealed class ChunkSealerTests
         private readonly AesEncryptionStrategy inner = new();
 
         /// <summary>
-        /// Gets the nonce arrays the sealer passed in.
+        /// Gets a copy of every nonce the sealer passed in.
         /// </summary>
         public List<byte[]> Nonces { get; } = [];
 
         /// <summary>
-        /// Gets the associated-data arrays the sealer passed in.
+        /// Gets a copy of every associated data the sealer passed in.
         /// </summary>
         public List<byte[]> AssociatedData { get; } = [];
 
@@ -593,40 +624,31 @@ public sealed class ChunkSealerTests
         /// <inheritdoc/>
         public EncryptionAlgorithm Id => this.inner.Id;
 
-        /// <summary>
-        /// Forgets every recorded array.
-        /// </summary>
-        public void Clear()
-        {
-            this.Nonces.Clear();
-            this.AssociatedData.Clear();
-            this.Decrypted.Clear();
-        }
-
         /// <inheritdoc/>
-        public byte[] EncryptChunk(
+        public void EncryptChunk(
             ReadOnlySpan<byte> plaintext,
             byte[] key,
-            byte[] nonce,
-            byte[] associatedData
+            ReadOnlySpan<byte> nonce,
+            ReadOnlySpan<byte> associatedData,
+            Span<byte> destination
         )
         {
-            this.Nonces.Add(nonce);
-            this.AssociatedData.Add(associatedData);
+            this.Nonces.Add([.. nonce]);
+            this.AssociatedData.Add([.. associatedData]);
 
-            return this.inner.EncryptChunk(plaintext, key, nonce, associatedData);
+            this.inner.EncryptChunk(plaintext, key, nonce, associatedData, destination);
         }
 
         /// <inheritdoc/>
         public byte[] DecryptChunk(
             ReadOnlySpan<byte> ciphertext,
             byte[] key,
-            byte[] nonce,
-            byte[] associatedData
+            ReadOnlySpan<byte> nonce,
+            ReadOnlySpan<byte> associatedData
         )
         {
-            this.Nonces.Add(nonce);
-            this.AssociatedData.Add(associatedData);
+            this.Nonces.Add([.. nonce]);
+            this.AssociatedData.Add([.. associatedData]);
 
             var plaintext = this.inner.DecryptChunk(ciphertext, key, nonce, associatedData);
             this.Decrypted.Add(plaintext);

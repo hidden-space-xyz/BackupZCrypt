@@ -54,12 +54,7 @@ internal sealed class ChunkCipherSet
         ArgumentNullException.ThrowIfNull(keys);
 
         return new(
-            new ChunkSealer(
-                keys.ChunkEncryptionKey,
-                keys.ChunkNonceKey,
-                encryptionStrategy,
-                compressionStrategy
-            ),
+            new ChunkSealer(keys.ChunkEncryptionKey, encryptionStrategy, compressionStrategy),
             keys.NamingKey
         );
     }

@@ -24,7 +24,7 @@ public sealed class ArchiveKeysTests
     {
         using var sut = ArchiveKeys.Derive("password", Salt, Strategy(out _));
 
-        byte[][] keys = [sut.MasterKey, sut.ChunkEncryptionKey, sut.ChunkNonceKey, sut.NamingKey, sut.ManifestEncryptionKey];
+        byte[][] keys = [sut.MasterKey, sut.ChunkEncryptionKey, sut.NamingKey, sut.ManifestEncryptionKey];
 
         Assert.Multiple(
             () => Assert.All(keys[1..], static key => Assert.Equal(EncryptionConstants.KeySize / 8, key.Length)),
@@ -77,7 +77,7 @@ public sealed class ArchiveKeysTests
         sut.Dispose();
 
         Assert.All(
-            [sut.MasterKey, sut.ChunkEncryptionKey, sut.ChunkNonceKey, sut.NamingKey, sut.ManifestEncryptionKey],
+            [sut.MasterKey, sut.ChunkEncryptionKey, sut.NamingKey, sut.ManifestEncryptionKey],
             static key => Assert.All(key, static b => Assert.Equal(0, b))
         );
     }

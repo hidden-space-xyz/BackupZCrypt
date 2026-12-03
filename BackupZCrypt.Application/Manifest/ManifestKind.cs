@@ -22,7 +22,7 @@ public enum ManifestKind
     Damaged = 2,
 
     /// <summary>
-    /// A manifest exists but names an algorithm this version cannot open.
+    /// A manifest exists but is written in a format, or names an algorithm, this version cannot open.
     /// </summary>
     Unsupported = 3,
 

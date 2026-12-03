@@ -13,8 +13,9 @@ namespace BackupZCrypt.Infrastructure.Algorithms.Encryption;
 /// Base class for AEAD encryption strategies backed by BouncyCastle GCM block ciphers
 /// (used for block algorithms the platform does not provide natively, for example Twofish,
 /// Serpent, Camellia). Handles the shared GCM encrypt/decrypt flow with the authentication
-/// tag appended to the ciphertext and zeroes intermediate plaintext/output buffers;
-/// derived types supply the concrete cipher via <see cref="CreateCipher"/>.
+/// tag appended to the ciphertext, reading the input and writing the output in place rather than
+/// through copies, and zeroes the output buffer on failure; derived types supply the concrete
+/// cipher via <see cref="CreateCipher"/>.
 /// </summary>
 internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgorithmStrategy
 {
@@ -30,55 +31,43 @@ internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgor
     public abstract EncryptionAlgorithm Id { get; }
 
     /// <summary>
-    /// Encrypts a single chunk with the derived type's GCM cipher and returns the ciphertext
-    /// with the authentication tag appended.
+    /// Encrypts a single chunk with the derived type's GCM cipher, writing the ciphertext with the
+    /// authentication tag appended into <paramref name="destination"/>.
     /// </summary>
     /// <param name="plaintext">The chunk to encrypt.</param>
     /// <param name="key">The encryption key.</param>
     /// <param name="nonce">The unique per-chunk nonce.</param>
     /// <param name="associatedData">The additional authenticated data bound to the ciphertext but not encrypted.</param>
-    /// <returns>The ciphertext followed by the authentication tag.</returns>
-    public byte[] EncryptChunk(
+    /// <param name="destination">The buffer that receives the ciphertext followed by the authentication tag.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destination"/> is not exactly as long as the plaintext plus the tag.
+    /// </exception>
+    public void EncryptChunk(
         ReadOnlySpan<byte> plaintext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     )
     {
-        var input = plaintext.ToArray();
-        byte[]? output = null;
+        if (destination.Length - EncryptionConstants.TagSize != plaintext.Length)
+        {
+            throw new ArgumentException(
+                "The destination must be exactly as long as the plaintext plus the authentication tag.",
+                nameof(destination)
+            );
+        }
 
         try
         {
-            var cipher = CreateCipher();
-            AeadParameters parameters = new(new KeyParameter(key), MacSize, nonce, associatedData);
-            cipher.Init(true, parameters);
-
-            output = new byte[cipher.GetOutputSize(input.Length)];
-            var len = cipher.ProcessBytes(input, 0, input.Length, output, 0);
-            len += cipher.DoFinal(output, len);
-
-            if (len < output.Length)
-            {
-                var result = output[..len];
-                CryptographicOperations.ZeroMemory(output);
-                return result;
-            }
-
-            return output;
+            var cipher = CreateInitializedCipher(forEncryption: true, key, nonce, associatedData);
+            var written = cipher.ProcessBytes(plaintext, destination);
+            _ = cipher.DoFinal(destination[written..]);
         }
         catch
         {
-            if (output is not null)
-            {
-                CryptographicOperations.ZeroMemory(output);
-            }
-
+            CryptographicOperations.ZeroMemory(destination);
             throw;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(input);
         }
     }
 
@@ -92,50 +81,41 @@ internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgor
     /// <param name="associatedData">The additional authenticated data supplied during encryption.</param>
     /// <returns>The recovered plaintext.</returns>
     /// <exception cref="CryptographicException">
-    /// Authentication or decryption fails, such as on tampering or a wrong key
-    /// (a BouncyCastle <c>InvalidCipherTextException</c> is wrapped as a <see cref="CryptographicException"/>).
+    /// The ciphertext is shorter than the tag, or authentication or decryption fails, such as on
+    /// tampering or a wrong key (a BouncyCastle <c>InvalidCipherTextException</c> is wrapped as a
+    /// <see cref="CryptographicException"/>).
     /// </exception>
     public byte[] DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData
     )
     {
-        var input = ciphertext.ToArray();
-        var cipher = CreateCipher();
-        AeadParameters parameters = new(new KeyParameter(key), MacSize, nonce, associatedData);
-        cipher.Init(false, parameters);
+        if (ciphertext.Length < EncryptionConstants.TagSize)
+        {
+            throw new CryptographicException();
+        }
 
-        var output = new byte[cipher.GetOutputSize(input.Length)];
+        var plaintext = new byte[ciphertext.Length - EncryptionConstants.TagSize];
 
         try
         {
-            var len = cipher.ProcessBytes(input, 0, input.Length, output, 0);
-            len += cipher.DoFinal(output, len);
+            var cipher = CreateInitializedCipher(forEncryption: false, key, nonce, associatedData);
+            var written = cipher.ProcessBytes(ciphertext, plaintext);
+            _ = cipher.DoFinal(plaintext.AsSpan(written));
 
-            if (len < output.Length)
-            {
-                var result = output[..len];
-                CryptographicOperations.ZeroMemory(output);
-                return result;
-            }
-
-            return output;
+            return plaintext;
         }
         catch (InvalidCipherTextException ex)
         {
-            CryptographicOperations.ZeroMemory(output);
+            CryptographicOperations.ZeroMemory(plaintext);
             throw new CryptographicException(ex.Message, ex);
         }
         catch
         {
-            CryptographicOperations.ZeroMemory(output);
+            CryptographicOperations.ZeroMemory(plaintext);
             throw;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(input);
         }
     }
 
@@ -145,4 +125,28 @@ internal abstract class BouncyCastleGcmEncryptionStrategyBase : IEncryptionAlgor
     /// </summary>
     /// <returns>The GCM-mode AEAD cipher to use for the current operation.</returns>
     protected abstract IAeadCipher CreateCipher();
+
+    /// <summary>
+    /// Creates the concrete cipher and initializes it for one encryption or decryption.
+    /// </summary>
+    /// <param name="forEncryption"><see langword="true"/> to encrypt; <see langword="false"/> to decrypt.</param>
+    /// <param name="key">The encryption key.</param>
+    /// <param name="nonce">The nonce of the operation.</param>
+    /// <param name="associatedData">The additional authenticated data of the operation.</param>
+    /// <returns>The initialized cipher.</returns>
+    private IAeadCipher CreateInitializedCipher(
+        bool forEncryption,
+        byte[] key,
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData
+    )
+    {
+        var cipher = CreateCipher();
+        cipher.Init(
+            forEncryption,
+            new AeadParameters(new KeyParameter(key), MacSize, nonce.ToArray(), associatedData.ToArray())
+        );
+
+        return cipher;
+    }
 }

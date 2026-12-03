@@ -284,7 +284,7 @@ public enum MessageCode
     ManifestDamaged = 66,
 
     /// <summary>
-    /// The manifest names an algorithm this version cannot open.
+    /// The manifest is written in a format, or names an algorithm, this version cannot open.
     /// </summary>
     ManifestUnsupported = 67,
 

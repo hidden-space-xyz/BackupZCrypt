@@ -8,8 +8,8 @@ namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
 /// Unit tests for <see cref="ManifestCodec"/>, the byte layout of the manifest file, exercised
-/// without any file access. The committed archives in the format tests pin the layout against what
-/// earlier versions wrote; these tests pin how the codec treats input it must refuse.
+/// without any file access. The committed archives in the format tests pin the layout itself; these
+/// tests pin how the codec treats input it must refuse.
 /// </summary>
 public sealed class ManifestCodecTests
 {
@@ -30,9 +30,12 @@ public sealed class ManifestCodecTests
         var decrypted = ManifestCodec.Decrypt(preamble!, key, this.aes);
 
         Assert.Multiple(
-            () => Assert.Equal((byte)EncryptionAlgorithm.Aes, file[0]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.PBKDF2, file[1]),
-            () => Assert.Equal(salt, file[2..ManifestCodec.PreambleHeaderSize]),
+            () => Assert.Equal("BZC"u8.ToArray(), file[..3]),
+            () => Assert.Equal(ManifestCodec.FormatVersion, file[3]),
+            () => Assert.Equal((byte)EncryptionAlgorithm.Aes, file[4]),
+            () => Assert.Equal((byte)KeyDerivationAlgorithm.PBKDF2, file[5]),
+            () => Assert.Equal(salt, file[6..ManifestCodec.PreambleHeaderSize]),
+            () => Assert.True(ManifestCodec.IsSupported(file)),
             () => Assert.Equal(manifest.Header, decrypted!.Header),
             () => Assert.Equal(manifest.MasterSalt, decrypted!.MasterSalt),
             () => Assert.Equal("a.txt", Assert.Single(decrypted!.Files).OriginalPath)
@@ -52,11 +55,83 @@ public sealed class ManifestCodecTests
     [InlineData((byte)EncryptionAlgorithm.Aes, 99)]
     internal void ReadPreamble_UnknownAlgorithmIdentifier_ReturnsNull(byte algorithm, byte keyDerivation)
     {
-        var file = new byte[ManifestCodec.MinimumManifestSize];
-        file[0] = algorithm;
-        file[1] = keyDerivation;
+        var file = SignedFile(algorithm, keyDerivation);
 
-        Assert.Null(ManifestCodec.ReadPreamble(file));
+        Assert.Multiple(
+            () => Assert.False(ManifestCodec.IsSupported(file)),
+            () => Assert.Null(ManifestCodec.ReadPreamble(file))
+        );
+    }
+
+    [Theory]
+    [InlineData(0, (byte)'X')]
+    [InlineData(2, (byte)'X')]
+    [InlineData(3, 0)]
+    [InlineData(3, 2)]
+    internal void ReadPreamble_SignatureOrFormatVersionOfAnotherFormat_ReturnsNull(int offset, byte value)
+    {
+        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.PBKDF2);
+        var intact = ManifestCodec.ReadPreamble(file);
+        file[offset] = value;
+
+        Assert.Multiple(
+            () => Assert.NotNull(intact),
+            () => Assert.False(ManifestCodec.IsSupported(file)),
+            () => Assert.Null(ManifestCodec.ReadPreamble(file))
+        );
+    }
+
+    [Fact]
+    internal void ReadPreamble_FileWithoutTheSignature_ReturnsNull()
+    {
+        var file = new byte[ManifestCodec.MinimumManifestSize];
+        file[0] = (byte)EncryptionAlgorithm.Aes;
+        file[1] = (byte)KeyDerivationAlgorithm.PBKDF2;
+
+        Assert.Multiple(
+            () => Assert.False(ManifestCodec.IsSupported(file)),
+            () => Assert.Null(ManifestCodec.ReadPreamble(file))
+        );
+    }
+
+    [Fact]
+    internal void IsSupported_FewerBytesThanIdentifyAManifest_IsFalse()
+    {
+        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.PBKDF2);
+
+        Assert.Multiple(
+            () => Assert.True(ManifestCodec.IsSupported(file.AsSpan(0, ManifestCodec.IdentificationSize))),
+            () => Assert.False(ManifestCodec.IsSupported(file.AsSpan(0, ManifestCodec.IdentificationSize - 1))),
+            () => Assert.False(ManifestCodec.IsSupported([]))
+        );
+    }
+
+    [Fact]
+    internal void Decrypt_ManifestWhoseFormatVersionWasRewritten_FailsAuthentication()
+    {
+        var salt = SaltOf(3);
+        var key = KeyOf(4);
+        var file = ManifestCodec.Encrypt(Manifest(salt), salt, key, EncryptionAlgorithm.Aes, this.aes);
+        var payloadStart = ManifestCodec.PreambleHeaderSize + EncryptionConstants.NonceSize;
+        byte[] headerOfAnotherVersion = [.. file[..ManifestCodec.PreambleHeaderSize]];
+        headerOfAnotherVersion[3] ^= 0x01;
+
+        var underItsOwnHeader = this.aes.DecryptChunk(
+            file.AsSpan(payloadStart),
+            key,
+            file.AsSpan(ManifestCodec.PreambleHeaderSize, EncryptionConstants.NonceSize),
+            file.AsSpan(0, ManifestCodec.PreambleHeaderSize)
+        );
+
+        Assert.NotEmpty(underItsOwnHeader);
+        _ = Assert.ThrowsAny<CryptographicException>(
+            () => this.aes.DecryptChunk(
+                file.AsSpan(payloadStart),
+                key,
+                file.AsSpan(ManifestCodec.PreambleHeaderSize, EncryptionConstants.NonceSize),
+                headerOfAnotherVersion
+            )
+        );
     }
 
     [Fact]
@@ -92,6 +167,23 @@ public sealed class ManifestCodecTests
                 this.aes
             )
         );
+    }
+
+    /// <summary>
+    /// Builds a file of the shortest manifest length that opens with the signature and the current
+    /// format version and names the given algorithm identifiers.
+    /// </summary>
+    /// <param name="algorithm">The cipher identifier.</param>
+    /// <param name="keyDerivation">The key derivation identifier.</param>
+    /// <returns>The file.</returns>
+    private static byte[] SignedFile(byte algorithm, byte keyDerivation)
+    {
+        var file = new byte[ManifestCodec.MinimumManifestSize];
+        "BZC"u8.CopyTo(file);
+        file[3] = ManifestCodec.FormatVersion;
+        file[4] = algorithm;
+        file[5] = keyDerivation;
+        return file;
     }
 
     /// <summary>

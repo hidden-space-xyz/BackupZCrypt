@@ -196,15 +196,12 @@ public sealed class ChunkedBackupSecurityTests
         );
 
         var chunkEncryptionKey = ExpandSubKey(masterKey, "chunk-encryption"u8);
-        var chunkNonceKey = ExpandSubKey(masterKey, "chunk-nonce"u8);
         var namingKey = ExpandSubKey(masterKey, "chunk-naming"u8);
         var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
 
         var chunkRef = manifest.Files[0].Chunks[0];
         var chunkHash = Convert.FromBase64String(chunkRef.Hash);
         var namingMac = HMACSHA256.HashData(namingKey, chunkHash);
-        var nonceMac = HMACSHA256.HashData(chunkNonceKey, chunkHash);
-        var nonce = nonceMac[..EncryptionConstants.NonceSize];
 
         var storedChunk = await File.ReadAllBytesAsync(
             Path.Join(destination.Path, BackupConstants.ChunksDirectoryName, ChunkFileNames(destination.Path).Single()),
@@ -213,9 +210,14 @@ public sealed class ChunkedBackupSecurityTests
         var decryptedChunk = provider
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
             .Resolve(EncryptionAlgorithm.Aes)
-            .DecryptChunk(storedChunk, chunkEncryptionKey, nonce, [.. chunkHash, .. nonce]);
+            .DecryptChunk(
+                storedChunk.AsSpan(EncryptionConstants.NonceSize),
+                chunkEncryptionKey,
+                storedChunk.AsSpan(0, EncryptionConstants.NonceSize),
+                chunkHash
+            );
 
-        var distinctSubKeys = new[] { chunkEncryptionKey, chunkNonceKey, namingKey, manifestKey }
+        var distinctSubKeys = new[] { chunkEncryptionKey, namingKey, manifestKey }
             .Select(Convert.ToHexStringLower)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -225,11 +227,9 @@ public sealed class ChunkedBackupSecurityTests
                 ChunkFileNames(destination.Path).Single()
             ),
             () => Assert.Equal("sub-key separation probe"u8.ToArray(), decryptedChunk),
-            () => Assert.NotEqual(nonceMac, namingMac),
-            () => Assert.Equal(4, distinctSubKeys.Count),
+            () => Assert.Equal(3, distinctSubKeys.Count),
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, manifestKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, chunkEncryptionKey)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble, chunkNonceKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, namingKey))
         );
     }
@@ -253,29 +253,39 @@ public sealed class ChunkedBackupSecurityTests
 
         Assert.Multiple(
             () => Assert.True(pristine.Length > 60, "The manifest is too short to tamper with."),
-            () => Assert.Equal((byte)EncryptionAlgorithm.Aes, pristine[0]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.PBKDF2, pristine[1])
+            () => Assert.Equal("BZC"u8.ToArray(), pristine[..3]),
+            () => Assert.Equal(ManifestCodec.FormatVersion, pristine[3]),
+            () => Assert.Equal((byte)EncryptionAlgorithm.Aes, pristine[4]),
+            () => Assert.Equal((byte)KeyDerivationAlgorithm.PBKDF2, pristine[5])
         );
 
         (string Name, int Offset, byte Value, string CasePassword, MessageCode Expected)[] tamperCases =
         [
+            ("signature overwritten", 0, (byte)'X', Password, MessageCode.ManifestUnsupported),
+            (
+                "format version set to another version",
+                3,
+                (byte)(ManifestCodec.FormatVersion + 1),
+                Password,
+                MessageCode.ManifestUnsupported
+            ),
             (
                 "algorithm byte downgraded to another cipher",
-                0,
+                4,
                 (byte)EncryptionAlgorithm.Twofish,
                 Password,
                 MessageCode.InvalidPassword
             ),
             (
                 "key derivation byte set to an undefined value",
-                1,
+                5,
                 0x7F,
                 Password,
                 MessageCode.ManifestUnsupported
             ),
-            ("master salt bit-flipped", 5, (byte)(pristine[5] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("manifest nonce bit-flipped", 40, (byte)(pristine[40] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("ciphertext bit-flipped", 50, (byte)(pristine[50] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("master salt bit-flipped", 9, (byte)(pristine[9] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("manifest nonce bit-flipped", 44, (byte)(pristine[44] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("ciphertext bit-flipped", 54, (byte)(pristine[54] ^ 0xFF), Password, MessageCode.InvalidPassword),
             ("manifest intact but the password is wrong", -1, 0, OtherPassword, MessageCode.InvalidPassword),
         ];
 
@@ -568,7 +578,7 @@ public sealed class ChunkedBackupSecurityTests
     /// with the manifest sub-key.
     /// </summary>
     /// <remarks>
-    /// Returning the master key lets a caller expand any of the four purpose-bound sub-keys without
+    /// Returning the master key lets a caller expand any of the three purpose-bound sub-keys without
     /// paying for a second key derivation, which dominates the cost of these tests.
     /// </remarks>
     /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>

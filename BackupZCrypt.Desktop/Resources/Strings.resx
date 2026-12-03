@@ -721,7 +721,7 @@
     <value>A backup was found, but its manifest is damaged or incomplete.</value>
   </data>
   <data name="DetectUnsupported" xml:space="preserve">
-    <value>This backup uses an algorithm this version does not support.</value>
+    <value>This backup was written in a format or with an algorithm this version does not support.</value>
   </data>
   <data name="PasswordHintTooShort" xml:space="preserve">
     <value>Use at least 8 characters.</value>
@@ -766,7 +766,7 @@
     <value>The backup manifest (manifest.bzc) is damaged or incomplete.</value>
   </data>
   <data name="ManifestUnsupported" xml:space="preserve">
-    <value>This backup uses an algorithm this version of BackupZCrypt does not support.</value>
+    <value>This backup was written in a format or with an algorithm this version of BackupZCrypt does not support.</value>
   </data>
   <data name="BackupInUse" xml:space="preserve">
     <value>The backup is being modified by another operation. Try again when it finishes.</value>

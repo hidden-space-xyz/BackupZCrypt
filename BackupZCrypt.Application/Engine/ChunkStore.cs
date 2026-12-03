@@ -285,9 +285,7 @@ internal sealed class ChunkStore(
     /// </summary>
     /// <remarks>
     /// The entries are shared with the write path, so a chunk the backup already holds is never
-    /// encrypted or written again. Its nonce needs no recording: it follows from the chunk-nonce
-    /// sub-key, which stays the same for the backup's whole lifetime because an update keeps the
-    /// master salt, and from the chunk hash.
+    /// encrypted or written again.
     /// </remarks>
     /// <param name="manifestFiles">The manifest entries whose chunk references are indexed.</param>
     /// <returns>A cache keyed by Base64 chunk hash.</returns>

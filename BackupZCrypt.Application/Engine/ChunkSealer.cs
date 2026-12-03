@@ -11,32 +11,29 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// Turns a chunk's plaintext into the bytes an archive stores for it and back: optional compression
-/// followed by authenticated encryption under the chunk's deterministic nonce, with the chunk hash
-/// and that nonce bound in as associated data.
+/// followed by the authenticated encryption <see cref="ChunkCrypto"/> lays out, under a fresh nonce
+/// stored with the chunk and with the chunk hash bound in as associated data.
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the one implementation of the stored chunk layout. The writer, the reader, and the
-/// benchmark all go through it, so what a backup writes, what a restore accepts, and what the
-/// benchmark times cannot drift apart.
+/// This is the one path to the stored chunk layout. The writer, the reader, and the benchmark all go
+/// through it, so what a backup writes, what a restore accepts, and what the benchmark times cannot
+/// drift apart.
 /// </para>
 /// <para>
-/// The sealer holds the caller's key arrays rather than copies of them, such as the ones
-/// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of any key nor survives its
-/// wiping: whoever owns the keys still zeroes them. The nonce, the associated data, the decrypted
-/// chunk, and the compressed copy of the chunk are zeroed on every path, as is the in-memory buffer
-/// compression wrote into whenever it exposes one; buffers a compression or decompression stream
-/// keeps internally are beyond its reach. The plaintext, the chunk hash, and the stored bytes belong
-/// to the caller.
+/// The sealer holds the caller's key array rather than a copy of it, such as the one
+/// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the key nor survives its
+/// wiping: whoever owns the key still zeroes it. The decrypted chunk and the compressed copy of the
+/// chunk are zeroed on every path, as is the in-memory buffer compression wrote into whenever it
+/// exposes one; buffers a compression or decompression stream keeps internally are beyond its reach.
+/// The plaintext, the chunk hash, and the stored bytes belong to the caller.
 /// </para>
 /// </remarks>
 /// <param name="encryptionKey">The sub-key chunk contents are encrypted with.</param>
-/// <param name="nonceKey">The sub-key each chunk's nonce is derived from.</param>
 /// <param name="encryptionStrategy">The cipher chunks are encrypted with.</param>
 /// <param name="compressionStrategy">The compression applied before encryption, or <see langword="null"/> to store chunks uncompressed.</param>
 internal sealed class ChunkSealer(
     byte[] encryptionKey,
-    byte[] nonceKey,
     IEncryptionAlgorithmStrategy encryptionStrategy,
     ICompressionStrategy? compressionStrategy
 )
@@ -45,16 +42,16 @@ internal sealed class ChunkSealer(
     /// Returns the largest stored length a chunk of the given plaintext size can have.
     /// </summary>
     /// <remarks>
-    /// An uncompressed chunk is stored as exactly its plaintext plus the authentication tag. A
-    /// compressed one can be any length up to <see cref="EngineLimits.MaximumStoredChunkSize"/>.
+    /// An uncompressed chunk is stored as exactly its plaintext plus the nonce and the authentication
+    /// tag. A compressed one can be any length up to <see cref="EngineLimits.MaximumStoredChunkSize"/>.
     /// </remarks>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <returns>The greatest stored length to accept and allocate for the chunk.</returns>
-    /// <exception cref="OverflowException">The size cannot be represented with the tag added.</exception>
+    /// <exception cref="OverflowException">The size cannot be represented with the nonce and the tag added.</exception>
     internal int MaximumStoredSize(int chunkSize)
     {
         return compressionStrategy is null
-            ? checked(chunkSize + EncryptionConstants.TagSize)
+            ? checked(chunkSize + ChunkCrypto.SealOverhead)
             : EngineLimits.MaximumStoredChunkSize;
     }
 
@@ -65,12 +62,12 @@ internal sealed class ChunkSealer(
     /// <param name="storedSize">The length of the stored chunk file.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <returns><see langword="true"/> when the length is possible for the chunk.</returns>
-    /// <exception cref="OverflowException">The size cannot be represented with the tag added.</exception>
+    /// <exception cref="OverflowException">The size cannot be represented with the nonce and the tag added.</exception>
     internal bool IsPlausibleStoredSize(long storedSize, int chunkSize)
     {
         var maximumStoredSize = this.MaximumStoredSize(chunkSize);
 
-        return storedSize >= EncryptionConstants.TagSize
+        return storedSize >= ChunkCrypto.SealOverhead
             && storedSize <= maximumStoredSize
             && (compressionStrategy is not null || storedSize == maximumStoredSize);
     }
@@ -79,9 +76,10 @@ internal sealed class ChunkSealer(
     /// Compresses a chunk when compression is enabled and encrypts it into the bytes stored on disk.
     /// </summary>
     /// <remarks>
-    /// Compression runs before encryption so ciphertext is never compressed. The nonce is derived
-    /// deterministically from the chunk hash, which lets identical content deduplicate while keeping
-    /// the nonce key-dependent.
+    /// Compression runs before encryption so ciphertext is never compressed. Every sealing draws a
+    /// fresh nonce, so the same chunk never yields the same stored bytes twice; identical content
+    /// still deduplicates, because a chunk is found by its keyed file name rather than by its
+    /// ciphertext.
     /// </remarks>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>
@@ -94,9 +92,7 @@ internal sealed class ChunkSealer(
         CancellationToken cancellationToken
     )
     {
-        var nonce = ChunkCrypto.ComputeChunkNonce(nonceKey, chunkHash);
         byte[]? compressed = null;
-        byte[]? associatedData = null;
 
         try
         {
@@ -105,17 +101,15 @@ internal sealed class ChunkSealer(
                 compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
                     .ConfigureAwait(false);
 
-                if (compressed.Length > EngineLimits.MaximumStoredChunkSize - EncryptionConstants.TagSize)
+                if (compressed.Length > EngineLimits.MaximumStoredChunkSize - ChunkCrypto.SealOverhead)
                 {
                     throw new InvalidDataException("Compressed chunk exceeds the supported size.");
                 }
             }
 
-            associatedData = ChunkCrypto.BuildChunkAssociatedData(chunkHash, nonce);
-
             return compressed is not null
-                ? encryptionStrategy.EncryptChunk(compressed, encryptionKey, nonce, associatedData)
-                : encryptionStrategy.EncryptChunk(chunk.Span, encryptionKey, nonce, associatedData);
+                ? ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy)
+                : ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy);
         }
         finally
         {
@@ -123,13 +117,6 @@ internal sealed class ChunkSealer(
             {
                 CryptographicOperations.ZeroMemory(compressed);
             }
-
-            if (associatedData is not null)
-            {
-                CryptographicOperations.ZeroMemory(associatedData);
-            }
-
-            CryptographicOperations.ZeroMemory(nonce);
         }
     }
 
@@ -161,19 +148,11 @@ internal sealed class ChunkSealer(
         CancellationToken cancellationToken
     )
     {
-        var nonce = ChunkCrypto.ComputeChunkNonce(nonceKey, chunkHash);
-        byte[]? associatedData = null;
         byte[]? decrypted = null;
 
         try
         {
-            associatedData = ChunkCrypto.BuildChunkAssociatedData(chunkHash, nonce);
-            decrypted = encryptionStrategy.DecryptChunk(
-                storedChunk,
-                encryptionKey,
-                nonce,
-                associatedData
-            );
+            decrypted = ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy);
 
             if (compressionStrategy is not null)
             {
@@ -218,13 +197,6 @@ internal sealed class ChunkSealer(
             {
                 CryptographicOperations.ZeroMemory(decrypted);
             }
-
-            if (associatedData is not null)
-            {
-                CryptographicOperations.ZeroMemory(associatedData);
-            }
-
-            CryptographicOperations.ZeroMemory(nonce);
         }
     }
 

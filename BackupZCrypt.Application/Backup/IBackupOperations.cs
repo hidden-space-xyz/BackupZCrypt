@@ -69,7 +69,8 @@ public interface IBackupOperations
 
     /// <summary>
     /// Classifies the folder a user picked as an archive: a missing path, a file, a folder without a
-    /// manifest, or a folder whose manifest is readable, damaged, or names an unsupported algorithm.
+    /// manifest, or a folder whose manifest is readable, damaged, or in a format or with an algorithm
+    /// this version does not support.
     /// </summary>
     /// <param name="backupPath">The path the user picked, as typed.</param>
     /// <param name="cancellationToken">A token to cancel the inspection.</param>

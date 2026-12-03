@@ -19,11 +19,11 @@ internal sealed class AesEncryptionStrategy : PlatformAeadEncryptionStrategyBase
     /// <inheritdoc/>
     protected override void EncryptCore(
         byte[] key,
-        byte[] nonce,
+        ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> plaintext,
         Span<byte> ciphertext,
         Span<byte> tag,
-        byte[] associatedData
+        ReadOnlySpan<byte> associatedData
     )
     {
         using AesGcm aes = new(key, EncryptionConstants.TagSize);
@@ -33,11 +33,11 @@ internal sealed class AesEncryptionStrategy : PlatformAeadEncryptionStrategyBase
     /// <inheritdoc/>
     protected override void DecryptCore(
         byte[] key,
-        byte[] nonce,
+        ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> ciphertext,
         ReadOnlySpan<byte> tag,
         Span<byte> plaintext,
-        byte[] associatedData
+        ReadOnlySpan<byte> associatedData
     )
     {
         using AesGcm aes = new(key, EncryptionConstants.TagSize);

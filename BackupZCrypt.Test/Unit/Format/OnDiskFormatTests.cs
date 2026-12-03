@@ -27,7 +27,7 @@ namespace BackupZCrypt.Test.Unit.Format;
 /// Two guards are combined. The <b>fixture archives</b> under <c>TestData/OnDiskFormatArchives</c> were
 /// written by an earlier build and are committed as binary; restoring them exercises the whole
 /// format end to end, so a change to the manifest JSON keys, the preamble layout, the HKDF labels,
-/// the chunk-naming HMAC, the nonce derivation, or the compress-then-encrypt order breaks them. The
+/// the chunk-naming HMAC, the stored chunk layout, or the compress-then-encrypt order breaks them. The
 /// <b>golden vectors</b> pin the key schedule arithmetically, so a changed KDF parameter is caught
 /// with a readable diff instead of an opaque "could not decrypt".
 /// </para>
@@ -148,7 +148,7 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    internal void ManifestPreamble_OfCommittedFixture_KeepsThe34BytePlaintextLayout(
+    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned38BytePlaintextLayout(
         string fixtureName
     )
     {
@@ -160,11 +160,15 @@ public sealed class OnDiskFormatTests
         Assert.Multiple(
             () =>
                 Assert.True(
-                    raw.Length > 2 + EncryptionConstants.SaltSize + EncryptionConstants.NonceSize,
+                    raw.Length > 6 + EncryptionConstants.SaltSize + EncryptionConstants.NonceSize,
                     "The manifest is too short to hold a preamble, a nonce, and a payload."
                 ),
-            () => Assert.Equal((byte)fixture.Encryption, raw[0]),
-            () => Assert.Equal((byte)fixture.KeyDerivation, raw[1])
+            () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
+            () => Assert.Equal(1, raw[3]),
+            () => Assert.Equal((byte)fixture.Encryption, raw[4]),
+            () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
+            () => Assert.Equal(1, ManifestCodec.FormatVersion),
+            () => Assert.Equal(38, ManifestCodec.PreambleHeaderSize)
         );
     }
 
@@ -201,7 +205,6 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [InlineData("chunk-encryption", "c1e8b496572cfd4c474374db2a6a402910662ca5fb462be072a305d7591f645b")]
-    [InlineData("chunk-nonce", "a1bdc141f016ae95a7395ce392848c8d35270675263cbfb5a8ffaa61fc3ea157")]
     [InlineData("chunk-naming", "928c856c5cef08c0b6ddb3fd15a0627696eedae2b918df900b7c449ff07037c2")]
     [InlineData(
         "manifest-encryption",
@@ -221,7 +224,6 @@ public sealed class OnDiskFormatTests
         var subKey = label switch
         {
             "chunk-encryption" => keys.ChunkEncryptionKey,
-            "chunk-nonce" => keys.ChunkNonceKey,
             "chunk-naming" => keys.NamingKey,
             "manifest-encryption" => keys.ManifestEncryptionKey,
             _ => throw new ArgumentOutOfRangeException(nameof(label)),
@@ -231,33 +233,23 @@ public sealed class OnDiskFormatTests
     }
 
     [Fact]
-    internal void ComputeChunkNonce_WithThePinnedNonceKey_ReturnsThePinnedNonce()
+    internal void Open_ThePinnedStoredChunk_ReturnsTheGoldenChunkContent()
     {
-        var nonceKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNonceKeyHex);
-        var chunkHash = SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent);
+        using var provider = TestHost.CreateProvider();
+        var stored = Convert.FromHexString(OnDiskFormatFixtures.GoldenStoredChunkHex);
 
-        var nonce = ChunkCrypto.ComputeChunkNonce(nonceKey, chunkHash);
+        var content = ChunkCrypto.Open(
+            stored,
+            SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent),
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(EncryptionAlgorithm.Aes)
+        );
 
         Assert.Multiple(
-            () => Assert.Equal(EncryptionConstants.NonceSize, nonce.Length),
-            () => Assert.Equal("ee5d7d9a1b9eb918308f8f59", Convert.ToHexStringLower(nonce))
-        );
-    }
-
-    [Fact]
-    internal void BuildChunkAssociatedData_PinsTheChunkHashThenNonceLayout()
-    {
-        var chunkHash = SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent);
-        var nonce = ChunkCrypto.ComputeChunkNonce(
-            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNonceKeyHex),
-            chunkHash
-        );
-
-        var associatedData = ChunkCrypto.BuildChunkAssociatedData(chunkHash, nonce);
-
-        Assert.Equal(
-            Convert.ToHexStringLower(chunkHash) + Convert.ToHexStringLower(nonce),
-            Convert.ToHexStringLower(associatedData)
+            () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkNonce, stored[..EncryptionConstants.NonceSize]),
+            () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkContent, content)
         );
     }
 
@@ -283,7 +275,8 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(32, EncryptionConstants.SaltSize),
             () => Assert.Equal(12, EncryptionConstants.NonceSize),
             () => Assert.Equal(128, EncryptionConstants.MacSize),
-            () => Assert.Equal(16, EncryptionConstants.TagSize)
+            () => Assert.Equal(16, EncryptionConstants.TagSize),
+            () => Assert.Equal(28, ChunkCrypto.SealOverhead)
         );
     }
 

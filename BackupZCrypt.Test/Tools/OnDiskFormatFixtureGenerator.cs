@@ -99,16 +99,24 @@ public sealed class OnDiskFormatFixtureGenerator
             CryptographicOperations.ZeroMemory(masterKey);
         }
 
-        var chunkHash = SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent);
+        var chunkContent = OnDiskFormatFixtures.GoldenChunkContent;
+        var chunkHash = SHA256.HashData(chunkContent);
         var namingKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNamingKeyHex);
-        var nonceKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNonceKeyHex);
+        var nonce = OnDiskFormatFixtures.GoldenChunkNonce;
+        var sealedContent = provider
+            .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            .Resolve(EncryptionAlgorithm.Aes)
+            .EncryptToArray(
+                chunkContent,
+                Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
+                nonce,
+                chunkHash
+            );
 
         Assert.Multiple(
             () => Assert.Equal(SHA256.HashSizeInBytes, chunkHash.Length),
-            () =>
-                Assert.True(
-                    HMACSHA256.HashData(nonceKey, chunkHash).Length >= EncryptionConstants.NonceSize
-                )
+            () => Assert.Equal(EncryptionConstants.NonceSize, nonce.Length),
+            () => Assert.Equal(chunkContent.Length + EncryptionConstants.TagSize, sealedContent.Length)
         );
 
         TestContext.Current.TestOutputHelper?.WriteLine(
@@ -118,10 +126,7 @@ public sealed class OnDiskFormatFixtureGenerator
             $"chunk file name: {Convert.ToHexStringLower(HMACSHA256.HashData(namingKey, chunkHash))}"
         );
         TestContext.Current.TestOutputHelper?.WriteLine(
-            "chunk nonce: "
-                + Convert.ToHexStringLower(
-                    HMACSHA256.HashData(nonceKey, chunkHash).AsSpan(0, EncryptionConstants.NonceSize)
-                )
+            $"stored chunk: {Convert.ToHexStringLower([.. nonce, .. sealedContent])}"
         );
     }
 

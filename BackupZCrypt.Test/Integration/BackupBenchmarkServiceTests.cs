@@ -56,7 +56,7 @@ public sealed class BackupBenchmarkServiceTests
     /// assertion the compression case used to make: the estimate must be finite and derived from the very
     /// numbers it reports, so a wrong argument order, a sign error, or an estimate that ignores
     /// <c>DataBytes</c> still fails. The pipeline itself stays covered because the warm-up pass runs one
-    /// chunk through chunking, hashing, nonce derivation, compression, and encryption unconditionally —
+    /// chunk through chunking, hashing, nonce generation, compression, and encryption unconditionally —
     /// a broken cipher or compression strategy throws before any of this is reached.
     /// </para>
     /// </remarks>

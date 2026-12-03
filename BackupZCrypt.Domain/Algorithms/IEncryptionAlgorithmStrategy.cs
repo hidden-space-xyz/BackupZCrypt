@@ -6,18 +6,24 @@ namespace BackupZCrypt.Domain.Algorithms;
 public interface IEncryptionAlgorithmStrategy : IAlgorithmStrategy<EncryptionAlgorithm>
 {
     /// <summary>
-    /// Encrypts a chunk and appends the authentication tag to the ciphertext.
+    /// Encrypts a chunk straight into the buffer it is stored in, as the ciphertext followed by the
+    /// authentication tag.
     /// </summary>
     /// <param name="plaintext">The chunk data to encrypt.</param>
     /// <param name="key">The symmetric encryption key.</param>
-    /// <param name="nonce">The unique nonce for this chunk.</param>
+    /// <param name="nonce">The nonce for this chunk, never used before with the key.</param>
     /// <param name="associatedData">The additional authenticated data bound to the ciphertext.</param>
-    /// <returns>The ciphertext with the appended authentication tag.</returns>
-    public byte[] EncryptChunk(
+    /// <param name="destination">
+    /// The buffer that receives the ciphertext and its tag: exactly as long as the plaintext plus the
+    /// authentication tag. It is zeroed if encryption fails.
+    /// </param>
+    /// <exception cref="ArgumentException"><paramref name="destination"/> is not exactly that long.</exception>
+    public void EncryptChunk(
         ReadOnlySpan<byte> plaintext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     );
 
     /// <summary>
@@ -35,7 +41,7 @@ public interface IEncryptionAlgorithmStrategy : IAlgorithmStrategy<EncryptionAlg
     public byte[] DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         byte[] key,
-        byte[] nonce,
-        byte[] associatedData
+        ReadOnlySpan<byte> nonce,
+        ReadOnlySpan<byte> associatedData
     );
 }

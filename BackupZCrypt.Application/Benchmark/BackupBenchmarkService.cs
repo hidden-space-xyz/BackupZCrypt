@@ -124,16 +124,14 @@ internal sealed class BackupBenchmarkService(
         var sample = CreateSampleData(SampleSizeBytes);
         byte[]? salt = null;
         byte[]? encryptionKey = null;
-        byte[]? nonceKey = null;
 
         try
         {
             salt = RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize);
             encryptionKey = RandomNumberGenerator.GetBytes(KeySizeBytes);
-            nonceKey = RandomNumberGenerator.GetBytes(KeySizeBytes);
 
             var keyDerivationDuration = MeasureKeyDerivation(keyDerivationStrategy, salt);
-            ChunkSealer sealer = new(encryptionKey, nonceKey, encryptionStrategy, compressionStrategy);
+            ChunkSealer sealer = new(encryptionKey, encryptionStrategy, compressionStrategy);
 
             await WarmUpAsync(sample, sealer, cancellationToken).ConfigureAwait(false);
 
@@ -178,11 +176,6 @@ internal sealed class BackupBenchmarkService(
             if (encryptionKey is not null)
             {
                 CryptographicOperations.ZeroMemory(encryptionKey);
-            }
-
-            if (nonceKey is not null)
-            {
-                CryptographicOperations.ZeroMemory(nonceKey);
             }
         }
     }

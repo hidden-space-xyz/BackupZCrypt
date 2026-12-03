@@ -45,9 +45,10 @@ public sealed class ManifestServiceTests
 
     /// <summary>
     /// The number of leading unencrypted bytes a chunked manifest reserves for its preamble header:
-    /// the algorithm byte, the key derivation byte, and the master salt.
+    /// the three-byte signature, the format version, the algorithm byte, the key derivation byte,
+    /// and the master salt.
     /// </summary>
-    private const int PreambleHeaderLength = 2 + EncryptionConstants.SaltSize;
+    private const int PreambleHeaderLength = 6 + EncryptionConstants.SaltSize;
 
     /// <summary>
     /// A well-formed Base64 master salt of exactly <see cref="EncryptionConstants.SaltSize"/> bytes, used
@@ -158,15 +159,15 @@ public sealed class ManifestServiceTests
         string json
     )
     {
-        var associatedData = new byte[PreambleHeaderLength];
-        associatedData[0] = (byte)EncryptionAlgorithm.Aes;
-        associatedData[1] = (byte)KeyDerivationAlgorithm.PBKDF2;
-        preambleSalt.CopyTo(associatedData, 2);
+        var associatedData = SignedManifest(PreambleHeaderLength);
+        associatedData[4] = (byte)EncryptionAlgorithm.Aes;
+        associatedData[5] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        preambleSalt.CopyTo(associatedData, 6);
 
         var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.NonceSize);
         var ciphertext = encryptionStrategies
             .Resolve(EncryptionAlgorithm.Aes)
-            .EncryptChunk(Encoding.UTF8.GetBytes(json), key, nonce, associatedData);
+            .EncryptToArray(Encoding.UTF8.GetBytes(json), key, nonce, associatedData);
 
         return new ManifestPreamble(
             EncryptionAlgorithm.Aes,
@@ -198,12 +199,12 @@ public sealed class ManifestServiceTests
         const int PayloadStart = PreambleHeaderLength + EncryptionConstants.NonceSize;
 
         var json = encryptionStrategies
-            .Resolve((EncryptionAlgorithm)manifest[0])
+            .Resolve((EncryptionAlgorithm)manifest[4])
             .DecryptChunk(
                 manifest.AsSpan(PayloadStart),
                 key,
-                manifest[PreambleHeaderLength..PayloadStart],
-                manifest[..PreambleHeaderLength]
+                manifest.AsSpan(PreambleHeaderLength, EncryptionConstants.NonceSize),
+                manifest.AsSpan(0, PreambleHeaderLength)
             );
 
         using var document = JsonDocument.Parse(json);
@@ -214,13 +215,39 @@ public sealed class ManifestServiceTests
     /// Builds the bytes of a file long enough to hold a manifest preamble, a nonce, and a tag, whose
     /// preamble names the given cipher and PBKDF2, without being a decryptable manifest.
     /// </summary>
-    /// <param name="algorithm">The cipher identifier written as the first byte.</param>
+    /// <param name="algorithm">The cipher identifier written into the preamble.</param>
     /// <returns>The file content.</returns>
     private static byte[] PlausibleManifest(byte algorithm)
     {
+        var content = SignedManifest(PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8);
+        content[4] = algorithm;
+        content[5] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        return content;
+    }
+
+    /// <summary>
+    /// Builds the bytes of a file as long as a manifest that does not open with the signature and the
+    /// format version, although the algorithm identifiers it starts with are valid ones.
+    /// </summary>
+    /// <returns>The file content.</returns>
+    private static byte[] UnsignedManifest()
+    {
         var content = new byte[PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8];
-        content[0] = algorithm;
+        content[0] = (byte)EncryptionAlgorithm.Aes;
         content[1] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        return content;
+    }
+
+    /// <summary>
+    /// Builds a zeroed buffer that opens with the manifest signature and the current format version.
+    /// </summary>
+    /// <param name="length">The length of the buffer.</param>
+    /// <returns>The buffer.</returns>
+    private static byte[] SignedManifest(int length)
+    {
+        var content = new byte[length];
+        "BZC"u8.CopyTo(content);
+        content[3] = ManifestCodec.FormatVersion;
         return content;
     }
 
@@ -260,12 +287,15 @@ public sealed class ManifestServiceTests
         _ = backup.WriteFile(BackupConstants.ManifestFileName, PlausibleManifest((byte)EncryptionAlgorithm.Aes));
         using var unsupported = new TempDir();
         _ = unsupported.WriteFile(BackupConstants.ManifestFileName, PlausibleManifest(0xEE));
+        using var unsigned = new TempDir();
+        _ = unsigned.WriteFile(BackupConstants.ManifestFileName, UnsignedManifest());
         var sibling = backup.WriteText("readme.txt", "not the manifest");
 
         var emptyKind = await manifestService.DetectManifestKindAsync(empty.Path, CancellationToken.None);
         var truncatedKind = await manifestService.DetectManifestKindAsync(truncated.Path, CancellationToken.None);
         var backupKind = await manifestService.DetectManifestKindAsync(backup.Path, CancellationToken.None);
         var unsupportedKind = await manifestService.DetectManifestKindAsync(unsupported.Path, CancellationToken.None);
+        var unsignedKind = await manifestService.DetectManifestKindAsync(unsigned.Path, CancellationToken.None);
         var siblingKind = await manifestService.DetectManifestKindAsync(sibling, CancellationToken.None);
         var absentSiblingKind = await manifestService.DetectManifestKindAsync(
             Path.Join(backup.Path, "never-created.txt"),
@@ -278,6 +308,7 @@ public sealed class ManifestServiceTests
             () => Assert.Equal(ManifestKind.Damaged, truncatedKind),
             () => Assert.Equal(ManifestKind.Encrypted, backupKind),
             () => Assert.Equal(ManifestKind.Unsupported, unsupportedKind),
+            () => Assert.Equal(ManifestKind.Unsupported, unsignedKind),
             () => Assert.Equal(ManifestKind.NotADirectory, siblingKind),
             () => Assert.Equal(ManifestKind.PathNotFound, absentSiblingKind),
             () => Assert.Equal(ManifestKind.PathNotFound, rootlessKind)
@@ -596,10 +627,11 @@ public sealed class ManifestServiceTests
         using var backup = new TempDir();
 
         var raw = new byte[length];
-        if (length > 1)
+        if (length > 5)
         {
-            raw[0] = (byte)algorithmByte;
-            raw[1] = (byte)keyDerivationByte;
+            raw = SignedManifest(length);
+            raw[4] = (byte)algorithmByte;
+            raw[5] = (byte)keyDerivationByte;
         }
 
         _ = backup.WriteFile(BackupConstants.ManifestFileName, raw);
@@ -607,6 +639,34 @@ public sealed class ManifestServiceTests
         var preamble = await manifestService.ReadChunkManifestPreambleAsync(backup.Path, CancellationToken.None);
 
         Assert.Null(preamble);
+    }
+
+    [Theory]
+    [InlineData("BZX", 1)]
+    [InlineData("BZC", 0)]
+    [InlineData("BZC", 2)]
+    internal async Task ReadChunkManifestPreambleAsync_ManifestOfAnotherFormat_ReturnsNull(string signature, int version)
+    {
+        await using var provider = TestHost.CreateProvider();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+
+        using var signedOtherwise = new TempDir();
+        using var unsigned = new TempDir();
+
+        var raw = PlausibleManifest((byte)EncryptionAlgorithm.Aes);
+        Encoding.ASCII.GetBytes(signature).CopyTo(raw, 0);
+        raw[3] = (byte)version;
+
+        _ = signedOtherwise.WriteFile(BackupConstants.ManifestFileName, raw);
+        _ = unsigned.WriteFile(BackupConstants.ManifestFileName, UnsignedManifest());
+
+        var signedOtherwisePreamble = await manifestService.ReadChunkManifestPreambleAsync(signedOtherwise.Path, CancellationToken.None);
+        var unsignedPreamble = await manifestService.ReadChunkManifestPreambleAsync(unsigned.Path, CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.Null(signedOtherwisePreamble),
+            () => Assert.Null(unsignedPreamble)
+        );
     }
 
     [Fact]
@@ -620,7 +680,7 @@ public sealed class ManifestServiceTests
 
         _ = headerOnly.WriteFile(
             BackupConstants.ManifestFileName,
-            new byte[PreambleHeaderLength + EncryptionConstants.NonceSize]
+            SignedManifest(PreambleHeaderLength + EncryptionConstants.NonceSize)
         );
 
         var missingPreamble = await manifestService.ReadChunkManifestPreambleAsync(missing.Path, CancellationToken.None);
