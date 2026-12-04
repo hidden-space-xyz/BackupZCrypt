@@ -27,7 +27,7 @@ namespace BackupZCrypt.Test.Unit.Application.Engine;
 /// every interleaving is pinned by the test rather than left to how many processors run the chunk
 /// stores. The cases that read and write packs use a temporary directory.
 /// </remarks>
-public sealed class ChunkStoreTests
+public sealed class ChunkStoreTests : IDisposable
 {
     /// <summary>
     /// The number of chunk slots the run may hold at once.
@@ -69,6 +69,22 @@ public sealed class ChunkStoreTests
     /// </summary>
     private static readonly string ChunksDir = Path.Join(Path.GetTempPath(), "bzc-chunk-store-tests");
 
+    /// <summary>
+    /// The keys the helpers derived for the test, disposed of once it ends.
+    /// </summary>
+    private readonly List<ArchiveKeys> ownedKeys = [];
+
+    /// <summary>
+    /// Disposes of every key the helpers derived for the test.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var keys in this.ownedKeys)
+        {
+            keys.Dispose();
+        }
+    }
+
     [Fact]
     internal async Task ChunkAndEncryptFile_ItsOwnStoreFails_EvictsTheStoreSoALaterFileStoresTheChunkAgain()
     {
@@ -77,7 +93,7 @@ public sealed class ChunkStoreTests
         _ = compression
             .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("injected seal failure"));
-        var target = CreateTarget(compression);
+        var target = this.CreateTarget(compression);
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(CreateChunk(1)));
 
@@ -101,7 +117,7 @@ public sealed class ChunkStoreTests
         Lazy<Task<ChunkManifestChunkRef>> othersStore = new(
             Task.FromException<ChunkManifestChunkRef>(new IOException("another file's store failed"))
         );
-        var target = CreateTarget(compression);
+        var target = this.CreateTarget(compression);
         target.StoredChunks[chunkHash] = othersStore;
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(chunk));
@@ -136,7 +152,7 @@ public sealed class ChunkStoreTests
         _ = chunking
             .ChunkAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
             .Returns(_ => FirstChunkThenFailure(CreateChunk(3), storeStarted.Task, readFailed));
-        var target = CreateTarget(compression);
+        var target = this.CreateTarget(compression);
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, chunking);
 
@@ -161,7 +177,7 @@ public sealed class ChunkStoreTests
         var fileOperations = CreateFileOperations();
         var first = CreateChunk(4);
         var second = CreateChunk(5);
-        var target = CreateTarget(null);
+        var target = this.CreateTarget(null);
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(first, second, CreateChunk(4)));
 
@@ -224,7 +240,7 @@ public sealed class ChunkStoreTests
             Entry("b.txt", implausible, inALink, inAShortPack, inAMissingPack, kept),
         ];
         var cache = ChunkStore.BuildStoredChunkCache(files);
-        var cipher = CreateTarget(null).Cipher;
+        var cipher = this.CreateTarget(null).Cipher;
 
         new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
             .RemoveUnavailableStoredChunks(cache, files, ChunksDir, cipher);
@@ -251,7 +267,7 @@ public sealed class ChunkStoreTests
         var cache = ChunkStore.BuildStoredChunkCache(files);
 
         new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
-            .RemoveUnavailableStoredChunks(cache, files, ChunksDir, CreateTarget(null).Cipher);
+            .RemoveUnavailableStoredChunks(cache, files, ChunksDir, this.CreateTarget(null).Cipher);
 
         Assert.Empty(cache);
     }
@@ -294,7 +310,7 @@ public sealed class ChunkStoreTests
     {
         using TempDir backup = new();
         var fileOperations = new FileOperationsService();
-        var target = CreateTarget(null, backup.Path);
+        var target = this.CreateTarget(null, backup.Path);
         var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2)]);
         IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[0]), Entry("b.txt", chunks[1])];
         using var context = CreateContext(fileOperations, backup.Path);
@@ -314,7 +330,7 @@ public sealed class ChunkStoreTests
     {
         using TempDir backup = new();
         var fileOperations = new FileOperationsService();
-        var target = CreateTarget(null, backup.Path);
+        var target = this.CreateTarget(null, backup.Path);
         var (pack, chunks) = await WritePackAsync(target, [new byte[129 - SealOverhead]]);
         var packLength = new FileInfo(BackupLayout.PackFilePath(target.ChunksDir, pack)).Length;
         IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[0])];
@@ -334,7 +350,7 @@ public sealed class ChunkStoreTests
     {
         using TempDir backup = new();
         var fileOperations = new FileOperationsService();
-        var target = CreateTarget(null, backup.Path);
+        var target = this.CreateTarget(null, backup.Path);
         byte[][] contents = [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)];
         var (pack, chunks) = await WritePackAsync(target, contents);
         var keptPack = await WritePackAsync(target, [CreateChunk(5)]);
@@ -377,7 +393,7 @@ public sealed class ChunkStoreTests
     {
         using TempDir backup = new();
         var fileOperations = new FileOperationsService();
-        var target = CreateTarget(null, backup.Path);
+        var target = this.CreateTarget(null, backup.Path);
         var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)]);
         var packPath = BackupLayout.PackFilePath(target.ChunksDir, pack);
         var bytes = await File.ReadAllBytesAsync(packPath, TestContext.Current.CancellationToken);
@@ -401,7 +417,7 @@ public sealed class ChunkStoreTests
     {
         using TempDir backup = new();
         var fileOperations = new FileOperationsService();
-        var target = CreateTarget(null, backup.Path);
+        var target = this.CreateTarget(null, backup.Path);
         var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)]);
         var packPath = BackupLayout.PackFilePath(target.ChunksDir, pack);
         var bytes = await File.ReadAllBytesAsync(packPath, TestContext.Current.CancellationToken);
@@ -429,7 +445,7 @@ public sealed class ChunkStoreTests
         using var context = CreateContext(fileOperations);
 
         var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
-            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), CreateTarget(null), context.Packs, CancellationToken.None);
+            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), this.CreateTarget(null), context.Packs, CancellationToken.None);
 
         Assert.Same(entries, repacked);
     }
@@ -447,7 +463,7 @@ public sealed class ChunkStoreTests
         using var context = CreateContext(fileOperations);
 
         var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
-            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), CreateTarget(null), context.Packs, CancellationToken.None);
+            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), this.CreateTarget(null), context.Packs, CancellationToken.None);
 
         Assert.Multiple(
             () => Assert.Same(entries, repacked),
@@ -638,17 +654,19 @@ public sealed class ChunkStoreTests
     }
 
     /// <summary>
-    /// Creates a target with an AEGIS-256 cipher under a fixed master key and an empty deduplication cache.
+    /// Creates a target with an AEGIS-256 cipher under a fixed master key, whose keys are disposed of
+    /// once the test ends, and an empty deduplication cache.
     /// </summary>
     /// <param name="compression">The compression the cipher applies, or <see langword="null"/>.</param>
     /// <param name="backupRoot">The backup folder, or <see langword="null"/> for the substituted one.</param>
     /// <returns>The chunk target.</returns>
-    private static ChunkTarget CreateTarget(ICompressionStrategy? compression, string? backupRoot = null)
+    private ChunkTarget CreateTarget(ICompressionStrategy? compression, string? backupRoot = null)
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x5A);
         Aegis256EncryptionStrategy encryption = new();
         var keys = ArchiveKeys.FromMasterKey(masterKey, encryption);
+        this.ownedKeys.Add(keys);
 
         return new ChunkTarget(
             ChunksDirOf(backupRoot),

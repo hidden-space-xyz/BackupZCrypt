@@ -6,7 +6,7 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// Resolves the algorithms an archive names into what its operations encrypt and decrypt with: the
-/// key schedule derived from the password, and the chunk sealer and naming sub-key built from it.
+/// key schedule derived from the password, and the chunk sealer built from it.
 /// </summary>
 /// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
@@ -42,12 +42,12 @@ internal sealed class ArchiveCipherFactory(
     }
 
     /// <summary>
-    /// Builds the chunk sealer and naming sub-key of an archive from its key schedule.
+    /// Builds the chunk sealer of an archive from its key schedule.
     /// </summary>
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
     /// <param name="compression">The compression applied to the archive's chunks before encryption.</param>
-    /// <returns>The set sharing the caller's key arrays.</returns>
+    /// <returns>The set sharing the caller's chunk encryption key.</returns>
     internal ChunkCipherSet CreateChunkCipher(
         ArchiveKeys keys,
         EncryptionAlgorithm algorithm,

@@ -744,11 +744,12 @@ public sealed class ManifestServiceTests
         var missingPreamble = await manifestService.ReadChunkManifestPreambleAsync(missing.Path, CancellationToken.None);
         var headerOnlyPreamble = await manifestService.ReadChunkManifestPreambleAsync(headerOnly.Path, CancellationToken.None);
         Assert.NotNull(headerOnlyPreamble);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         Assert.Multiple(
             () => Assert.Null(missingPreamble),
             () => Assert.Empty(headerOnlyPreamble!.EncryptedPayload),
-            () => Assert.Null(manifestService.DecryptChunkManifest(headerOnlyPreamble!, TestKeys.Random(EncryptionAlgorithm.Aegis256)))
+            () => Assert.Null(manifestService.DecryptChunkManifest(headerOnlyPreamble!, key))
         );
     }
 
@@ -771,11 +772,12 @@ public sealed class ManifestServiceTests
             masterSalt,
             []
         );
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         var errors = await manifestService.SaveChunkManifestAsync(
             manifest,
             backup.Path,
-            TestKeys.Random(EncryptionAlgorithm.Aegis256),
+            key,
             algorithm,
             CancellationToken.None
         );
@@ -867,11 +869,12 @@ public sealed class ManifestServiceTests
             .Returns(Task.FromException(new IOException("injected atomic write failure")));
 
         var failingService = new ManifestService(failingFileOperations, encryptionStrategies);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         var errors = await failingService.SaveChunkManifestAsync(
             NewManifest(2),
             backup.Path,
-            TestKeys.Random(EncryptionAlgorithm.Aegis256),
+            key,
             EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );

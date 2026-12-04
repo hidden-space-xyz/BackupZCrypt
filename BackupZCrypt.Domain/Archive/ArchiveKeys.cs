@@ -99,7 +99,7 @@ public sealed class ArchiveKeys : IDisposable
     /// <returns>The key set holding the sub-keys.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="encryption"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="masterKey"/> is too short to expand.</exception>
-    public static ArchiveKeys FromMasterKey(ReadOnlySpan<byte> masterKey, IEncryptionAlgorithmStrategy encryption)
+    internal static ArchiveKeys FromMasterKey(ReadOnlySpan<byte> masterKey, IEncryptionAlgorithmStrategy encryption)
     {
         ArgumentNullException.ThrowIfNull(encryption);
 

@@ -85,8 +85,8 @@ internal sealed class ChunkSealer(
     /// <remarks>
     /// Compression runs before encryption so ciphertext is never compressed. Every sealing draws a
     /// fresh nonce, so the same chunk never yields the same stored bytes twice; identical content
-    /// still deduplicates, because a chunk is found by its keyed file name rather than by its
-    /// ciphertext.
+    /// still deduplicates, because a chunk is found by the content hash the manifest records for it
+    /// rather than by its ciphertext.
     /// </remarks>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>

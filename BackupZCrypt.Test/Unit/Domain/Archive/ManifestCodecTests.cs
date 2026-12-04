@@ -246,12 +246,13 @@ public sealed class ManifestCodecTests
     internal void Encrypt_MasterSaltOfTheWrongLength_IsRejected()
     {
         var salt = SaltOf(5);
+        using var key = KeyOf(6, EncryptionAlgorithm.Aegis256);
 
         _ = Assert.Throws<ArgumentException>(
             () => ManifestCodec.Encrypt(
                 Manifest(salt),
                 salt[..^1],
-                KeyOf(6, EncryptionAlgorithm.Aegis256),
+                key,
                 EncryptionAlgorithm.Aegis256,
                 this.aegis
             )
@@ -262,12 +263,13 @@ public sealed class ManifestCodecTests
     internal void Encrypt_UndefinedAlgorithm_IsRejected()
     {
         var salt = SaltOf(5);
+        using var key = KeyOf(6, EncryptionAlgorithm.Aegis256);
 
         _ = Assert.Throws<ArgumentOutOfRangeException>(
             () => ManifestCodec.Encrypt(
                 Manifest(salt),
                 salt,
-                KeyOf(6, EncryptionAlgorithm.Aegis256),
+                key,
                 (EncryptionAlgorithm)99,
                 this.aegis
             )

@@ -19,7 +19,7 @@ namespace BackupZCrypt.Test.Unit.Application.Engine;
 /// The file system is substituted, so a pack can be made to vanish, move, or shrink at exactly the
 /// moment the reader looks at it.
 /// </remarks>
-public sealed class ChunkReaderTests
+public sealed class ChunkReaderTests : IDisposable
 {
     /// <summary>
     /// The chunks directory the packs are named under; only the substituted file system sees it.
@@ -36,10 +36,26 @@ public sealed class ChunkReaderTests
     /// </summary>
     private static readonly byte[] Content = "chunk reader content"u8.ToArray();
 
+    /// <summary>
+    /// The keys the helpers derived for the test, disposed of once it ends.
+    /// </summary>
+    private readonly List<ArchiveKeys> ownedKeys = [];
+
+    /// <summary>
+    /// Disposes of every key the helpers derived for the test.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var keys in this.ownedKeys)
+        {
+            keys.Dispose();
+        }
+    }
+
     [Fact]
     internal async Task ReadFile_PackSetAsideByVerification_ReadsTheChunkFromTheSetAsideFile()
     {
-        var (cipher, stored, chunk) = await SealAsync(offset: 7);
+        var (cipher, stored, chunk) = await this.SealAsync(offset: 7);
         var fileOperations = Substitute.For<IFileOperationsService>();
         _ = fileOperations.FileExists(PackPath + BackupConstants.QuarantineExtension).Returns(true);
         _ = fileOperations.GetFileSize(PackPath + BackupConstants.QuarantineExtension).Returns(7L + stored.Length);
@@ -57,7 +73,7 @@ public sealed class ChunkReaderTests
     [Fact]
     internal async Task ReadFile_NeitherThePackNorASetAsideCopy_ReportsTheChunkMissing()
     {
-        var (cipher, _, chunk) = await SealAsync(offset: 0);
+        var (cipher, _, chunk) = await this.SealAsync(offset: 0);
         var fileOperations = Substitute.For<IFileOperationsService>();
         List<string> damaged = [];
 
@@ -77,7 +93,7 @@ public sealed class ChunkReaderTests
     [Fact]
     internal async Task ReadFile_ChunkRecordedWithAnImpossibleLength_IsRefusedBeforeReadingAndNotBlamedOnThePack()
     {
-        var (cipher, _, chunk) = await SealAsync(offset: 0);
+        var (cipher, _, chunk) = await this.SealAsync(offset: 0);
         var fileOperations = Substitute.For<IFileOperationsService>();
         List<string> damaged = [];
 
@@ -100,7 +116,7 @@ public sealed class ChunkReaderTests
     [Fact]
     internal async Task ReadFile_PackTooShortToHoldTheChunk_IsBlamedOnThePack()
     {
-        var (cipher, stored, chunk) = await SealAsync(offset: 0);
+        var (cipher, stored, chunk) = await this.SealAsync(offset: 0);
         var fileOperations = Substitute.For<IFileOperationsService>();
         _ = fileOperations.FileExists(PackPath).Returns(true);
         _ = fileOperations.GetFileSize(PackPath).Returns(stored.Length - 1L);
@@ -122,7 +138,7 @@ public sealed class ChunkReaderTests
     [Fact]
     internal async Task ReadFile_PackThatShrinksWhileItIsRead_FailsWithoutBlamingThePack()
     {
-        var (cipher, stored, chunk) = await SealAsync(offset: 0);
+        var (cipher, stored, chunk) = await this.SealAsync(offset: 0);
         var fileOperations = Substitute.For<IFileOperationsService>();
         _ = fileOperations.FileExists(PackPath).Returns(true);
         _ = fileOperations.GetFileSize(PackPath).Returns((long)stored.Length);
@@ -143,17 +159,19 @@ public sealed class ChunkReaderTests
     }
 
     /// <summary>
-    /// Seals <see cref="Content"/> under a fixed AEGIS-256 key, recording it at the given offset of the
-    /// test pack.
+    /// Seals <see cref="Content"/> under a fixed AEGIS-256 key, disposed of once the test ends, recording
+    /// it at the given offset of the test pack.
     /// </summary>
     /// <param name="offset">The chunk's offset in the pack.</param>
     /// <returns>The cipher the chunk was sealed with, its stored bytes, and its reference.</returns>
-    private static async Task<(ChunkCipherSet Cipher, byte[] Stored, ChunkManifestChunkRef Chunk)> SealAsync(int offset)
+    private async Task<(ChunkCipherSet Cipher, byte[] Stored, ChunkManifestChunkRef Chunk)> SealAsync(int offset)
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x3C);
         Aegis256EncryptionStrategy encryption = new();
-        var cipher = ChunkCipherSet.For(ArchiveKeys.FromMasterKey(masterKey, encryption), encryption, null);
+        var keys = ArchiveKeys.FromMasterKey(masterKey, encryption);
+        this.ownedKeys.Add(keys);
+        var cipher = ChunkCipherSet.For(keys, encryption, null);
         var hash = SHA256.HashData(Content);
         var stored = await cipher.Sealer.SealAsync(Content, hash, CancellationToken.None);
 
