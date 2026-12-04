@@ -120,7 +120,7 @@ public sealed class CreateBackupViewModelTests
                     destination,
                     password,
                     confirm,
-                    EncryptionAlgorithm.Aes,
+                    EncryptionAlgorithm.Aegis256,
                     KeyDerivationAlgorithm.Argon2id
                 ),
                 TestContext.Current.CancellationToken
@@ -274,7 +274,7 @@ public sealed class CreateBackupViewModelTests
 
         Assert.Multiple(
             () => Assert.Single(requests),
-            () => Assert.Equal(EncryptionAlgorithm.Aes, requests[0].EncryptionAlgorithm),
+            () => Assert.Equal(EncryptionAlgorithm.Aegis256, requests[0].EncryptionAlgorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
             () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
             () => Assert.Equal("good-password", requests[0].Password),
@@ -282,7 +282,7 @@ public sealed class CreateBackupViewModelTests
             () => Assert.False(requests[0].ProceedOnWarnings),
             () =>
                 Assert.Equal(
-                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aes),
+                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256),
                     sut.EncryptionName
                 )
         );
@@ -380,7 +380,7 @@ public sealed class CreateBackupViewModelTests
         await sut.OnNavigatedToAsync();
 
         Assert.Multiple(
-            () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aes), sut.EncryptionName),
+            () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), sut.EncryptionName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id), sut.KeyDerivationName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.None), sut.CompressionName)
         );
@@ -390,7 +390,7 @@ public sealed class CreateBackupViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_FallBackToTheDefaults()
     {
         this.algorithmCatalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Aes],
+            [EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None, CompressionMode.Zstd]
         );
@@ -399,7 +399,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.ChaCha20,
+                    EncryptionAlgorithm.XChaCha20Poly1305,
                     (KeyDerivationAlgorithm)77,
                     CompressionMode.Zstd
                 )
@@ -408,7 +408,7 @@ public sealed class CreateBackupViewModelTests
         await sut.OnNavigatedToAsync();
 
         Assert.Multiple(
-            () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aes), sut.EncryptionName),
+            () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), sut.EncryptionName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id), sut.KeyDerivationName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Zstd), sut.CompressionName)
         );
@@ -422,7 +422,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.ChaCha20,
+                    EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.ZstdBest
                 )
@@ -438,7 +438,7 @@ public sealed class CreateBackupViewModelTests
             () =>
                 Assert.Equal<string>(
                     [
-                        AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aes),
+                        AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256),
                         AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id),
                         AlgorithmMetadataProvider.GetName(CompressionMode.None),
                     ],
@@ -446,7 +446,7 @@ public sealed class CreateBackupViewModelTests
                 ),
             () =>
                 Assert.Equal(
-                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.ChaCha20),
+                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.XChaCha20Poly1305),
                     sut.EncryptionName
                 ),
             () =>
@@ -480,7 +480,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.ChaCha20,
+                    EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.Zstd
                 )
@@ -512,7 +512,7 @@ public sealed class CreateBackupViewModelTests
         );
         await running;
 
-        Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aes), shownWhileRunning);
+        Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), shownWhileRunning);
         await this.settingsStore.DidNotReceive()
             .LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>());
     }

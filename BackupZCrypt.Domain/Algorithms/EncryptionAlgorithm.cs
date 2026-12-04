@@ -6,12 +6,14 @@ namespace BackupZCrypt.Domain.Algorithms;
 public enum EncryptionAlgorithm
 {
     /// <summary>
-    /// AES block cipher in GCM authenticated mode.
+    /// AEGIS-256, an authenticated cipher built on the AES round function, with a 256-bit nonce and a
+    /// 256-bit authentication tag.
     /// </summary>
-    Aes = 0,
+    Aegis256 = 0,
 
     /// <summary>
-    /// ChaCha20 stream cipher with Poly1305 authentication.
+    /// The XChaCha20 stream cipher with Poly1305 authentication, with a 192-bit nonce and a 128-bit
+    /// authentication tag.
     /// </summary>
-    ChaCha20 = 1,
+    XChaCha20Poly1305 = 1,
 }

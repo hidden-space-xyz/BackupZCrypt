@@ -230,7 +230,7 @@ public sealed class BackupRequestValidatorTests
     /// <param name="destination">The destination path to validate.</param>
     /// <param name="password">The password, also used as the confirmation so the two always match.</param>
     /// <param name="operation">The operation the request asks for.</param>
-    /// <returns>A request of the operation's type, AES plus Argon2id for a create.</returns>
+    /// <returns>A request of the operation's type, AEGIS-256 plus Argon2id for a create.</returns>
     private static BackupRequest ValidRequest(
         string source,
         string destination,
@@ -245,7 +245,7 @@ public sealed class BackupRequestValidatorTests
                 destination,
                 password,
                 password,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id
             ),
             ValidatedOperation.Update => new UpdateBackupRequest(source, destination, password),
@@ -348,7 +348,7 @@ public sealed class BackupRequestValidatorTests
             DestinationDir,
             "Str0ng-Passw0rd!",
             "Different-Passw0rd!",
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id
         );
 
@@ -700,7 +700,7 @@ public sealed class BackupRequestValidatorTests
             destinationInvalid ? UnnormalizablePath() : DestinationDir,
             string.Empty,
             string.Empty,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id
         );
 
@@ -791,7 +791,7 @@ public sealed class BackupRequestValidatorTests
             DestinationDir,
             "Str0ng-Passw0rd!",
             confirmPassword,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id
         );
 
@@ -949,7 +949,7 @@ public sealed class BackupRequestValidatorTests
             destinationInvalid ? UnnormalizablePath() : DestinationDir,
             "weak",
             "weak",
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id
         );
 
@@ -1185,7 +1185,7 @@ public sealed class BackupRequestValidatorTests
         this.StubReadableSource();
         _ = this.systemStorage.GetPathRoot(Arg.Any<string>()).Returns(string.Empty);
         this.algorithmCatalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Aes],
+            [EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None]
         );
@@ -1195,7 +1195,7 @@ public sealed class BackupRequestValidatorTests
             DestinationDir,
             "Str0ng-Passw0rd!",
             "Str0ng-Passw0rd!",
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id
         );
 
@@ -1215,7 +1215,7 @@ public sealed class BackupRequestValidatorTests
             DestinationDir,
             "Str0ng-Passw0rd!",
             "Str0ng-Passw0rd!",
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             (KeyDerivationAlgorithm)7,
             (CompressionMode)9
         );

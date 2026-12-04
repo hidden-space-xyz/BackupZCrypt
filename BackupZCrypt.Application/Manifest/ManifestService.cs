@@ -54,8 +54,9 @@ internal sealed class ManifestService(
     }
 
     /// <summary>
-    /// Inspects the manifest in a backup folder without decrypting it: its presence, its length, and
-    /// the signature, format version, and algorithm identifiers of its preamble.
+    /// Inspects the manifest in a backup folder without decrypting it: its presence, the signature,
+    /// format version, and algorithm identifiers of its preamble, and whether it is long enough to
+    /// hold the nonce and authentication tag of the cipher it names.
     /// </summary>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -88,17 +89,23 @@ internal sealed class ManifestService(
                 bufferSize: 16
             );
 
-            if (stream.Length < ManifestCodec.MinimumManifestSize)
+            var identification = new byte[ManifestCodec.IdentificationSize];
+
+            if (stream.Length < identification.Length)
             {
                 return ManifestKind.Damaged;
             }
 
-            var identification = new byte[ManifestCodec.IdentificationSize];
             await stream.ReadExactlyAsync(identification, cancellationToken).ConfigureAwait(false);
 
-            return ManifestCodec.IsSupported(identification)
-                ? ManifestKind.Encrypted
-                : ManifestKind.Unsupported;
+            if (!ManifestCodec.TryIdentify(identification, out var algorithm))
+            {
+                return ManifestKind.Unsupported;
+            }
+
+            return stream.Length < ManifestCodec.GetMinimumManifestSize(algorithm)
+                ? ManifestKind.Damaged
+                : ManifestKind.Encrypted;
         }
         catch (OperationCanceledException)
         {

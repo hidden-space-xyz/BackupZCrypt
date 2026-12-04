@@ -36,10 +36,10 @@ public sealed class BackupOpenerTests
     /// The preamble the substituted manifest service reads from the folder.
     /// </summary>
     private static readonly ManifestPreamble Preamble = new(
-        EncryptionAlgorithm.Aes,
+        EncryptionAlgorithm.Aegis256,
         KeyDerivationAlgorithm.Argon2id,
         new byte[EncryptionConstants.SaltSize],
-        new byte[EncryptionConstants.NonceSize],
+        new byte[EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)],
         []
     );
 
@@ -68,7 +68,7 @@ public sealed class BackupOpenerTests
     internal async Task Open_ManifestDecrypts_HandsAnEqualKeyScheduleToTheOpenedBackupAndWipesItsOwn()
     {
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(Preamble.MasterSalt),
             []
         );

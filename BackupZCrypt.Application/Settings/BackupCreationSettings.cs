@@ -10,7 +10,7 @@ namespace BackupZCrypt.Application.Settings;
 /// <param name="KeyDerivationAlgorithm">The key derivation algorithm preselected for new backups.</param>
 /// <param name="CompressionMode">The compression mode preselected for new backups.</param>
 public sealed record class BackupCreationSettings(
-    EncryptionAlgorithm EncryptionAlgorithm = EncryptionAlgorithm.Aes,
+    EncryptionAlgorithm EncryptionAlgorithm = EncryptionAlgorithm.Aegis256,
     KeyDerivationAlgorithm KeyDerivationAlgorithm = KeyDerivationAlgorithm.Argon2id,
     CompressionMode CompressionMode = CompressionMode.None
 ) : ISettings<BackupCreationSettings>

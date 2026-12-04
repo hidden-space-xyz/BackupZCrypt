@@ -1,8 +1,11 @@
+using BackupZCrypt.Domain.Algorithms;
+
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Fixed cryptographic sizes of the archive format, which the key schedule, the manifest, the chunk
-/// layout, and every cipher implementation agree on.
+/// Cryptographic sizes of the archive format, which the key schedule, the manifest, the chunk layout,
+/// and every cipher implementation agree on: the key and salt sizes every archive shares, and the
+/// nonce and authentication tag sizes each cipher defines.
 /// </summary>
 public static class EncryptionConstants
 {
@@ -17,17 +20,41 @@ public static class EncryptionConstants
     public const int SaltSize = 16;
 
     /// <summary>
-    /// The AEAD nonce size in bytes.
+    /// Gets the size in bytes of the nonce a cipher seals under, which every stored chunk and the
+    /// manifest keep in front of their ciphertext.
     /// </summary>
-    public const int NonceSize = 12;
+    /// <remarks>
+    /// Every nonce is drawn at random, so each cipher's nonce is long enough that no realistic number
+    /// of sealings under one key ever repeats it: 256 bits for AEGIS-256 and 192 bits for
+    /// XChaCha20-Poly1305.
+    /// </remarks>
+    /// <param name="algorithm">The cipher.</param>
+    /// <returns>The nonce size in bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    public static int GetNonceSize(EncryptionAlgorithm algorithm)
+    {
+        return algorithm switch
+        {
+            EncryptionAlgorithm.Aegis256 => 32,
+            EncryptionAlgorithm.XChaCha20Poly1305 => 24,
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unknown encryption algorithm."),
+        };
+    }
 
     /// <summary>
-    /// The authentication tag (MAC) size in bits.
+    /// Gets the size in bytes of the authentication tag a cipher appends to its ciphertext: 256 bits
+    /// for AEGIS-256 and 128 bits for XChaCha20-Poly1305.
     /// </summary>
-    public const int MacSize = 128;
-
-    /// <summary>
-    /// The authentication tag size in bytes, derived from <see cref="MacSize"/>.
-    /// </summary>
-    public const int TagSize = MacSize / 8;
+    /// <param name="algorithm">The cipher.</param>
+    /// <returns>The authentication tag size in bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    public static int GetTagSize(EncryptionAlgorithm algorithm)
+    {
+        return algorithm switch
+        {
+            EncryptionAlgorithm.Aegis256 => 32,
+            EncryptionAlgorithm.XChaCha20Poly1305 => 16,
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unknown encryption algorithm."),
+        };
+    }
 }

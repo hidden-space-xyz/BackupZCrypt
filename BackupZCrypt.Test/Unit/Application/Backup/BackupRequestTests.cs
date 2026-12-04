@@ -29,7 +29,7 @@ public sealed class BackupRequestTests
                 "archive",
                 Secret,
                 Secret,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id
             ),
             new UpdateBackupRequest("source", "archive", Secret),
@@ -59,7 +59,7 @@ public sealed class BackupRequestTests
             "archive",
             Secret,
             "another-secret",
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
@@ -69,7 +69,7 @@ public sealed class BackupRequestTests
         Assert.Multiple(
             () => Assert.DoesNotContain("another-secret", text, StringComparison.Ordinal),
             () => Assert.Contains("ConfirmPassword = ***", text, StringComparison.Ordinal),
-            () => Assert.Contains("EncryptionAlgorithm = ChaCha20", text, StringComparison.Ordinal),
+            () => Assert.Contains("EncryptionAlgorithm = XChaCha20Poly1305", text, StringComparison.Ordinal),
             () => Assert.Contains("KeyDerivationAlgorithm = Argon2id", text, StringComparison.Ordinal),
             () => Assert.Contains("Compression = ZstdBest", text, StringComparison.Ordinal)
         );

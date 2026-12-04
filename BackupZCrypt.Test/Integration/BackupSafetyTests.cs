@@ -106,7 +106,7 @@ public sealed class BackupSafetyTests
                         destination.Path,
                         Password,
                         Password,
-                        EncryptionAlgorithm.Aes,
+                        EncryptionAlgorithm.Aegis256,
                         KeyDerivationAlgorithm.Argon2id,
                         CompressionMode.None,
                         ProceedOnWarnings: true
@@ -526,7 +526,7 @@ public sealed class BackupSafetyTests
                     destination,
                     password,
                     password,
-                    EncryptionAlgorithm.Aes,
+                    EncryptionAlgorithm.Aegis256,
                     KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.None,
                     ProceedOnWarnings: true

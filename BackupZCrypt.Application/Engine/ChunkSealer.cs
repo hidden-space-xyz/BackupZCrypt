@@ -39,11 +39,18 @@ internal sealed class ChunkSealer(
 )
 {
     /// <summary>
+    /// Gets the number of bytes the cipher adds to every stored chunk: the nonce and the
+    /// authentication tag.
+    /// </summary>
+    private int SealOverhead => ChunkCrypto.GetSealOverhead(encryptionStrategy.Id);
+
+    /// <summary>
     /// Returns the largest stored length a chunk of the given plaintext size can have.
     /// </summary>
     /// <remarks>
     /// An uncompressed chunk is stored as exactly its plaintext plus the nonce and the authentication
-    /// tag. A compressed one can be any length up to <see cref="EngineLimits.MaximumStoredChunkSize"/>.
+    /// tag. A compressed one can be any length up to <see cref="EngineLimits.MaximumCompressedChunkSize"/>
+    /// plus the nonce and the tag.
     /// </remarks>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <returns>The greatest stored length to accept and allocate for the chunk.</returns>
@@ -51,8 +58,8 @@ internal sealed class ChunkSealer(
     internal int MaximumStoredSize(int chunkSize)
     {
         return compressionStrategy is null
-            ? checked(chunkSize + ChunkCrypto.SealOverhead)
-            : EngineLimits.MaximumStoredChunkSize;
+            ? checked(chunkSize + this.SealOverhead)
+            : EngineLimits.MaximumCompressedChunkSize + this.SealOverhead;
     }
 
     /// <summary>
@@ -67,7 +74,7 @@ internal sealed class ChunkSealer(
     {
         var maximumStoredSize = this.MaximumStoredSize(chunkSize);
 
-        return storedSize >= ChunkCrypto.SealOverhead
+        return storedSize >= this.SealOverhead
             && storedSize <= maximumStoredSize
             && (compressionStrategy is not null || storedSize == maximumStoredSize);
     }
@@ -101,7 +108,7 @@ internal sealed class ChunkSealer(
                 compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
                     .ConfigureAwait(false);
 
-                if (compressed.Length > EngineLimits.MaximumStoredChunkSize - ChunkCrypto.SealOverhead)
+                if (compressed.Length > EngineLimits.MaximumCompressedChunkSize)
                 {
                     throw new InvalidDataException("Compressed chunk exceeds the supported size.");
                 }

@@ -86,7 +86,7 @@ public sealed class SettingsRoundTripTests
         var service = new SettingsService(new FileOperationsService(), dir.Path);
 
         var creation = new BackupCreationSettings(
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdFast
         );

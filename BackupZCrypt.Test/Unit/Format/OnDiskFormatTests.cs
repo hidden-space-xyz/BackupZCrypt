@@ -160,8 +160,8 @@ public sealed class OnDiskFormatTests
         Assert.Multiple(
             () =>
                 Assert.True(
-                    raw.Length > 6 + EncryptionConstants.SaltSize + EncryptionConstants.NonceSize,
-                    "The manifest is too short to hold a preamble, a nonce, and a payload."
+                    raw.Length > ManifestCodec.GetMinimumManifestSize(fixture.Encryption),
+                    "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
             () => Assert.Equal(1, raw[3]),
@@ -224,11 +224,17 @@ public sealed class OnDiskFormatTests
         Assert.Equal(expectedHex, Convert.ToHexStringLower(subKey));
     }
 
-    [Fact]
-    internal void Open_ThePinnedStoredChunk_ReturnsTheGoldenChunkContent()
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256, OnDiskFormatFixtures.GoldenAegis256StoredChunkHex)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, OnDiskFormatFixtures.GoldenXChaCha20Poly1305StoredChunkHex)]
+    internal void Open_ThePinnedStoredChunk_ReturnsTheGoldenChunkContent(
+        EncryptionAlgorithm algorithm,
+        string storedChunkHex
+    )
     {
         using var provider = TestHost.CreateProvider();
-        var stored = Convert.FromHexString(OnDiskFormatFixtures.GoldenStoredChunkHex);
+        var stored = Convert.FromHexString(storedChunkHex);
+        var nonce = OnDiskFormatFixtures.GoldenChunkNonce(algorithm);
 
         var content = ChunkCrypto.Open(
             stored,
@@ -236,11 +242,15 @@ public sealed class OnDiskFormatTests
             Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-                .Resolve(EncryptionAlgorithm.Aes)
+                .Resolve(algorithm)
         );
 
         Assert.Multiple(
-            () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkNonce, stored[..EncryptionConstants.NonceSize]),
+            () => Assert.Equal(nonce, stored[..nonce.Length]),
+            () => Assert.Equal(
+                OnDiskFormatFixtures.GoldenChunkContent.Length + ChunkCrypto.GetSealOverhead(algorithm),
+                stored.Length
+            ),
             () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkContent, content)
         );
     }
@@ -264,11 +274,26 @@ public sealed class OnDiskFormatTests
     {
         Assert.Multiple(
             () => Assert.Equal(256, EncryptionConstants.KeySize),
-            () => Assert.Equal(16, EncryptionConstants.SaltSize),
-            () => Assert.Equal(12, EncryptionConstants.NonceSize),
-            () => Assert.Equal(128, EncryptionConstants.MacSize),
-            () => Assert.Equal(16, EncryptionConstants.TagSize),
-            () => Assert.Equal(28, ChunkCrypto.SealOverhead)
+            () => Assert.Equal(16, EncryptionConstants.SaltSize)
+        );
+    }
+
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256, 0, 32, 32)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, 1, 24, 16)]
+    internal void EncryptionAlgorithm_KeepsTheIdentifierAndSizesEveryArchiveWasWrittenWith(
+        EncryptionAlgorithm algorithm,
+        byte identifier,
+        int nonceSize,
+        int tagSize
+    )
+    {
+        Assert.Multiple(
+            () => Assert.Equal(identifier, (byte)algorithm),
+            () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
+            () => Assert.Equal(tagSize, EncryptionConstants.GetTagSize(algorithm)),
+            () => Assert.Equal(nonceSize + tagSize, ChunkCrypto.GetSealOverhead(algorithm)),
+            () => Assert.Equal(22 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
         );
     }
 

@@ -173,7 +173,7 @@ public sealed class BackupOperationsTests
                 destinationPath,
                 password,
                 password,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None,
                 proceedOnWarnings
@@ -885,7 +885,7 @@ public sealed class BackupOperationsTests
             DestinationDir,
             Password,
             "A-Different-Confirmation-7",
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
@@ -898,7 +898,7 @@ public sealed class BackupOperationsTests
                 DestinationDir,
                 Password,
                 new ManifestHeader(
-                    EncryptionAlgorithm.ChaCha20,
+                    EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.ZstdBest
                 ),

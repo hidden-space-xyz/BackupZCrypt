@@ -102,22 +102,11 @@ public sealed class OnDiskFormatFixtureGenerator
         var chunkContent = OnDiskFormatFixtures.GoldenChunkContent;
         var chunkHash = SHA256.HashData(chunkContent);
         var namingKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNamingKeyHex);
-        var nonce = OnDiskFormatFixtures.GoldenChunkNonce;
-        var sealedContent = provider
-            .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-            .Resolve(EncryptionAlgorithm.Aes)
-            .EncryptToArray(
-                chunkContent,
-                Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
-                nonce,
-                chunkHash
-            );
+        var encryptionStrategies = provider.GetRequiredService<
+            IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
+        >();
 
-        Assert.Multiple(
-            () => Assert.Equal(SHA256.HashSizeInBytes, chunkHash.Length),
-            () => Assert.Equal(EncryptionConstants.NonceSize, nonce.Length),
-            () => Assert.Equal(chunkContent.Length + EncryptionConstants.TagSize, sealedContent.Length)
-        );
+        Assert.Equal(SHA256.HashSizeInBytes, chunkHash.Length);
 
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"chunk hash: {Convert.ToHexStringLower(chunkHash)}"
@@ -125,9 +114,31 @@ public sealed class OnDiskFormatFixtureGenerator
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"chunk file name: {Convert.ToHexStringLower(HMACSHA256.HashData(namingKey, chunkHash))}"
         );
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"stored chunk: {Convert.ToHexStringLower([.. nonce, .. sealedContent])}"
-        );
+
+        foreach (var algorithm in Enum.GetValues<EncryptionAlgorithm>())
+        {
+            var nonce = OnDiskFormatFixtures.GoldenChunkNonce(algorithm);
+            var sealedContent = encryptionStrategies
+                .Resolve(algorithm)
+                .EncryptToArray(
+                    chunkContent,
+                    Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
+                    nonce,
+                    chunkHash
+                );
+
+            Assert.Multiple(
+                () => Assert.Equal(EncryptionConstants.GetNonceSize(algorithm), nonce.Length),
+                () => Assert.Equal(
+                    chunkContent.Length + EncryptionConstants.GetTagSize(algorithm),
+                    sealedContent.Length
+                )
+            );
+
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"{algorithm} stored chunk: {Convert.ToHexStringLower([.. nonce, .. sealedContent])}"
+            );
+        }
     }
 
     /// <summary>

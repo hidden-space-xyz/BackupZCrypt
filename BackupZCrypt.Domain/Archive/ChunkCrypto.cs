@@ -20,10 +20,16 @@ namespace BackupZCrypt.Domain.Archive;
 public static class ChunkCrypto
 {
     /// <summary>
-    /// The number of bytes a stored chunk holds besides its sealed content: the nonce in front of it
-    /// and the authentication tag behind it.
+    /// Gets the number of bytes a stored chunk holds besides its sealed content: the nonce in front of
+    /// it and the authentication tag behind it, whose sizes the cipher defines.
     /// </summary>
-    public const int SealOverhead = EncryptionConstants.NonceSize + EncryptionConstants.TagSize;
+    /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
+    /// <returns>The nonce size plus the tag size of the cipher, in bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    public static int GetSealOverhead(EncryptionAlgorithm algorithm)
+    {
+        return EncryptionConstants.GetNonceSize(algorithm) + EncryptionConstants.GetTagSize(algorithm);
+    }
 
     /// <summary>
     /// Seals the content of a chunk under a freshly generated nonce.
@@ -38,6 +44,7 @@ public static class ChunkCrypto
     /// <param name="encryption">The cipher the archive's chunks are encrypted with.</param>
     /// <returns>The stored chunk: the nonce followed by the ciphertext and its tag.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The cipher implements no defined algorithm.</exception>
     public static byte[] Seal(
         ReadOnlySpan<byte> content,
         byte[] chunkHash,
@@ -49,8 +56,9 @@ public static class ChunkCrypto
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
 
-        var storedChunk = new byte[checked(content.Length + SealOverhead)];
-        var nonce = storedChunk.AsSpan(0, EncryptionConstants.NonceSize);
+        var nonceSize = EncryptionConstants.GetNonceSize(encryption.Id);
+        var storedChunk = new byte[checked(content.Length + GetSealOverhead(encryption.Id))];
+        var nonce = storedChunk.AsSpan(0, nonceSize);
         RandomNumberGenerator.Fill(nonce);
 
         encryption.EncryptChunk(
@@ -58,7 +66,7 @@ public static class ChunkCrypto
             encryptionKey,
             nonce,
             chunkHash,
-            storedChunk.AsSpan(EncryptionConstants.NonceSize)
+            storedChunk.AsSpan(nonceSize)
         );
 
         return storedChunk;
@@ -73,6 +81,7 @@ public static class ChunkCrypto
     /// <param name="encryption">The cipher the archive's chunks are encrypted with.</param>
     /// <returns>The content that was sealed, which the caller owns and must zero.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The cipher implements no defined algorithm.</exception>
     /// <exception cref="CryptographicException">
     /// The stored chunk is too short to hold a nonce and a tag, or it fails authentication because
     /// it was tampered with, belongs to another chunk, or the key is wrong.
@@ -88,15 +97,17 @@ public static class ChunkCrypto
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
 
-        if (storedChunk.Length < SealOverhead)
+        if (storedChunk.Length < GetSealOverhead(encryption.Id))
         {
             throw new CryptographicException("Stored chunk is too short to hold a nonce and a tag.");
         }
 
+        var nonceSize = EncryptionConstants.GetNonceSize(encryption.Id);
+
         return encryption.DecryptChunk(
-            storedChunk[EncryptionConstants.NonceSize..],
+            storedChunk[nonceSize..],
             encryptionKey,
-            storedChunk[..EncryptionConstants.NonceSize],
+            storedChunk[..nonceSize],
             chunkHash
         );
     }

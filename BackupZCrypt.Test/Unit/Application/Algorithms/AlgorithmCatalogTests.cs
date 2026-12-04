@@ -38,13 +38,13 @@ public sealed class AlgorithmCatalogTests
     internal void Catalog_OffersWhatTheRegistriesHoldWithNoCompressionInFront()
     {
         AlgorithmCatalog catalog = new(
-            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20),
+            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305),
             Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast, CompressionMode.ZstdBest)
         );
 
         Assert.Multiple(
-            () => Assert.Equal([EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20], catalog.EncryptionAlgorithms),
+            () => Assert.Equal([EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305], catalog.EncryptionAlgorithms),
             () => Assert.Equal([KeyDerivationAlgorithm.Argon2id], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(
@@ -58,7 +58,7 @@ public sealed class AlgorithmCatalogTests
     internal void CompressionRegistryClaimingNoCompression_DoesNotListItTwice()
     {
         AlgorithmCatalog catalog = new(
-            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes),
+            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
             Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.None, CompressionMode.Zstd)
         );

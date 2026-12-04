@@ -14,7 +14,7 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_EveryChoiceOffered_KeepsTheStoredChoices()
     {
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
@@ -26,12 +26,12 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_ChoicesNotOffered_FallBackToTheBuiltInDefaultsOneByOne()
     {
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             (KeyDerivationAlgorithm)77,
             CompressionMode.ZstdBest
         );
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20],
+            [EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None, CompressionMode.Zstd]
         );
@@ -40,7 +40,7 @@ public sealed class BackupCreationSettingsTests
 
         Assert.Equal(
             new BackupCreationSettings(
-                EncryptionAlgorithm.ChaCha20,
+                EncryptionAlgorithm.XChaCha20Poly1305,
                 BackupCreationSettings.DefaultValue.KeyDerivationAlgorithm,
                 BackupCreationSettings.DefaultValue.CompressionMode
             ),
@@ -60,7 +60,7 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_DefaultsNotOfferedEither_FallBackToTheFirstOfferedChoice()
     {
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.ChaCha20],
+            [EncryptionAlgorithm.XChaCha20Poly1305],
             [(KeyDerivationAlgorithm)77],
             [CompressionMode.Zstd]
         );
@@ -68,7 +68,7 @@ public sealed class BackupCreationSettingsTests
         var restricted = BackupCreationSettings.DefaultValue.RestrictedTo(catalog);
 
         Assert.Equal(
-            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, (KeyDerivationAlgorithm)77, CompressionMode.Zstd),
+            new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, (KeyDerivationAlgorithm)77, CompressionMode.Zstd),
             restricted
         );
     }

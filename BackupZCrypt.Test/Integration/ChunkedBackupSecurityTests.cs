@@ -42,7 +42,8 @@ namespace BackupZCrypt.Test.Integration;
 /// <para>
 /// The tamper cases address the manifest by its on-disk layout: bytes 0 to 2 are the <c>BZC</c>
 /// signature, byte 3 the format version, byte 4 the encryption algorithm, byte 5 the key derivation,
-/// bytes 6 to 21 the master salt, bytes 22 to 33 the nonce, and the ciphertext follows from byte 34.
+/// bytes 6 to 21 the master salt, bytes 22 to 53 the AEGIS-256 nonce, and the ciphertext follows from
+/// byte 54.
 /// Everything before the nonce is the unencrypted preamble that also serves as the AEAD associated
 /// data, so damaging any of it must make the backup refuse to open.
 /// </para>
@@ -210,11 +211,11 @@ public sealed class ChunkedBackupSecurityTests
         );
         var decryptedChunk = provider
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-            .Resolve(EncryptionAlgorithm.Aes)
+            .Resolve(EncryptionAlgorithm.Aegis256)
             .DecryptChunk(
-                storedChunk.AsSpan(EncryptionConstants.NonceSize),
+                storedChunk.AsSpan(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)),
                 chunkEncryptionKey,
-                storedChunk.AsSpan(0, EncryptionConstants.NonceSize),
+                storedChunk.AsSpan(0, EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)),
                 chunkHash
             );
 
@@ -251,12 +252,13 @@ public sealed class ChunkedBackupSecurityTests
 
         var manifestPath = Path.Join(destination.Path, BackupConstants.ManifestFileName);
         var pristine = await File.ReadAllBytesAsync(manifestPath, TestContext.Current.CancellationToken);
+        var ciphertextOffset = ManifestCodec.PreambleHeaderSize + EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256) + 4;
 
         Assert.Multiple(
-            () => Assert.True(pristine.Length > 60, "The manifest is too short to tamper with."),
+            () => Assert.True(pristine.Length > ciphertextOffset, "The manifest is too short to tamper with."),
             () => Assert.Equal("BZC"u8.ToArray(), pristine[..3]),
             () => Assert.Equal(ManifestCodec.FormatVersion, pristine[3]),
-            () => Assert.Equal((byte)EncryptionAlgorithm.Aes, pristine[4]),
+            () => Assert.Equal((byte)EncryptionAlgorithm.Aegis256, pristine[4]),
             () => Assert.Equal((byte)KeyDerivationAlgorithm.Argon2id, pristine[5])
         );
 
@@ -273,7 +275,7 @@ public sealed class ChunkedBackupSecurityTests
             (
                 "algorithm byte downgraded to another cipher",
                 4,
-                (byte)EncryptionAlgorithm.ChaCha20,
+                (byte)EncryptionAlgorithm.XChaCha20Poly1305,
                 Password,
                 MessageCode.InvalidPassword
             ),
@@ -286,7 +288,13 @@ public sealed class ChunkedBackupSecurityTests
             ),
             ("master salt bit-flipped", 9, (byte)(pristine[9] ^ 0xFF), Password, MessageCode.InvalidPassword),
             ("manifest nonce bit-flipped", 28, (byte)(pristine[28] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("ciphertext bit-flipped", 38, (byte)(pristine[38] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            (
+                "ciphertext bit-flipped",
+                ciphertextOffset,
+                (byte)(pristine[ciphertextOffset] ^ 0xFF),
+                Password,
+                MessageCode.InvalidPassword
+            ),
             ("manifest intact but the password is wrong", -1, 0, OtherPassword, MessageCode.InvalidPassword),
         ];
 
@@ -501,7 +509,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     /// <summary>
-    /// Builds an AES plus Argon2id create request that proceeds past advisory warnings, matching the
+    /// Builds an AEGIS-256 plus Argon2id create request that proceeds past advisory warnings, matching the
     /// cheapest key derivation the app offers so the suite stays affordable on CI.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
@@ -521,7 +529,7 @@ public sealed class ChunkedBackupSecurityTests
             destinationPath,
             password,
             password,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
             compression,
             ProceedOnWarnings: true

@@ -1,4 +1,5 @@
 using BackupZCrypt.Domain.Algorithms;
+using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Test.Tools;
 
@@ -41,20 +42,20 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
-    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus Argon2id with no
-    /// compression, and ChaCha20-Poly1305 plus Argon2id with Zstandard.
+    /// The algorithm combinations covered by a committed fixture archive: AEGIS-256 plus Argon2id with
+    /// no compression, and XChaCha20-Poly1305 plus Argon2id with Zstandard.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
         new(
-            "aes-argon2-none",
-            EncryptionAlgorithm.Aes,
+            "aegis256-argon2-none",
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.None
         ),
         new(
-            "chacha20-argon2-zstd",
-            EncryptionAlgorithm.ChaCha20,
+            "xchacha20poly1305-argon2-zstd",
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.Zstd
         ),
@@ -100,13 +101,20 @@ public static class OnDiskFormatFixtures
         "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3";
 
     /// <summary>
-    /// The golden chunk as it is stored: <see cref="GoldenChunkNonce"/> followed by
-    /// <see cref="GoldenChunkContent"/> encrypted with AES-GCM under
-    /// <see cref="GoldenChunkEncryptionKeyHex"/> and authenticated against its content hash. It pins
-    /// the stored chunk layout: where the nonce sits and what the associated data is.
+    /// The golden chunk as AEGIS-256 stores it: the cipher's <see cref="GoldenChunkNonce"/> followed by
+    /// <see cref="GoldenChunkContent"/> encrypted under <see cref="GoldenChunkEncryptionKeyHex"/> and
+    /// authenticated against its content hash. It pins the cipher's stored chunk layout: where the
+    /// nonce sits, how long the nonce and the tag are, and what the associated data is.
     /// </summary>
-    public const string GoldenStoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaab206ac7d4295be13cde1556ee1504f6c5ea0d48a5fe7c283abf1b1fa345b67523a80d96baf901407a6e";
+    public const string GoldenAegis256StoredChunkHex =
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebff2938f78f8febc0ec4aa55fb9bb69fd735b341ee0f0424d7348bce7926b1e0523a5c06c8dea928c2d42f9284fe8a46fded97ed57ab46b94e66";
+
+    /// <summary>
+    /// The golden chunk as XChaCha20-Poly1305 stores it, built and pinning the same way as
+    /// <see cref="GoldenAegis256StoredChunkHex"/>.
+    /// </summary>
+    public const string GoldenXChaCha20Poly1305StoredChunkHex =
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7816ae3246801e25b92e1ba9cacf2c7fd9d7ad3abfc00d6f866a18e287072a58fc4d93b4dd3e92f93be";
 
     /// <summary>
     /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.
@@ -114,11 +122,14 @@ public static class OnDiskFormatFixtures
     public static byte[] GoldenChunkContent => "BackupZCrypt golden chunk"u8.ToArray();
 
     /// <summary>
-    /// The fixed nonce the golden stored chunk is sealed under. A real sealing draws its nonce at
-    /// random; fixing it here is what makes the stored bytes reproducible.
+    /// Gets the fixed nonce a golden stored chunk is sealed under: the bytes counting up from
+    /// <c>0xA0</c>, as many as the cipher's nonce holds. A real sealing draws its nonce at random;
+    /// fixing it here is what makes the stored bytes reproducible.
     /// </summary>
-    public static byte[] GoldenChunkNonce =>
-        [.. Enumerable.Range(0xA0, 12).Select(static i => (byte)i)];
+    /// <param name="algorithm">The cipher the chunk is sealed with.</param>
+    /// <returns>The nonce.</returns>
+    public static byte[] GoldenChunkNonce(EncryptionAlgorithm algorithm) =>
+        [.. Enumerable.Range(0xA0, EncryptionConstants.GetNonceSize(algorithm)).Select(static i => (byte)i)];
 
     /// <summary>
     /// Gets the repository root, located by walking up from the test assembly to the solution file.

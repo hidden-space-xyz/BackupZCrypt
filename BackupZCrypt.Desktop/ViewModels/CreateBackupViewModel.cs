@@ -40,7 +40,7 @@ internal sealed partial class CreateBackupViewModel(
     /// <summary>
     /// The encryption algorithm applied to the new backup, taken from the saved defaults.
     /// </summary>
-    private EncryptionAlgorithm encryptionAlgorithm = EncryptionAlgorithm.Aes;
+    private EncryptionAlgorithm encryptionAlgorithm = EncryptionAlgorithm.Aegis256;
 
     /// <summary>
     /// The key-derivation algorithm used to turn the password into the master key, taken from the saved defaults.

@@ -23,8 +23,8 @@ internal static class AlgorithmMetadataProvider
     {
         return id switch
         {
-            EncryptionAlgorithm.Aes => Strings.AesDisplayName,
-            EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20DisplayName,
+            EncryptionAlgorithm.Aegis256 => Strings.Aegis256DisplayName,
+            EncryptionAlgorithm.XChaCha20Poly1305 => Strings.XChaCha20Poly1305DisplayName,
             _ => string.Empty,
         };
     }
@@ -69,8 +69,8 @@ internal static class AlgorithmMetadataProvider
     {
         return id switch
         {
-            EncryptionAlgorithm.Aes => Strings.AesSummary,
-            EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20Summary,
+            EncryptionAlgorithm.Aegis256 => Strings.Aegis256Summary,
+            EncryptionAlgorithm.XChaCha20Poly1305 => Strings.XChaCha20Poly1305Summary,
             _ => string.Empty,
         };
     }
@@ -115,8 +115,8 @@ internal static class AlgorithmMetadataProvider
     {
         return id switch
         {
-            EncryptionAlgorithm.Aes => Strings.AesDescription,
-            EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20Description,
+            EncryptionAlgorithm.Aegis256 => Strings.Aegis256Description,
+            EncryptionAlgorithm.XChaCha20Poly1305 => Strings.XChaCha20Poly1305Description,
             _ => string.Empty,
         };
     }

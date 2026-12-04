@@ -155,7 +155,7 @@ public sealed class BackupRestoreRoundtripTests
             NewCreateRequest(
                 source.Path,
                 destination.Path,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 CompressionMode.None,
                 KeyDerivationAlgorithm.Argon2id
             ),
@@ -208,7 +208,7 @@ public sealed class BackupRestoreRoundtripTests
             NewCreateRequest(
                 source.Path,
                 destination.Path,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 CompressionMode.None,
                 KeyDerivationAlgorithm.Argon2id
             ),

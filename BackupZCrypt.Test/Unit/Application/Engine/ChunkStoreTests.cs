@@ -221,7 +221,7 @@ public sealed class ChunkStoreTests
     }
 
     /// <summary>
-    /// Creates a target with an AES cipher under a fixed master key and an empty deduplication cache.
+    /// Creates a target with an AEGIS-256 cipher under a fixed master key and an empty deduplication cache.
     /// </summary>
     /// <returns>The chunk target.</returns>
     private static ChunkTarget CreateTarget()
@@ -232,7 +232,7 @@ public sealed class ChunkStoreTests
 
         return new ChunkTarget(
             ChunksDir,
-            ChunkCipherSet.For(keys, new AesEncryptionStrategy(), null),
+            ChunkCipherSet.For(keys, new Aegis256EncryptionStrategy(), null),
             new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal)
         );
     }

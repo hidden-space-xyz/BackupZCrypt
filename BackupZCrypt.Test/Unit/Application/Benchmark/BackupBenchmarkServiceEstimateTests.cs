@@ -28,7 +28,7 @@ public sealed class BackupBenchmarkServiceEstimateTests
             () =>
                 service.EstimateAsync(
                     new BenchmarkRequest(
-                        EncryptionAlgorithm.Aes,
+                        EncryptionAlgorithm.Aegis256,
                         KeyDerivationAlgorithm.Argon2id,
                         CompressionMode.None,
                         1024

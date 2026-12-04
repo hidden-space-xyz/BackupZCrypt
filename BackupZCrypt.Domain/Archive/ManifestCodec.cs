@@ -8,8 +8,8 @@ namespace BackupZCrypt.Domain.Archive;
 /// <summary>
 /// Encodes and decodes the manifest file of an archive. The file is a 22-byte unencrypted preamble
 /// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
-/// and the 16-byte master salt) that also serves as the AEAD associated data, followed by the
-/// 12-byte nonce and the AEAD-encrypted JSON document.
+/// and the 16-byte master salt) that also serves as the AEAD associated data, followed by the nonce
+/// of the cipher the header names and the AEAD-encrypted JSON document.
 /// </summary>
 /// <remarks>
 /// This byte layout is the archive format, so it lives in one place, free of file-system access,
@@ -36,12 +36,6 @@ public static class ManifestCodec
     /// master salt.
     /// </summary>
     public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
-
-    /// <summary>
-    /// The shortest manifest that can hold a preamble, a nonce, and an authentication tag.
-    /// </summary>
-    public const int MinimumManifestSize =
-        PreambleHeaderSize + EncryptionConstants.NonceSize + EncryptionConstants.TagSize;
 
     /// <summary>
     /// The serializer settings of the manifest document. A member the document requires that is
@@ -93,31 +87,74 @@ public static class ManifestCodec
     }
 
     /// <summary>
+    /// Identifies the cipher of the manifest that starts with the given bytes, when this version can
+    /// open it as <see cref="IsSupported"/> decides.
+    /// </summary>
+    /// <param name="manifestStart">The first bytes of the manifest file.</param>
+    /// <param name="algorithm">The cipher the manifest names, or the default value when it is not supported.</param>
+    /// <returns>
+    /// <see langword="true"/> when at least <see cref="IdentificationSize"/> bytes are given and
+    /// they identify a manifest this version reads.
+    /// </returns>
+    public static bool TryIdentify(ReadOnlySpan<byte> manifestStart, out EncryptionAlgorithm algorithm)
+    {
+        var supported = IsSupported(manifestStart);
+        algorithm = supported ? (EncryptionAlgorithm)manifestStart[AlgorithmOffset] : default;
+        return supported;
+    }
+
+    /// <summary>
+    /// Gets the length of the shortest manifest a cipher can produce: the preamble header followed by
+    /// the cipher's nonce and authentication tag.
+    /// </summary>
+    /// <param name="algorithm">The cipher the manifest is encrypted with.</param>
+    /// <returns>The minimum manifest length in bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    public static int GetMinimumManifestSize(EncryptionAlgorithm algorithm)
+    {
+        return PreambleHeaderSize
+            + EncryptionConstants.GetNonceSize(algorithm)
+            + EncryptionConstants.GetTagSize(algorithm);
+    }
+
+    /// <summary>
     /// Parses the unencrypted preamble of a manifest file, validating the signature, the format
-    /// version, and the algorithm identifiers.
+    /// version, and the algorithm identifiers, and splits off the nonce of the cipher it names.
     /// </summary>
     /// <param name="manifestFile">The complete manifest file.</param>
     /// <returns>
     /// The parsed preamble, or <see langword="null"/> when the manifest is not written in the format
     /// this version reads or names an algorithm this version does not have.
     /// </returns>
-    /// <exception cref="InvalidDataException">The file is too short to hold a preamble and a nonce.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The file is too short to hold a preamble, or the nonce of the cipher it names.
+    /// </exception>
     public static ManifestPreamble? ReadPreamble(ReadOnlySpan<byte> manifestFile)
     {
-        if (manifestFile.Length < PreambleHeaderSize + EncryptionConstants.NonceSize)
+        if (manifestFile.Length < PreambleHeaderSize)
         {
             throw new InvalidDataException("Manifest is too short to hold a preamble.");
         }
 
-        return !IsSupported(manifestFile)
-            ? null
-            : new ManifestPreamble(
-                (EncryptionAlgorithm)manifestFile[AlgorithmOffset],
-                (KeyDerivationAlgorithm)manifestFile[KeyDerivationOffset],
-                manifestFile.Slice(IdentificationSize, EncryptionConstants.SaltSize).ToArray(),
-                manifestFile.Slice(PreambleHeaderSize, EncryptionConstants.NonceSize).ToArray(),
-                manifestFile[(PreambleHeaderSize + EncryptionConstants.NonceSize)..].ToArray()
-            );
+        if (!TryIdentify(manifestFile, out var algorithm))
+        {
+            return null;
+        }
+
+        var payloadOffset = PreambleHeaderSize + EncryptionConstants.GetNonceSize(algorithm);
+
+        if (manifestFile.Length < payloadOffset)
+        {
+            throw new InvalidDataException("Manifest is too short to hold a preamble and a nonce.");
+        }
+
+        return new ManifestPreamble(
+            algorithm,
+            (KeyDerivationAlgorithm)manifestFile[KeyDerivationOffset],
+            manifestFile.Slice(IdentificationSize, EncryptionConstants.SaltSize).ToArray(),
+            manifestFile[PreambleHeaderSize..payloadOffset].ToArray(),
+            manifestFile[payloadOffset..].ToArray()
+        );
     }
 
     /// <summary>
@@ -143,16 +180,16 @@ public static class ManifestCodec
 
         try
         {
-            if (
-                preamble.MasterSalt.Length != EncryptionConstants.SaltSize
-                || preamble.Nonce.Length != EncryptionConstants.NonceSize
-                || preamble.EncryptedPayload.Length is 0
-            )
+            if (!Enum.IsDefined(preamble.Algorithm) || !Enum.IsDefined(preamble.KeyDerivation))
             {
                 return null;
             }
 
-            if (!Enum.IsDefined(preamble.Algorithm) || !Enum.IsDefined(preamble.KeyDerivation))
+            if (
+                preamble.MasterSalt.Length != EncryptionConstants.SaltSize
+                || preamble.Nonce.Length != EncryptionConstants.GetNonceSize(preamble.Algorithm)
+                || preamble.EncryptedPayload.Length is 0
+            )
             {
                 return null;
             }
@@ -209,6 +246,7 @@ public static class ManifestCodec
     /// <returns>The complete manifest file.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         byte[] masterSalt,
@@ -246,11 +284,12 @@ public static class ManifestCodec
                 masterSalt
             );
 
-            const int PayloadOffset = PreambleHeaderSize + EncryptionConstants.NonceSize;
+            var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
+            var payloadOffset = PreambleHeaderSize + nonceSize;
             var manifestFile = new byte[
-                checked(PayloadOffset + manifestBytes.Length + EncryptionConstants.TagSize)
+                checked(payloadOffset + manifestBytes.Length + EncryptionConstants.GetTagSize(algorithm))
             ];
-            var nonce = manifestFile.AsSpan(PreambleHeaderSize, EncryptionConstants.NonceSize);
+            var nonce = manifestFile.AsSpan(PreambleHeaderSize, nonceSize);
 
             preambleHeader.CopyTo(manifestFile, 0);
             RandomNumberGenerator.Fill(nonce);
@@ -259,7 +298,7 @@ public static class ManifestCodec
                 encryptionKey,
                 nonce,
                 preambleHeader,
-                manifestFile.AsSpan(PayloadOffset)
+                manifestFile.AsSpan(payloadOffset)
             );
 
             return manifestFile;

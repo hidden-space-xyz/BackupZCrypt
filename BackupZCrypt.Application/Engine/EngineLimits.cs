@@ -9,12 +9,12 @@ namespace BackupZCrypt.Application.Engine;
 internal static class EngineLimits
 {
     /// <summary>
-    /// The largest stored chunk file the reader accepts. Zstandard's bounded overhead is well below
-    /// 64 KiB for a 4 MiB input; the margin rejects unbounded allocations without constraining any
-    /// chunk the writer can produce.
+    /// The largest compressed chunk the writer seals and the reader accepts; a stored chunk file adds
+    /// the cipher's nonce and tag to it. Zstandard's bounded overhead is well below 64 KiB for a 4 MiB
+    /// input; the margin rejects unbounded allocations without constraining any chunk the writer can
+    /// produce.
     /// </summary>
-    internal const int MaximumStoredChunkSize =
-        BackupConstants.MaximumChunkSize + (64 * 1024) + ChunkCrypto.SealOverhead;
+    internal const int MaximumCompressedChunkSize = BackupConstants.MaximumChunkSize + (64 * 1024);
 
     /// <summary>
     /// The number of file pipelines run at once on this machine, as decided by

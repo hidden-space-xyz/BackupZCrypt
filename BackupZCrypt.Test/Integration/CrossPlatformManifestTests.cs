@@ -155,7 +155,7 @@ public sealed class CrossPlatformManifestTests
     }
 
     /// <summary>
-    /// Backs up a source tree with AES plus Argon2id, without compression and proceeding past
+    /// Backs up a source tree with AEGIS-256 plus Argon2id, without compression and proceeding past
     /// advisory warnings, and fails the test if creation did not succeed, so a later assertion
     /// never reports a missing archive as a portability defect.
     /// </summary>
@@ -175,7 +175,7 @@ public sealed class CrossPlatformManifestTests
                 destinationPath,
                 Password,
                 Password,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None,
                 ProceedOnWarnings: true

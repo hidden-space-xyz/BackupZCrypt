@@ -34,14 +34,14 @@ public sealed class StrategyRegistryTests
     internal void Resolve_UnregisteredIdentifier_ThrowsInsteadOfSubstitutingAnotherStrategy()
     {
         var registry = new StrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(
-            [Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes)]
+            [Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256)]
         );
 
         var exception = Assert.Throws<ArgumentOutOfRangeException>(
-            () => registry.Resolve(EncryptionAlgorithm.ChaCha20)
+            () => registry.Resolve(EncryptionAlgorithm.XChaCha20Poly1305)
         );
 
-        Assert.Equal(EncryptionAlgorithm.ChaCha20, exception.ActualValue);
+        Assert.Equal(EncryptionAlgorithm.XChaCha20Poly1305, exception.ActualValue);
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public sealed class StrategyRegistryTests
         _ = Assert.Throws<ArgumentException>(
             () => new StrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(
                 [
-                    Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes),
-                    Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes),
+                    Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
+                    Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
                 ]
             )
         );

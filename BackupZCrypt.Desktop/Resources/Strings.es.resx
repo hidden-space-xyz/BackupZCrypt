@@ -381,22 +381,22 @@
   <data name="WindowClose" xml:space="preserve">
     <value>Cerrar</value>
   </data>
-  <data name="AesDisplayName" xml:space="preserve">
-    <value>AES-256 GCM</value>
+  <data name="Aegis256DisplayName" xml:space="preserve">
+    <value>AEGIS-256</value>
   </data>
-  <data name="AesDescription" xml:space="preserve">
-    <value>El estándar mundial de cifrado y el algoritmo más estudiado. Casi todos los procesadores actuales tienen instrucciones específicas para AES, que lo convierten en la opción más rápida. Elígelo salvo que tengas un motivo concreto para usar otro.</value>
+  <data name="Aegis256Description" xml:space="preserve">
+    <value>Un cifrado moderno construido sobre la función de ronda de AES. Casi todos los procesadores actuales tienen instrucciones específicas para AES, que lo convierten en la opción más rápida, y sus nonces y etiquetas de autenticación de 256 bits le dan un margen de seguridad más amplio que AES-GCM. Elígelo salvo que tengas un motivo concreto para usar otro.</value>
   </data>
-  <data name="AesSummary" xml:space="preserve">
+  <data name="Aegis256Summary" xml:space="preserve">
     <value>Recomendado (predeterminado). El más rápido en casi cualquier equipo.</value>
   </data>
-  <data name="ChaCha20DisplayName" xml:space="preserve">
-    <value>ChaCha20-Poly1305</value>
+  <data name="XChaCha20Poly1305DisplayName" xml:space="preserve">
+    <value>XChaCha20-Poly1305</value>
   </data>
-  <data name="ChaCha20Description" xml:space="preserve">
-    <value>Un cifrado moderno diseñado para ser rápido sin ayuda del hardware, usado en TLS 1.3 y WireGuard. Es la mejor opción en procesadores antiguos o de bajo consumo que no tienen instrucciones AES. En el resto de equipos, AES suele ser algo más rápido.</value>
+  <data name="XChaCha20Poly1305Description" xml:space="preserve">
+    <value>La variante de nonce extendido de ChaCha20-Poly1305, el cifrado usado en TLS 1.3 y WireGuard. Está diseñado para ser rápido sin ayuda del hardware, por lo que es la mejor opción en procesadores antiguos o de bajo consumo que no tienen instrucciones AES. En el resto de equipos, AEGIS-256 suele ser más rápido.</value>
   </data>
-  <data name="ChaCha20Summary" xml:space="preserve">
+  <data name="XChaCha20Poly1305Summary" xml:space="preserve">
     <value>Moderno y rápido, incluso sin aceleración AES.</value>
   </data>
   <data name="Argon2idDisplayName" xml:space="preserve">

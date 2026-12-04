@@ -13,12 +13,12 @@ public sealed class OptionModelsTests
     internal void ToString_ReadsAsTheDisplayedName()
     {
         Assert.Multiple(
-            () => Assert.Equal("AES", new EncryptionOption(EncryptionAlgorithm.Aes, "AES", "d").ToString()),
+            () => Assert.Equal("AEGIS-256", new EncryptionOption(EncryptionAlgorithm.Aegis256, "AEGIS-256", "d").ToString()),
             () => Assert.Equal("Argon2", new KeyDerivationOption(KeyDerivationAlgorithm.Argon2id, "Argon2", "d").ToString()),
             () => Assert.Equal("Zstd", new CompressionOption(CompressionMode.Zstd, "Zstd", "d").ToString()),
             () => Assert.Equal("MB", new DataSizeUnitOption("MB", 1024 * 1024).ToString()),
             () => Assert.Equal("Español", new LanguageOption("es", "Español").ToString()),
-            () => Assert.Equal("ChaCha20", new AlgorithmInfo("ChaCha20", "s", "d").ToString())
+            () => Assert.Equal("XChaCha20-Poly1305", new AlgorithmInfo("XChaCha20-Poly1305", "s", "d").ToString())
         );
     }
 }

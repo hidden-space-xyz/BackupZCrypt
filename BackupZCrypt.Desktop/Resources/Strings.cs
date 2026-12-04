@@ -545,35 +545,35 @@ internal static class Strings
     public static string WindowClose => Get();
 
     /// <summary>
-    /// Gets the AES display name. Resolved by <c>AlgorithmMetadataProvider</c> from the
+    /// Gets the AEGIS-256 display name. Resolved by <c>AlgorithmMetadataProvider</c> from the
     /// <c>EncryptionAlgorithm</c> value.
     /// </summary>
-    public static string AesDisplayName => Get();
+    public static string Aegis256DisplayName => Get();
 
     /// <summary>
-    /// Gets the AES description.
+    /// Gets the AEGIS-256 description.
     /// </summary>
-    public static string AesDescription => Get();
+    public static string Aegis256Description => Get();
 
     /// <summary>
-    /// Gets the AES short summary.
+    /// Gets the AEGIS-256 short summary.
     /// </summary>
-    public static string AesSummary => Get();
+    public static string Aegis256Summary => Get();
 
     /// <summary>
-    /// Gets the ChaCha20 display name.
+    /// Gets the XChaCha20-Poly1305 display name.
     /// </summary>
-    public static string ChaCha20DisplayName => Get();
+    public static string XChaCha20Poly1305DisplayName => Get();
 
     /// <summary>
-    /// Gets the ChaCha20 description.
+    /// Gets the XChaCha20-Poly1305 description.
     /// </summary>
-    public static string ChaCha20Description => Get();
+    public static string XChaCha20Poly1305Description => Get();
 
     /// <summary>
-    /// Gets the ChaCha20 short summary.
+    /// Gets the XChaCha20-Poly1305 short summary.
     /// </summary>
-    public static string ChaCha20Summary => Get();
+    public static string XChaCha20Poly1305Summary => Get();
 
     /// <summary>
     /// Gets the Argon2id display name.

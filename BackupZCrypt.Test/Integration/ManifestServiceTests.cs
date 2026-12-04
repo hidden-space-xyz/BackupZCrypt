@@ -51,6 +51,13 @@ public sealed class ManifestServiceTests
     private const int PreambleHeaderLength = 6 + EncryptionConstants.SaltSize;
 
     /// <summary>
+    /// The length of a file that could hold a manifest of any supported cipher, with a few bytes of
+    /// payload to spare: the longest preamble, nonce, and tag any cipher needs, plus eight.
+    /// </summary>
+    private static readonly int PlausibleManifestLength =
+        Enum.GetValues<EncryptionAlgorithm>().Max(ManifestCodec.GetMinimumManifestSize) + 8;
+
+    /// <summary>
     /// A well-formed Base64 master salt of exactly <see cref="EncryptionConstants.SaltSize"/> bytes, used
     /// by the rejection cases that need every field except the one under test to be valid.
     /// </summary>
@@ -78,13 +85,13 @@ public sealed class ManifestServiceTests
         {
             {
                 Convert.ToBase64String(new byte[EncryptionConstants.SaltSize / 2]),
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None
             },
             {
                 "not base64 !!",
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None
             },
@@ -96,13 +103,13 @@ public sealed class ManifestServiceTests
             },
             {
                 ValidMasterSalt,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 (KeyDerivationAlgorithm)99,
                 CompressionMode.None
             },
             {
                 ValidMasterSalt,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 (CompressionMode)99
             },
@@ -137,21 +144,21 @@ public sealed class ManifestServiceTests
         }
 
         return new ChunkManifestData(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             files
         );
     }
 
     /// <summary>
-    /// Encrypts a hand-written manifest document under a valid AES plus Argon2id preamble, so the AEAD
+    /// Encrypts a hand-written manifest document under a valid AEGIS-256 plus Argon2id preamble, so the AEAD
     /// tag verifies and decryption reaches the parsing and validation of the document itself.
     /// </summary>
     /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
     /// <param name="key">The manifest encryption key.</param>
     /// <param name="preambleSalt">The 16-byte master salt recorded in the preamble and bound as associated data.</param>
     /// <param name="json">The document to encrypt.</param>
-    /// <returns>A preamble that declares AES plus Argon2id and carries the encrypted document.</returns>
+    /// <returns>A preamble that declares AEGIS-256 plus Argon2id and carries the encrypted document.</returns>
     private static ManifestPreamble EncryptDocument(
         IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
         byte[] key,
@@ -160,17 +167,17 @@ public sealed class ManifestServiceTests
     )
     {
         var associatedData = SignedManifest(PreambleHeaderLength);
-        associatedData[4] = (byte)EncryptionAlgorithm.Aes;
+        associatedData[4] = (byte)EncryptionAlgorithm.Aegis256;
         associatedData[5] = (byte)KeyDerivationAlgorithm.Argon2id;
         preambleSalt.CopyTo(associatedData, 6);
 
-        var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.NonceSize);
+        var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256));
         var ciphertext = encryptionStrategies
-            .Resolve(EncryptionAlgorithm.Aes)
+            .Resolve(EncryptionAlgorithm.Aegis256)
             .EncryptToArray(Encoding.UTF8.GetBytes(json), key, nonce, associatedData);
 
         return new ManifestPreamble(
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
             preambleSalt,
             nonce,
@@ -196,14 +203,14 @@ public sealed class ManifestServiceTests
             Path.Join(backupRoot, BackupConstants.ManifestFileName),
             TestContext.Current.CancellationToken
         );
-        const int PayloadStart = PreambleHeaderLength + EncryptionConstants.NonceSize;
+        var nonceLength = EncryptionConstants.GetNonceSize((EncryptionAlgorithm)manifest[4]);
 
         var json = encryptionStrategies
             .Resolve((EncryptionAlgorithm)manifest[4])
             .DecryptChunk(
-                manifest.AsSpan(PayloadStart),
+                manifest.AsSpan(PreambleHeaderLength + nonceLength),
                 key,
-                manifest.AsSpan(PreambleHeaderLength, EncryptionConstants.NonceSize),
+                manifest.AsSpan(PreambleHeaderLength, nonceLength),
                 manifest.AsSpan(0, PreambleHeaderLength)
             );
 
@@ -219,7 +226,7 @@ public sealed class ManifestServiceTests
     /// <returns>The file content.</returns>
     private static byte[] PlausibleManifest(byte algorithm)
     {
-        var content = SignedManifest(PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8);
+        var content = SignedManifest(PlausibleManifestLength);
         content[4] = algorithm;
         content[5] = (byte)KeyDerivationAlgorithm.Argon2id;
         return content;
@@ -232,8 +239,8 @@ public sealed class ManifestServiceTests
     /// <returns>The file content.</returns>
     private static byte[] UnsignedManifest()
     {
-        var content = new byte[PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8];
-        content[0] = (byte)EncryptionAlgorithm.Aes;
+        var content = new byte[PlausibleManifestLength];
+        content[0] = (byte)EncryptionAlgorithm.Aegis256;
         content[1] = (byte)KeyDerivationAlgorithm.Argon2id;
         return content;
     }
@@ -284,7 +291,7 @@ public sealed class ManifestServiceTests
         using var backup = new TempDir();
 
         _ = truncated.WriteFile(BackupConstants.ManifestFileName, []);
-        _ = backup.WriteFile(BackupConstants.ManifestFileName, PlausibleManifest((byte)EncryptionAlgorithm.Aes));
+        _ = backup.WriteFile(BackupConstants.ManifestFileName, PlausibleManifest((byte)EncryptionAlgorithm.Aegis256));
         using var unsupported = new TempDir();
         _ = unsupported.WriteFile(BackupConstants.ManifestFileName, PlausibleManifest(0xEE));
         using var unsigned = new TempDir();
@@ -313,6 +320,44 @@ public sealed class ManifestServiceTests
             () => Assert.Equal(ManifestKind.PathNotFound, absentSiblingKind),
             () => Assert.Equal(ManifestKind.PathNotFound, rootlessKind)
         );
+    }
+
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305)]
+    internal async Task DetectManifestKindAsync_ManifestShorterThanItsCipherNeeds_IsDamaged(EncryptionAlgorithm algorithm)
+    {
+        await using var provider = TestHost.CreateProvider();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+        var minimum = ManifestCodec.GetMinimumManifestSize(algorithm);
+
+        using var shortManifest = new TempDir();
+        using var shortest = new TempDir();
+        using var identificationOnly = new TempDir();
+        _ = shortManifest.WriteFile(BackupConstants.ManifestFileName, Signed(minimum - 1));
+        _ = shortest.WriteFile(BackupConstants.ManifestFileName, Signed(minimum));
+        _ = identificationOnly.WriteFile(BackupConstants.ManifestFileName, Signed(ManifestCodec.IdentificationSize - 1));
+
+        var shortKind = await manifestService.DetectManifestKindAsync(shortManifest.Path, CancellationToken.None);
+        var shortestKind = await manifestService.DetectManifestKindAsync(shortest.Path, CancellationToken.None);
+        var identificationOnlyKind = await manifestService.DetectManifestKindAsync(
+            identificationOnly.Path,
+            CancellationToken.None
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal(ManifestKind.Damaged, shortKind),
+            () => Assert.Equal(ManifestKind.Encrypted, shortestKind),
+            () => Assert.Equal(ManifestKind.Damaged, identificationOnlyKind)
+        );
+
+        byte[] Signed(int length)
+        {
+            var content = SignedManifest(Math.Max(length, ManifestCodec.IdentificationSize));
+            content[4] = (byte)algorithm;
+            content[5] = (byte)KeyDerivationAlgorithm.Argon2id;
+            return content[..length];
+        }
     }
 
     [Fact]
@@ -353,7 +398,7 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234567);
 
         ChunkManifestData original = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.Zstd),
+            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.Zstd),
             masterSalt,
             [
                 new ChunkManifestFileEntry("z.txt", "emptyfilehash", 0, [], modified),
@@ -379,7 +424,7 @@ public sealed class ManifestServiceTests
             original,
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -395,10 +440,10 @@ public sealed class ManifestServiceTests
         string[] expectedPathOrder = ["a.txt", "b.txt", "docs/notes.md", "z.txt"];
 
         Assert.Multiple(
-            () => Assert.Equal(EncryptionAlgorithm.Aes, preamble!.Algorithm),
+            () => Assert.Equal(EncryptionAlgorithm.Aegis256, preamble!.Algorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, preamble!.KeyDerivation),
             () => Assert.Equal(masterSalt, Convert.ToBase64String(preamble!.MasterSalt)),
-            () => Assert.Equal(EncryptionConstants.NonceSize, preamble!.Nonce.Length),
+            () => Assert.Equal(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256), preamble!.Nonce.Length),
             () => Assert.Equal(original.Header, decrypted!.Header),
             () => Assert.Equal(masterSalt, decrypted!.MasterSalt),
             () => Assert.Equal(original.Directories, decrypted!.Directories),
@@ -431,7 +476,7 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc);
 
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             [
                 new ChunkManifestFileEntry("empty.txt", "emptyhash", 0, [], modified),
@@ -450,7 +495,7 @@ public sealed class ManifestServiceTests
             manifest,
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
         Assert.Empty(errors);
@@ -489,7 +534,7 @@ public sealed class ManifestServiceTests
             NewManifest(1),
             backup.Path,
             firstKey,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -497,7 +542,7 @@ public sealed class ManifestServiceTests
             NewManifest(3),
             backup.Path,
             secondKey,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -531,7 +576,7 @@ public sealed class ManifestServiceTests
             NewManifest(2),
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -546,7 +591,7 @@ public sealed class ManifestServiceTests
         Assert.Multiple(
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, wrongKey)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { Algorithm = EncryptionAlgorithm.ChaCha20 }, key)),
+            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { Algorithm = EncryptionAlgorithm.XChaCha20Poly1305 }, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { KeyDerivation = (KeyDerivationAlgorithm)99 }, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { MasterSalt = alteredSalt }, key)),
             () => Assert.Null(
@@ -578,7 +623,7 @@ public sealed class ManifestServiceTests
         Assert.NotNull(manifest);
         Assert.Multiple(
             () => Assert.Equal(
-                new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.ZstdBest),
+                new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.ZstdBest),
                 manifest.Header
             ),
             () => Assert.Equal(Convert.ToBase64String(preambleSalt), manifest.MasterSalt),
@@ -653,7 +698,7 @@ public sealed class ManifestServiceTests
         using var signedOtherwise = new TempDir();
         using var unsigned = new TempDir();
 
-        var raw = PlausibleManifest((byte)EncryptionAlgorithm.Aes);
+        var raw = PlausibleManifest((byte)EncryptionAlgorithm.Aegis256);
         Encoding.ASCII.GetBytes(signature).CopyTo(raw, 0);
         raw[3] = (byte)version;
 
@@ -680,7 +725,7 @@ public sealed class ManifestServiceTests
 
         _ = headerOnly.WriteFile(
             BackupConstants.ManifestFileName,
-            SignedManifest(PreambleHeaderLength + EncryptionConstants.NonceSize)
+            SignedManifest(PreambleHeaderLength + EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256))
         );
 
         var missingPreamble = await manifestService.ReadChunkManifestPreambleAsync(missing.Path, CancellationToken.None);
@@ -709,7 +754,7 @@ public sealed class ManifestServiceTests
         using var backup = new TempDir();
 
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, keyDerivation, compression),
+            new ManifestHeader(EncryptionAlgorithm.Aegis256, keyDerivation, compression),
             masterSalt,
             []
         );
@@ -745,7 +790,7 @@ public sealed class ManifestServiceTests
             NewManifest(2),
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -767,7 +812,7 @@ public sealed class ManifestServiceTests
             NewManifest(5),
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -814,7 +859,7 @@ public sealed class ManifestServiceTests
             NewManifest(2),
             backup.Path,
             RandomNumberGenerator.GetBytes(KeyLength),
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 
@@ -842,7 +887,7 @@ public sealed class ManifestServiceTests
             NewManifest(1),
             backup.Path,
             key,
-            EncryptionAlgorithm.Aes,
+            EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
 

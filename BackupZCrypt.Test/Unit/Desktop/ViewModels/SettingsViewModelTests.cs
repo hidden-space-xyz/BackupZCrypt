@@ -36,7 +36,7 @@ public sealed class SettingsViewModelTests
     internal void Constructor_ListsTheOptionsInTheOrderTheCatalogGivesThem()
     {
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Aes],
+            [EncryptionAlgorithm.XChaCha20Poly1305, EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Zstd, CompressionMode.None]
         );
@@ -54,7 +54,7 @@ public sealed class SettingsViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_SelectTheDefaults()
     {
         StubStoredSettings(
-            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, (KeyDerivationAlgorithm)77, CompressionMode.ZstdBest),
+            new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, (KeyDerivationAlgorithm)77, CompressionMode.ZstdBest),
             LanguageSettings.DefaultValue
         );
         _ = this.settingsStore.GetFilePath<BackupCreationSettings>().Returns("settings-path.json");
@@ -62,7 +62,7 @@ public sealed class SettingsViewModelTests
             this.settingsStore,
             this.benchmarkService,
             AlgorithmCatalogs.Offering(
-                [EncryptionAlgorithm.Aes],
+                [EncryptionAlgorithm.Aegis256],
                 [KeyDerivationAlgorithm.Argon2id],
                 [CompressionMode.None, CompressionMode.Zstd]
             )
@@ -71,7 +71,7 @@ public sealed class SettingsViewModelTests
         await sut.OnNavigatedToAsync();
 
         Assert.Multiple(
-            () => Assert.Equal(EncryptionAlgorithm.Aes, sut.SelectedEncryption.Id),
+            () => Assert.Equal(EncryptionAlgorithm.Aegis256, sut.SelectedEncryption.Id),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, sut.SelectedKeyDerivation.Id),
             () => Assert.Equal(CompressionMode.None, sut.SelectedCompression.Id)
         );
@@ -132,7 +132,7 @@ public sealed class SettingsViewModelTests
         var sut = CreateSut();
         StubStoredSettings(
             new BackupCreationSettings(
-                EncryptionAlgorithm.ChaCha20,
+                EncryptionAlgorithm.XChaCha20Poly1305,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.ZstdBest
             ),
@@ -155,7 +155,7 @@ public sealed class SettingsViewModelTests
         await sut.OnNavigatedToAsync();
 
         Assert.Multiple(
-            () => Assert.Equal(EncryptionAlgorithm.ChaCha20, loadedEncryption),
+            () => Assert.Equal(EncryptionAlgorithm.XChaCha20Poly1305, loadedEncryption),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, loadedKeyDerivation),
             () => Assert.Equal("es", loadedLanguage),
             () => Assert.True(unsavedWhileEdited),
@@ -186,7 +186,7 @@ public sealed class SettingsViewModelTests
         var savedNoticeAfterSave = sut.ShowSavedNotice;
 
         sut.SelectedEncryption = sut.EncryptionOptions.First(static option =>
-            option.Id is EncryptionAlgorithm.ChaCha20
+            option.Id is EncryptionAlgorithm.XChaCha20Poly1305
         );
 
         Assert.Multiple(
@@ -207,7 +207,7 @@ public sealed class SettingsViewModelTests
     {
         var sut = CreateSut();
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.ChaCha20,
+            EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
@@ -374,7 +374,7 @@ public sealed class SettingsViewModelTests
         var sut = CreateSut();
         StubStoredSettings(
             new BackupCreationSettings(
-                EncryptionAlgorithm.ChaCha20,
+                EncryptionAlgorithm.XChaCha20Poly1305,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.ZstdBest
             ),
@@ -393,7 +393,7 @@ public sealed class SettingsViewModelTests
         Assert.Multiple(
             () => Assert.Single(requests),
             () => Assert.Equal(expectedBytes, requests[0].DataBytes),
-            () => Assert.Equal(EncryptionAlgorithm.ChaCha20, requests[0].EncryptionAlgorithm),
+            () => Assert.Equal(EncryptionAlgorithm.XChaCha20Poly1305, requests[0].EncryptionAlgorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
             () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
             () => Assert.True(sut.ShowBenchmarkResult),

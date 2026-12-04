@@ -85,11 +85,11 @@ public sealed class ChunkedBackupFailurePathTests
     private const string OtherPassword = "Wrong-Horse-Battery-Staple-99";
 
     /// <summary>
-    /// The algorithms every backup in this fixture is created with: AES with Argon2id and no
+    /// The algorithms every backup in this fixture is created with: AEGIS-256 with Argon2id and no
     /// compression.
     /// </summary>
     private static readonly ManifestHeader Algorithms = new(
-        EncryptionAlgorithm.Aes,
+        EncryptionAlgorithm.Aegis256,
         KeyDerivationAlgorithm.Argon2id,
         CompressionMode.None
     );

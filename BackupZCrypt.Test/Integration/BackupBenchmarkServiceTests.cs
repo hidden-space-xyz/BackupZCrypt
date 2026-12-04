@@ -18,7 +18,7 @@ public sealed class BackupBenchmarkServiceTests
     private const long OneGigabyte = 1024L * 1024L * 1024L;
 
     /// <summary>
-    /// Builds a benchmark request that defaults to AES without compression, so each test varies only
+    /// Builds a benchmark request that defaults to AEGIS-256 without compression, so each test varies only
     /// the option it is interested in.
     /// </summary>
     /// <param name="dataBytes">The amount of source data to estimate for, in bytes.</param>
@@ -28,7 +28,7 @@ public sealed class BackupBenchmarkServiceTests
     private static BenchmarkRequest NewRequest(
         long dataBytes,
         CompressionMode compression = CompressionMode.None,
-        EncryptionAlgorithm encryption = EncryptionAlgorithm.Aes
+        EncryptionAlgorithm encryption = EncryptionAlgorithm.Aegis256
     )
     {
         return new BenchmarkRequest(
@@ -64,8 +64,8 @@ public sealed class BackupBenchmarkServiceTests
     /// <param name="encryption">The AEAD cipher to measure.</param>
     /// <returns>A task that completes when the estimate has been checked.</returns>
     [Theory]
-    [InlineData(CompressionMode.None, EncryptionAlgorithm.Aes)]
-    [InlineData(CompressionMode.Zstd, EncryptionAlgorithm.ChaCha20)]
+    [InlineData(CompressionMode.None, EncryptionAlgorithm.Aegis256)]
+    [InlineData(CompressionMode.Zstd, EncryptionAlgorithm.XChaCha20Poly1305)]
     internal async Task EstimateAsync_ForSupportedOptions_ReturnsSelfConsistentEstimate(
         CompressionMode compression,
         EncryptionAlgorithm encryption

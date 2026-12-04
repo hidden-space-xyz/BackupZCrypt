@@ -761,7 +761,7 @@ public sealed class OperationViewModelBaseTests : IDisposable
                 DestinationPath,
                 Password,
                 Password,
-                EncryptionAlgorithm.Aes,
+                EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None
             );

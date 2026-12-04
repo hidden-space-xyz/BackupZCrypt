@@ -27,7 +27,7 @@ internal static class EncryptionStrategyExtensions
         ReadOnlySpan<byte> associatedData
     )
     {
-        var ciphertext = new byte[plaintext.Length + EncryptionConstants.TagSize];
+        var ciphertext = new byte[plaintext.Length + EncryptionConstants.GetTagSize(cipher.Id)];
         cipher.EncryptChunk(plaintext, key, nonce, associatedData, ciphertext);
         return ciphertext;
     }
