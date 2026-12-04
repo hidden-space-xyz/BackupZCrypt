@@ -11,11 +11,6 @@ public enum KeyDerivationAlgorithm
     Argon2id = 0,
 
     /// <summary>
-    /// PBKDF2, an iterated HMAC-based key derivation function.
-    /// </summary>
-    PBKDF2 = 1,
-
-    /// <summary>
     /// Scrypt, a memory-hard sequential function.
     /// </summary>
     Scrypt = 2,

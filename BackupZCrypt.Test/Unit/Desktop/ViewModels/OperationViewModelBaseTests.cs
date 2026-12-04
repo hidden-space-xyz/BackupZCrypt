@@ -762,7 +762,7 @@ public sealed class OperationViewModelBaseTests : IDisposable
                 Password,
                 Password,
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None
             );
 

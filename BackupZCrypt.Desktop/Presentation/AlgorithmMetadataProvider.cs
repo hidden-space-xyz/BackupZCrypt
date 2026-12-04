@@ -39,7 +39,6 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             KeyDerivationAlgorithm.Argon2id => Strings.Argon2idDisplayName,
-            KeyDerivationAlgorithm.PBKDF2 => Strings.Pbkdf2DisplayName,
             KeyDerivationAlgorithm.Scrypt => Strings.ScryptDisplayName,
             _ => string.Empty,
         };
@@ -87,7 +86,6 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             KeyDerivationAlgorithm.Argon2id => Strings.Argon2idSummary,
-            KeyDerivationAlgorithm.PBKDF2 => Strings.Pbkdf2Summary,
             KeyDerivationAlgorithm.Scrypt => Strings.ScryptSummary,
             _ => string.Empty,
         };
@@ -135,7 +133,6 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             KeyDerivationAlgorithm.Argon2id => Strings.Argon2idDescription,
-            KeyDerivationAlgorithm.PBKDF2 => Strings.Pbkdf2Description,
             KeyDerivationAlgorithm.Scrypt => Strings.ScryptDescription,
             _ => string.Empty,
         };

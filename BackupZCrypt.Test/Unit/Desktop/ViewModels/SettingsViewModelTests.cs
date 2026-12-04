@@ -63,7 +63,7 @@ public sealed class SettingsViewModelTests
             this.benchmarkService,
             AlgorithmCatalogs.Offering(
                 [EncryptionAlgorithm.Aes],
-                [KeyDerivationAlgorithm.Argon2id, KeyDerivationAlgorithm.PBKDF2],
+                [KeyDerivationAlgorithm.Argon2id],
                 [CompressionMode.None, CompressionMode.Zstd]
             )
         );

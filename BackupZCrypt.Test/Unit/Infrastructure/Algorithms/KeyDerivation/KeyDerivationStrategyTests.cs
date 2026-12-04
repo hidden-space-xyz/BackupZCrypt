@@ -7,7 +7,7 @@ using BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Unit tests for the key-derivation strategies (Argon2id, PBKDF2, and scrypt).
+/// Unit tests for the key-derivation strategies (Argon2id and scrypt).
 /// </summary>
 /// <remarks>
 /// Each strategy wraps its provider's failures in a <see cref="CryptographicException"/>, the only
@@ -15,7 +15,7 @@ namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.KeyDerivation;
 /// mapped to "unexpected error" instead of a password or KDF problem, and the inner exception has to
 /// survive because a derivation failure is otherwise undiagnosable from the message alone. A null
 /// password is simply the cheapest way to make a derivation fail - it fails on the first statement
-/// inside the guarded block, so not a single round of PBKDF2, scrypt or Argon2id is computed.
+/// inside the guarded block, so not a single round of scrypt or Argon2id is computed.
 /// </remarks>
 public sealed class KeyDerivationStrategyTests
 {
@@ -60,7 +60,6 @@ public sealed class KeyDerivationStrategyTests
         return
         [
             new Argon2IdKeyDerivationStrategy(),
-            new Pbkdf2KeyDerivationStrategy(),
             new ScryptKeyDerivationStrategy(),
         ];
     }

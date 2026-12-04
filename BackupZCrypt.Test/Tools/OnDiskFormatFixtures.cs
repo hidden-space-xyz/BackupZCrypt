@@ -41,15 +41,15 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
-    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus PBKDF2 with no
+    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus scrypt with no
     /// compression, and ChaCha20-Poly1305 plus Argon2id with Zstandard.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
         new(
-            "aes-pbkdf2-none",
+            "aes-scrypt-none",
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             CompressionMode.None
         ),
         new(
@@ -86,18 +86,18 @@ public static class OnDiskFormatFixtures
         [.. Enumerable.Range(0, 32).Select(static i => (byte)i)];
 
     /// <summary>
-    /// The <c>chunk-naming</c> sub-key expanded from the PBKDF2 master key derived over
+    /// The <c>chunk-naming</c> sub-key expanded from the scrypt master key derived over
     /// <see cref="GoldenSalt"/>, used to pin the on-disk chunk file name.
     /// </summary>
     public const string GoldenChunkNamingKeyHex =
-        "928c856c5cef08c0b6ddb3fd15a0627696eedae2b918df900b7c449ff07037c2";
+        "8a6fa24afecdb892b6bd93a3cd68d089770523e49fab40ad2c5ff3b06047e321";
 
     /// <summary>
     /// The <c>chunk-encryption</c> sub-key expanded from the same master key, which the golden stored
     /// chunk is sealed under.
     /// </summary>
     public const string GoldenChunkEncryptionKeyHex =
-        "c1e8b496572cfd4c474374db2a6a402910662ca5fb462be072a305d7591f645b";
+        "418a26fb465cbf86ffc06892cc711bb47254ef9d700a1e5d37edf7d56cafe242";
 
     /// <summary>
     /// The golden chunk as it is stored: <see cref="GoldenChunkNonce"/> followed by
@@ -106,7 +106,7 @@ public static class OnDiskFormatFixtures
     /// the stored chunk layout: where the nonce sits and what the associated data is.
     /// </summary>
     public const string GoldenStoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabab06c6c53d1e806e876a3448e211f29d963206d0e657b6e0753ee237005d5a8ca67fd8510f87e83ec3";
+        "a0a1a2a3a4a5a6a7a8a9aaab4b82707cf3832f870cb3c6e480b9016ad99d48c278bf44e99534a691c0fe5581d450586ec386807bf5";
 
     /// <summary>
     /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.

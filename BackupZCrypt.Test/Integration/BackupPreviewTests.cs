@@ -176,7 +176,7 @@ public sealed class BackupPreviewTests
     }
 
     /// <summary>
-    /// Creates an AES plus PBKDF2 archive of a folder and fails the test if the run did not succeed.
+    /// Creates an AES plus scrypt archive of a folder and fails the test if the run did not succeed.
     /// </summary>
     /// <param name="service">The engine to create the archive with.</param>
     /// <param name="sourcePath">The folder to back up.</param>
@@ -194,7 +194,7 @@ public sealed class BackupPreviewTests
             Password,
             new ManifestHeader(
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None
             ),
             new RecordingProgress<BackupStatus>(),

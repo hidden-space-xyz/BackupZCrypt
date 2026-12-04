@@ -121,7 +121,7 @@ public sealed class CreateBackupViewModelTests
                     password,
                     confirm,
                     EncryptionAlgorithm.Aes,
-                    KeyDerivationAlgorithm.PBKDF2
+                    KeyDerivationAlgorithm.Scrypt
                 ),
                 TestContext.Current.CancellationToken
             );

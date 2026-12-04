@@ -87,7 +87,7 @@ public sealed class SettingsRoundTripTests
 
         var creation = new BackupCreationSettings(
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdFast
         );
         var language = new LanguageSettings("es");

@@ -79,19 +79,19 @@ public sealed class ManifestServiceTests
             {
                 Convert.ToBase64String(new byte[EncryptionConstants.SaltSize / 2]),
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None
             },
             {
                 "not base64 !!",
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None
             },
             {
                 ValidMasterSalt,
                 (EncryptionAlgorithm)99,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None
             },
             {
@@ -103,7 +103,7 @@ public sealed class ManifestServiceTests
             {
                 ValidMasterSalt,
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 (CompressionMode)99
             },
         };
@@ -137,21 +137,21 @@ public sealed class ManifestServiceTests
         }
 
         return new ChunkManifestData(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.PBKDF2, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.None),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             files
         );
     }
 
     /// <summary>
-    /// Encrypts a hand-written manifest document under a valid AES plus PBKDF2 preamble, so the AEAD
+    /// Encrypts a hand-written manifest document under a valid AES plus scrypt preamble, so the AEAD
     /// tag verifies and decryption reaches the parsing and validation of the document itself.
     /// </summary>
     /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
     /// <param name="key">The manifest encryption key.</param>
     /// <param name="preambleSalt">The 32-byte master salt recorded in the preamble and bound as associated data.</param>
     /// <param name="json">The document to encrypt.</param>
-    /// <returns>A preamble that declares AES plus PBKDF2 and carries the encrypted document.</returns>
+    /// <returns>A preamble that declares AES plus scrypt and carries the encrypted document.</returns>
     private static ManifestPreamble EncryptDocument(
         IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
         byte[] key,
@@ -161,7 +161,7 @@ public sealed class ManifestServiceTests
     {
         var associatedData = SignedManifest(PreambleHeaderLength);
         associatedData[4] = (byte)EncryptionAlgorithm.Aes;
-        associatedData[5] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        associatedData[5] = (byte)KeyDerivationAlgorithm.Scrypt;
         preambleSalt.CopyTo(associatedData, 6);
 
         var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.NonceSize);
@@ -171,7 +171,7 @@ public sealed class ManifestServiceTests
 
         return new ManifestPreamble(
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             preambleSalt,
             nonce,
             ciphertext
@@ -213,7 +213,7 @@ public sealed class ManifestServiceTests
 
     /// <summary>
     /// Builds the bytes of a file long enough to hold a manifest preamble, a nonce, and a tag, whose
-    /// preamble names the given cipher and PBKDF2, without being a decryptable manifest.
+    /// preamble names the given cipher and scrypt, without being a decryptable manifest.
     /// </summary>
     /// <param name="algorithm">The cipher identifier written into the preamble.</param>
     /// <returns>The file content.</returns>
@@ -221,7 +221,7 @@ public sealed class ManifestServiceTests
     {
         var content = SignedManifest(PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8);
         content[4] = algorithm;
-        content[5] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        content[5] = (byte)KeyDerivationAlgorithm.Scrypt;
         return content;
     }
 
@@ -234,7 +234,7 @@ public sealed class ManifestServiceTests
     {
         var content = new byte[PreambleHeaderLength + EncryptionConstants.NonceSize + EncryptionConstants.TagSize + 8];
         content[0] = (byte)EncryptionAlgorithm.Aes;
-        content[1] = (byte)KeyDerivationAlgorithm.PBKDF2;
+        content[1] = (byte)KeyDerivationAlgorithm.Scrypt;
         return content;
     }
 
@@ -353,7 +353,7 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234567);
 
         ChunkManifestData original = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.PBKDF2, CompressionMode.Zstd),
+            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.Zstd),
             masterSalt,
             [
                 new ChunkManifestFileEntry("z.txt", "emptyfilehash", 0, [], modified),
@@ -396,7 +396,7 @@ public sealed class ManifestServiceTests
 
         Assert.Multiple(
             () => Assert.Equal(EncryptionAlgorithm.Aes, preamble!.Algorithm),
-            () => Assert.Equal(KeyDerivationAlgorithm.PBKDF2, preamble!.KeyDerivation),
+            () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, preamble!.KeyDerivation),
             () => Assert.Equal(masterSalt, Convert.ToBase64String(preamble!.MasterSalt)),
             () => Assert.Equal(EncryptionConstants.NonceSize, preamble!.Nonce.Length),
             () => Assert.Equal(original.Header, decrypted!.Header),
@@ -431,7 +431,7 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc);
 
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.PBKDF2, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.None),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             [
                 new ChunkManifestFileEntry("empty.txt", "emptyhash", 0, [], modified),
@@ -547,7 +547,7 @@ public sealed class ManifestServiceTests
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, wrongKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { Algorithm = EncryptionAlgorithm.ChaCha20 }, key)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { KeyDerivation = KeyDerivationAlgorithm.Scrypt }, key)),
+            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { KeyDerivation = KeyDerivationAlgorithm.Argon2id }, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { MasterSalt = alteredSalt }, key)),
             () => Assert.Null(
                 manifestService.DecryptChunkManifest(preamble with { Algorithm = (EncryptionAlgorithm)99 }, key)
@@ -578,7 +578,7 @@ public sealed class ManifestServiceTests
         Assert.NotNull(manifest);
         Assert.Multiple(
             () => Assert.Equal(
-                new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.PBKDF2, CompressionMode.ZstdBest),
+                new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.ZstdBest),
                 manifest.Header
             ),
             () => Assert.Equal(Convert.ToBase64String(preambleSalt), manifest.MasterSalt),

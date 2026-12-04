@@ -29,7 +29,7 @@ public sealed class BackupBenchmarkServiceEstimateTests
                 service.EstimateAsync(
                     new BenchmarkRequest(
                         EncryptionAlgorithm.Aes,
-                        KeyDerivationAlgorithm.PBKDF2,
+                        KeyDerivationAlgorithm.Scrypt,
                         CompressionMode.None,
                         1024
                     ),

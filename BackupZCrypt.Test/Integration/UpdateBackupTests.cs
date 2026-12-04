@@ -268,7 +268,7 @@ public sealed class UpdateBackupTests
     }
 
     /// <summary>
-    /// Builds an AES, PBKDF2, and Zstd create request that proceeds past advisory warnings.
+    /// Builds an AES, scrypt, and Zstd create request that proceeds past advisory warnings.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
     /// <param name="destinationPath">The directory the backup is written to.</param>
@@ -281,7 +281,7 @@ public sealed class UpdateBackupTests
             Password,
             Password,
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             CompressionMode.Zstd,
             ProceedOnWarnings: true
         );

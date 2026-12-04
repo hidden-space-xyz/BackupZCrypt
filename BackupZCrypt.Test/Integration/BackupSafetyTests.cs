@@ -107,7 +107,7 @@ public sealed class BackupSafetyTests
                         Password,
                         Password,
                         EncryptionAlgorithm.Aes,
-                        KeyDerivationAlgorithm.PBKDF2,
+                        KeyDerivationAlgorithm.Scrypt,
                         CompressionMode.None,
                         ProceedOnWarnings: true
                     ),
@@ -527,7 +527,7 @@ public sealed class BackupSafetyTests
                     password,
                     password,
                     EncryptionAlgorithm.Aes,
-                    KeyDerivationAlgorithm.PBKDF2,
+                    KeyDerivationAlgorithm.Scrypt,
                     CompressionMode.None,
                     ProceedOnWarnings: true
                 ),

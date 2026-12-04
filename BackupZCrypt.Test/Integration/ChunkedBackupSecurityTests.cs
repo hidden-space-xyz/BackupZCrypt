@@ -23,7 +23,7 @@ namespace BackupZCrypt.Test.Integration;
 /// <para>
 /// Every case is built from a real backup and, where a hostile manifest is needed, rewritten through
 /// the production <see cref="IManifestService"/> so the AEAD stays valid and the engine rejects the
-/// entry on its own merits rather than on a broken signature. PBKDF2 and files of at most a few
+/// entry on its own merits rather than on a broken signature. Scrypt and files of at most a few
 /// kilobytes keep the suite cheap on CI: the cases that share one expensive fixture are looped inside a
 /// single test rather than repeated as separate cases, because each additional case would otherwise pay
 /// for another key derivation.
@@ -257,7 +257,7 @@ public sealed class ChunkedBackupSecurityTests
             () => Assert.Equal("BZC"u8.ToArray(), pristine[..3]),
             () => Assert.Equal(ManifestCodec.FormatVersion, pristine[3]),
             () => Assert.Equal((byte)EncryptionAlgorithm.Aes, pristine[4]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.PBKDF2, pristine[5])
+            () => Assert.Equal((byte)KeyDerivationAlgorithm.Scrypt, pristine[5])
         );
 
         (string Name, int Offset, byte Value, string CasePassword, MessageCode Expected)[] tamperCases =
@@ -501,7 +501,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     /// <summary>
-    /// Builds an AES plus PBKDF2 create request that proceeds past advisory warnings, matching the
+    /// Builds an AES plus scrypt create request that proceeds past advisory warnings, matching the
     /// cheapest key derivation the app offers so the suite stays affordable on CI.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
@@ -522,7 +522,7 @@ public sealed class ChunkedBackupSecurityTests
             password,
             password,
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             compression,
             ProceedOnWarnings: true
         );

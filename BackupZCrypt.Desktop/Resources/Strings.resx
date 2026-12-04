@@ -399,15 +399,6 @@
   <data name="ChaCha20Summary" xml:space="preserve">
     <value>Modern and fast, even without AES acceleration.</value>
   </data>
-  <data name="Pbkdf2DisplayName" xml:space="preserve">
-    <value>PBKDF2 (HMAC-SHA256)</value>
-  </data>
-  <data name="Pbkdf2Description" xml:space="preserve">
-    <value>A veteran standard (NIST SP 800-132) that repeats HMAC-SHA256 800,000 times. It needs almost no memory, so an attacker with graphics cards can try many more passwords per second than with Argon2id or Scrypt. Its main advantage is being on NIST's list of approved algorithms: if you do not need that, choose Argon2id, and if you do choose it, use a long password.</value>
-  </data>
-  <data name="Pbkdf2Summary" xml:space="preserve">
-    <value>NIST-approved, but the least resistant to GPU attacks.</value>
-  </data>
   <data name="Argon2idDisplayName" xml:space="preserve">
     <value>Argon2id</value>
   </data>

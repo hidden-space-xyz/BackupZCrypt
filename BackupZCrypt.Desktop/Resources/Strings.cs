@@ -576,21 +576,6 @@ internal static class Strings
     public static string ChaCha20Summary => Get();
 
     /// <summary>
-    /// Gets the PBKDF2 display name.
-    /// </summary>
-    public static string Pbkdf2DisplayName => Get();
-
-    /// <summary>
-    /// Gets the PBKDF2 description.
-    /// </summary>
-    public static string Pbkdf2Description => Get();
-
-    /// <summary>
-    /// Gets the PBKDF2 short summary.
-    /// </summary>
-    public static string Pbkdf2Summary => Get();
-
-    /// <summary>
     /// Gets the Argon2id display name.
     /// </summary>
     public static string Argon2idDisplayName => Get();

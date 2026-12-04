@@ -178,10 +178,6 @@ public sealed class OnDiskFormatTests
         "1574da42c67f0e9384fce03787cbbbe7ea38b5a4192cfc397dbc38619a63a2a2"
     )]
     [InlineData(
-        KeyDerivationAlgorithm.PBKDF2,
-        "bba95f7a23ed99c9039c8d56e52a481b8c7420c6ba4a9b15252c5bd3feeb1f79"
-    )]
-    [InlineData(
         KeyDerivationAlgorithm.Scrypt,
         "4bb6d1232ec1e5d3f1730dbb4d8b0097ad3a8a2de53f96368a24c815ea482d9f"
     )]
@@ -204,13 +200,13 @@ public sealed class OnDiskFormatTests
     }
 
     [Theory]
-    [InlineData("chunk-encryption", "c1e8b496572cfd4c474374db2a6a402910662ca5fb462be072a305d7591f645b")]
-    [InlineData("chunk-naming", "928c856c5cef08c0b6ddb3fd15a0627696eedae2b918df900b7c449ff07037c2")]
+    [InlineData("chunk-encryption", "418a26fb465cbf86ffc06892cc711bb47254ef9d700a1e5d37edf7d56cafe242")]
+    [InlineData("chunk-naming", "8a6fa24afecdb892b6bd93a3cd68d089770523e49fab40ad2c5ff3b06047e321")]
     [InlineData(
         "manifest-encryption",
-        "c32f4c44a4dfdde445949bd8087c58c7b9d9e1707ca4be1445aaf3603afdabc7"
+        "a075289491b1af0fd1fe53844c711a6aedd59d7932f846bc67d3d60ea843c7a5"
     )]
-    internal void ExpandSubKey_FromThePinnedPbkdf2MasterKey_ReturnsThePinnedSubKey(
+    internal void ExpandSubKey_FromThePinnedScryptMasterKey_ReturnsThePinnedSubKey(
         string label,
         string expectedHex
     )
@@ -218,7 +214,7 @@ public sealed class OnDiskFormatTests
         Assert.Contains(label, OnDiskFormatFixtures.SubKeyLabels);
 
         using var keys = ArchiveKeys.FromMasterKey(
-            Convert.FromHexString("bba95f7a23ed99c9039c8d56e52a481b8c7420c6ba4a9b15252c5bd3feeb1f79")
+            Convert.FromHexString("4bb6d1232ec1e5d3f1730dbb4d8b0097ad3a8a2de53f96368a24c815ea482d9f")
         );
 
         var subKey = label switch
@@ -262,7 +258,7 @@ public sealed class OnDiskFormatTests
         var fileName = ChunkCrypto.ComputeChunkFileName(namingKey, chunkHash);
 
         Assert.Equal(
-            "d35f87764839b54b3ef3105e52b2fd06516625c71677e5f120e4a417654fdb5d" + BackupConstants.AppFileExtension,
+            "fd251588c6b9176a900e6c940836c4e58daf050da00b14d241c93222a6ce1231" + BackupConstants.AppFileExtension,
             fileName
         );
     }

@@ -174,7 +174,7 @@ public sealed class BackupOperationsTests
                 password,
                 password,
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.PBKDF2,
+                KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.None,
                 proceedOnWarnings
             ),

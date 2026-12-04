@@ -266,7 +266,7 @@ public sealed class BackupVerifyTests
     }
 
     /// <summary>
-    /// Builds an AES plus PBKDF2 create request that proceeds past advisory warnings.
+    /// Builds an AES plus scrypt create request that proceeds past advisory warnings.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
     /// <param name="destinationPath">The directory the backup is written to.</param>
@@ -280,7 +280,7 @@ public sealed class BackupVerifyTests
             Password,
             Password,
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.PBKDF2,
+            KeyDerivationAlgorithm.Scrypt,
             compression,
             ProceedOnWarnings: true
         );

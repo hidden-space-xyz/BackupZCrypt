@@ -61,7 +61,6 @@ public static class DependencyInjection
         _ = services.AddSingleton(typeof(IStrategyRegistry<,>), typeof(StrategyRegistry<,>));
 
         _ = services.AddSingleton<IKeyDerivationAlgorithmStrategy, Argon2IdKeyDerivationStrategy>();
-        _ = services.AddSingleton<IKeyDerivationAlgorithmStrategy, Pbkdf2KeyDerivationStrategy>();
         _ = services.AddSingleton<IKeyDerivationAlgorithmStrategy, ScryptKeyDerivationStrategy>();
 
         _ = services.AddSingleton<IEncryptionAlgorithmStrategy, AesEncryptionStrategy>();

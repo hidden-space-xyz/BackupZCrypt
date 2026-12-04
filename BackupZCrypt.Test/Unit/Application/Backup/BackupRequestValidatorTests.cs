@@ -1186,7 +1186,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.systemStorage.GetPathRoot(Arg.Any<string>()).Returns(string.Empty);
         this.algorithmCatalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.Aes],
-            [KeyDerivationAlgorithm.PBKDF2],
+            [KeyDerivationAlgorithm.Scrypt],
             [CompressionMode.None]
         );
 
@@ -1196,7 +1196,7 @@ public sealed class BackupRequestValidatorTests
             "Str0ng-Passw0rd!",
             "Str0ng-Passw0rd!",
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.PBKDF2
+            KeyDerivationAlgorithm.Scrypt
         );
 
         var errors = await this.CreateSut().AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);

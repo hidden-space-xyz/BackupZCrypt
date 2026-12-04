@@ -59,7 +59,7 @@ public sealed class AlgorithmCatalogTests
     {
         AlgorithmCatalog catalog = new(
             Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes),
-            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.PBKDF2),
+            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.None, CompressionMode.Zstd)
         );
 
@@ -87,7 +87,7 @@ public sealed class AlgorithmCatalogTests
             () =>
                 new AlgorithmCatalog(
                     null!,
-                    Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.PBKDF2),
+                    Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
                     Registry<CompressionMode, ICompressionStrategy>()
                 )
         );

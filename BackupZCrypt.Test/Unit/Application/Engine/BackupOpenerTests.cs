@@ -37,7 +37,7 @@ public sealed class BackupOpenerTests
     /// </summary>
     private static readonly ManifestPreamble Preamble = new(
         EncryptionAlgorithm.Aes,
-        KeyDerivationAlgorithm.PBKDF2,
+        KeyDerivationAlgorithm.Scrypt,
         new byte[EncryptionConstants.SaltSize],
         new byte[EncryptionConstants.NonceSize],
         []
@@ -68,7 +68,7 @@ public sealed class BackupOpenerTests
     internal async Task Open_ManifestDecrypts_HandsAnEqualKeyScheduleToTheOpenedBackupAndWipesItsOwn()
     {
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.PBKDF2, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.None),
             Convert.ToBase64String(Preamble.MasterSalt),
             []
         );
@@ -143,7 +143,7 @@ public sealed class BackupOpenerTests
             .DeriveKey(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<int>())
             .Returns(_ => RandomNumberGenerator.GetBytes(EncryptionConstants.KeySize / 8));
         var registry = Substitute.For<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>();
-        _ = registry.Resolve(KeyDerivationAlgorithm.PBKDF2).Returns(strategy);
+        _ = registry.Resolve(KeyDerivationAlgorithm.Scrypt).Returns(strategy);
         return registry;
     }
 
