@@ -259,7 +259,6 @@ internal sealed class BackupBenchmarkService(
     private async Task WarmUpAsync(byte[] sample, ChunkSealer sealer, CancellationToken cancellationToken)
     {
         await using var stream = new MemoryStream(sample, 0, sample.Length, writable: false);
-        using var fileHasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         await foreach (
             var chunk in chunkingStrategy
@@ -268,14 +267,12 @@ internal sealed class BackupBenchmarkService(
                 .ConfigureAwait(false)
         )
         {
-            fileHasher.AppendData(chunk.Span);
-
             await SealAndDiscardAsync(sealer, chunk, cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <summary>
-    /// Runs the pipeline a real backup runs — readers that chunk and hash their file in order, sharing
+    /// Runs the pipeline a real backup runs — readers that chunk their file in order, sharing
     /// a bounded pool of chunk slots in which chunks are compressed and encrypted concurrently — for
     /// the measure window, and reports the aggregate rate at which source bytes were consumed.
     /// </summary>
@@ -320,8 +317,8 @@ internal sealed class BackupBenchmarkService(
 
     /// <summary>
     /// Replays the sample through the chunker until the shared stopwatch passes the measure window,
-    /// adding every chunk to the running file hash in order and handing it to a chunk slot for hashing,
-    /// compression, and encryption, then waits for the chunks still in flight.
+    /// handing every chunk in order to a chunk slot for hashing, compression, and encryption, then
+    /// waits for the chunks still in flight.
     /// </summary>
     /// <param name="sample">The synthetic sample data to chunk.</param>
     /// <param name="stopwatch">The stopwatch shared by all readers that bounds the measure window.</param>
@@ -345,7 +342,6 @@ internal sealed class BackupBenchmarkService(
             while (stopwatch.Elapsed < MeasureWindow)
             {
                 await using var stream = new MemoryStream(sample, 0, sample.Length, writable: false);
-                using var fileHasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
                 await foreach (
                     var chunk in chunkingStrategy
@@ -353,8 +349,6 @@ internal sealed class BackupBenchmarkService(
                         .ConfigureAwait(false)
                 )
                 {
-                    fileHasher.AppendData(chunk.Span);
-
                     await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                     inFlight.Add(

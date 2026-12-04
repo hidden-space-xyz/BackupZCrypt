@@ -27,7 +27,7 @@ namespace BackupZCrypt.Test.Unit.Format;
 /// Two guards are combined. The <b>fixture archives</b> under <c>TestData/OnDiskFormatArchives</c> were
 /// written by an earlier build and are committed as binary; restoring them exercises the whole
 /// format end to end, so a change to the manifest JSON keys, the preamble layout, the HKDF labels,
-/// the chunk-naming HMAC, the stored chunk layout, or the compress-then-encrypt order breaks them. The
+/// the pack layout, the stored chunk layout, or the compress-then-encrypt order breaks them. The
 /// <b>golden vectors</b> pin the key schedule arithmetically, so a changed KDF parameter is caught
 /// with a readable diff instead of an opaque "could not decrypt".
 /// </para>
@@ -164,10 +164,10 @@ public sealed class OnDiskFormatTests
                     "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
-            () => Assert.Equal(1, raw[3]),
+            () => Assert.Equal(2, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
-            () => Assert.Equal(1, ManifestCodec.FormatVersion),
+            () => Assert.Equal(2, ManifestCodec.FormatVersion),
             () => Assert.Equal(22, ManifestCodec.PreambleHeaderSize)
         );
     }
@@ -197,7 +197,6 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [InlineData("chunk-encryption", "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3")]
-    [InlineData("chunk-naming", "eb52fe07dc93f9e671d1dde11a5bbfd6982d6508965fddbeb80aa7f31e5b3010")]
     [InlineData(
         "manifest-encryption",
         "8fabc80f713f55ab4e7e0ebd0f8b873462bc4b852e45f83ad62abe068b6a1af0"
@@ -216,7 +215,6 @@ public sealed class OnDiskFormatTests
         var subKey = label switch
         {
             "chunk-encryption" => keys.ChunkEncryptionKey,
-            "chunk-naming" => keys.NamingKey,
             "manifest-encryption" => keys.ManifestEncryptionKey,
             _ => throw new ArgumentOutOfRangeException(nameof(label)),
         };
@@ -256,16 +254,34 @@ public sealed class OnDiskFormatTests
     }
 
     [Fact]
-    internal void ChunkFileName_WithThePinnedNamingKey_ReturnsThePinnedHmacHex()
+    internal void PackLayout_KeepsTheSizesAndNamesEveryArchiveWasWrittenWith()
     {
-        var namingKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNamingKeyHex);
-        var chunkHash = SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent);
+        Assert.Multiple(
+            () => Assert.Equal(4 * 1024 * 1024, BackupConstants.MaximumChunkSize),
+            () => Assert.Equal(16 * 1024 * 1024, BackupConstants.MaximumPackSize),
+            () => Assert.Equal("chunks", BackupConstants.ChunksDirectoryName),
+            () => Assert.True(BackupLayout.IsPackName("00112233445566778899aabbccddeeff")),
+            () => Assert.Equal(16 * 1024 * 1024, PackPadding.GetPaddedLength(BackupConstants.MaximumPackSize))
+        );
+    }
 
-        var fileName = ChunkCrypto.ComputeChunkFileName(namingKey, chunkHash);
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    internal void ChunksDirectory_OfCommittedFixture_HoldsOnlyPaddedPacks(string fixtureName)
+    {
+        var packs = Directory.GetFiles(Path.Join(RequireFixture(FixtureNamed(fixtureName)), BackupConstants.ChunksDirectoryName));
 
-        Assert.Equal(
-            "c7347b7ec963aa4e48f443f6d1cb0ef2f6f9bad25c2cf87ef6febbbd03ededa0" + BackupConstants.AppFileExtension,
-            fileName
+        Assert.Multiple(
+            () => Assert.NotEmpty(packs),
+            () => Assert.All(packs, static pack => Assert.True(BackupLayout.IsPackFileName(Path.GetFileName(pack)))),
+            () => Assert.All(
+                packs,
+                static pack =>
+                {
+                    var length = (int)new FileInfo(pack).Length;
+                    Assert.Equal(length, PackPadding.GetPaddedLength(length));
+                }
+            )
         );
     }
 

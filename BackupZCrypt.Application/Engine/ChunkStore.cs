@@ -10,10 +10,11 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// The chunk store of a backup folder on the write side: it splits files into content-defined
-/// chunks, compresses, encrypts, and writes each chunk once under its keyed name, deduplicating
-/// identical content, and prunes or deletes chunk files a run no longer needs.
+/// chunks, compresses, encrypts, and appends each chunk once to the run's packs, deduplicating
+/// identical content, rewrites packs that hold mostly chunks no file needs any more, and prunes or
+/// deletes pack files a run no longer needs.
 /// </summary>
-/// <param name="fileOperationsService">The service used to read source files and write chunk files.</param>
+/// <param name="fileOperationsService">The service used to read source files and pack files.</param>
 /// <param name="chunkingStrategy">The strategy used to split file streams into content-defined chunks.</param>
 internal sealed class ChunkStore(
     IFileOperationsService fileOperationsService,
@@ -21,19 +22,31 @@ internal sealed class ChunkStore(
 )
 {
     /// <summary>
-    /// Splits a file into content-defined chunks, stores each chunk encrypted on disk, hashes the
-    /// whole file, and returns the manifest entry that reconstructs it.
+    /// The share of the bytes in a backup's packs that may be dead — taken by chunks no file references
+    /// any more — before an update rewrites packs to reclaim them.
+    /// </summary>
+    internal const double RepackThreshold = 0.10;
+
+    /// <summary>
+    /// The share of dead bytes an update that rewrites packs brings the backup down to, so packs are
+    /// rewritten in batches rather than a few on every update.
+    /// </summary>
+    internal const double RepackTarget = 0.05;
+
+    /// <summary>
+    /// Splits a file into content-defined chunks, appends each chunk encrypted to the run's packs,
+    /// and returns the manifest entry that reconstructs it.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The file is read and hashed in order, while its chunks are compressed, encrypted, and written
-    /// concurrently, each holding one of the run's chunk slots until it is on disk. A large file
+    /// The file is read in order, while its chunks are hashed, compressed, encrypted, and appended
+    /// concurrently, each holding one of the run's chunk slots until it is in a pack. A large file
     /// therefore uses every processor instead of one, and the number of chunk buffers alive at once
     /// stays bounded however many files are processed in parallel.
     /// </para>
     /// <para>
     /// Chunks are deduplicated through the target's stored-chunk cache, so a chunk already being
-    /// stored for this or another file is awaited instead of being encrypted and written a second
+    /// stored for this or another file is awaited instead of being encrypted and stored a second
     /// time. The entry records the bytes actually read, so a file that grows or shrinks while it is
     /// read is captured consistently rather than failing the run.
     /// </para>
@@ -42,7 +55,7 @@ internal sealed class ChunkStore(
     /// <param name="relativePath">The file's path relative to the backup root, as recorded in the manifest.</param>
     /// <param name="metadata">The file's metadata, read before its content and recorded in the entry.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and the record of the chunk files it wrote.</param>
+    /// <param name="context">The run's chunk slots and pack writer.</param>
     /// <param name="tracker">The progress tracker that is told about every chunk read.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The manifest entry describing the file and its ordered chunk references.</returns>
@@ -57,7 +70,7 @@ internal sealed class ChunkStore(
     )
     {
         ManifestPathPolicy.ValidateRelative(relativePath);
-        List<PendingChunk> pending = [];
+        List<Task<ChunkManifestChunkRef>> pending = [];
 
         try
         {
@@ -65,8 +78,6 @@ internal sealed class ChunkStore(
                 filePath,
                 StreamConstants.CopyBufferSize
             );
-
-            using var fileHasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
             long actualFileSize = 0;
             await foreach (
@@ -76,7 +87,6 @@ internal sealed class ChunkStore(
             )
             {
                 actualFileSize = checked(actualFileSize + chunkData.Length);
-                fileHasher.AppendData(chunkData.Span);
 
                 try
                 {
@@ -89,12 +99,9 @@ internal sealed class ChunkStore(
                 }
 
                 pending.Add(
-                    new PendingChunk(
-                        chunkData.Length,
-                        Task.Run(
-                            () => this.StoreChunkAsync(chunkData, target, context, cancellationToken),
-                            CancellationToken.None
-                        )
+                    Task.Run(
+                        () => StoreChunkAsync(chunkData, target, context, cancellationToken),
+                        CancellationToken.None
                     )
                 );
 
@@ -104,28 +111,18 @@ internal sealed class ChunkStore(
             List<ChunkManifestChunkRef> chunkRefs = new(pending.Count);
             foreach (var chunk in pending)
             {
-                chunkRefs.Add(new ChunkManifestChunkRef(await chunk.Store.ConfigureAwait(false), chunk.Size));
+                chunkRefs.Add(await chunk.ConfigureAwait(false));
             }
 
-            var fileHash = fileHasher.GetHashAndReset();
-
-            try
-            {
-                return ManifestEntries.WithMetadata(
-                    new ChunkManifestFileEntry(
-                        relativePath,
-                        Convert.ToBase64String(fileHash),
-                        actualFileSize,
-                        chunkRefs,
-                        metadata.LastWriteTimeUtc
-                    ),
-                    metadata
-                );
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(fileHash);
-            }
+            return ManifestEntries.WithMetadata(
+                new ChunkManifestFileEntry(
+                    relativePath,
+                    actualFileSize,
+                    chunkRefs,
+                    metadata.LastWriteTimeUtc
+                ),
+                metadata
+            );
         }
         catch
         {
@@ -136,7 +133,7 @@ internal sealed class ChunkStore(
 
     /// <summary>
     /// Hashes one chunk and stores it, or joins the store already under way for identical content,
-    /// then releases the chunk's slot and wipes its plaintext once the chunk is on disk.
+    /// then releases the chunk's slot and wipes its plaintext once the chunk is in a pack.
     /// </summary>
     /// <remarks>
     /// The chunk hash is computed here, on a pool thread, rather than by the reader, so a large file
@@ -145,10 +142,10 @@ internal sealed class ChunkStore(
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk, owned by this call.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and the record of the chunk files it wrote.</param>
+    /// <param name="context">The run's chunk slots and pack writer.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The Base64-encoded content hash of the chunk.</returns>
-    private async Task<string> StoreChunkAsync(
+    /// <returns>The chunk's reference, with the location of its stored bytes.</returns>
+    private static async Task<ChunkManifestChunkRef> StoreChunkAsync(
         ReadOnlyMemory<byte> chunkData,
         ChunkTarget target,
         ChunkWriteContext context,
@@ -163,20 +160,16 @@ internal sealed class ChunkStore(
 
             chunkHash = SHA256.HashData(chunkData.Span);
             var chunkHashB64 = Convert.ToBase64String(chunkHash);
-            var chunkFilePath = BackupLayout.ChunkFilePath(
-                target.ChunksDir,
-                target.Cipher.NamingKey,
-                chunkHash
-            );
             var ownedHash = chunkHash;
 
-            var chunkOperation = new Lazy<Task>(
+            var chunkOperation = new Lazy<Task<ChunkManifestChunkRef>>(
                 () =>
-                    this.SealAndStoreChunkAsync(
+                    SealAndAppendChunkAsync(
                         chunkData,
                         ownedHash,
-                        chunkFilePath,
+                        chunkHashB64,
                         target.Cipher.Sealer,
+                        context.Packs,
                         cancellationToken
                     ),
                 LazyThreadSafetyMode.ExecutionAndPublication
@@ -184,15 +177,8 @@ internal sealed class ChunkStore(
 
             var storedChunk = target.StoredChunks.GetOrAdd(chunkHashB64, chunkOperation);
 
-            await AwaitStoredChunkAsync(chunkHashB64, storedChunk, chunkOperation, target.StoredChunks)
+            return await AwaitStoredChunkAsync(chunkHashB64, storedChunk, chunkOperation, target.StoredChunks)
                 .ConfigureAwait(false);
-
-            if (ReferenceEquals(storedChunk, chunkOperation))
-            {
-                context.WrittenChunks.Add(chunkFilePath);
-            }
-
-            return chunkHashB64;
         }
         finally
         {
@@ -207,13 +193,13 @@ internal sealed class ChunkStore(
     /// </summary>
     /// <param name="pending">The chunk stores started for the file.</param>
     /// <returns>A task that completes once every store has finished.</returns>
-    private static async Task AwaitQuietlyAsync(List<PendingChunk> pending)
+    private static async Task AwaitQuietlyAsync(List<Task<ChunkManifestChunkRef>> pending)
     {
         foreach (var chunk in pending)
         {
             try
             {
-                _ = await chunk.Store.ConfigureAwait(false);
+                _ = await chunk.ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -243,23 +229,25 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Seals a chunk and writes the stored bytes to its content-addressed file.
+    /// Seals a chunk and appends the stored bytes to the run's open pack.
     /// </summary>
     /// <remarks>
-    /// The stored bytes are zeroed once they are on disk; the plaintext and the chunk hash are owned
-    /// by the caller.
+    /// The stored bytes are zeroed once they are copied into the pack; the plaintext and the chunk
+    /// hash are owned by the caller.
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
-    /// <param name="chunkFilePath">The full path the sealed chunk is written to.</param>
+    /// <param name="chunkHashB64">The Base64 form of <paramref name="chunkHash"/> the manifest records.</param>
     /// <param name="sealer">The sealer that turns the chunk into its stored bytes.</param>
+    /// <param name="packs">The pack writer of the run.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A task that completes once the chunk file is on disk.</returns>
-    private async Task SealAndStoreChunkAsync(
+    /// <returns>The chunk's reference, with the location of its stored bytes.</returns>
+    private static async Task<ChunkManifestChunkRef> SealAndAppendChunkAsync(
         ReadOnlyMemory<byte> chunkData,
         byte[] chunkHash,
-        string chunkFilePath,
+        string chunkHashB64,
         ChunkSealer sealer,
+        PackWriter packs,
         CancellationToken cancellationToken
     )
     {
@@ -269,9 +257,9 @@ internal sealed class ChunkStore(
 
         try
         {
-            await fileOperationsService
-                .WriteAllBytesAtomicallyAsync(chunkFilePath, storedChunk, cancellationToken)
-                .ConfigureAwait(false);
+            var (pack, offset) = await packs.AppendAsync(storedChunk, cancellationToken).ConfigureAwait(false);
+
+            return new ChunkManifestChunkRef(chunkHashB64, chunkData.Length, pack, offset, storedChunk.Length);
         }
         finally
         {
@@ -285,48 +273,56 @@ internal sealed class ChunkStore(
     /// </summary>
     /// <remarks>
     /// The entries are shared with the write path, so a chunk the backup already holds is never
-    /// encrypted or written again.
+    /// encrypted or stored again, and every file that has it records the location it already has.
     /// </remarks>
     /// <param name="manifestFiles">The manifest entries whose chunk references are indexed.</param>
     /// <returns>A cache keyed by Base64 chunk hash.</returns>
-    internal static ConcurrentDictionary<string, Lazy<Task>> BuildStoredChunkCache(
+    internal static ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> BuildStoredChunkCache(
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks = new(StringComparer.Ordinal);
-        Lazy<Task> stored = new(Task.CompletedTask);
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks = new(StringComparer.Ordinal);
 
         foreach (var chunk in manifestFiles.SelectMany(static file => file.Chunks))
         {
-            _ = storedChunks.TryAdd(chunk.Hash, stored);
+            _ = storedChunks.GetOrAdd(
+                chunk.Hash,
+                static (_, stored) => new Lazy<Task<ChunkManifestChunkRef>>(Task.FromResult(stored)),
+                chunk
+            );
         }
 
         return storedChunks;
     }
 
     /// <summary>
-    /// Removes preloaded deduplication entries whose stored chunk is absent, linked, or has an
-    /// impossible stored size, so an update regenerates them from the source.
+    /// Removes preloaded deduplication entries whose pack is absent, set aside, linked, or too short
+    /// to hold them, or whose recorded length is impossible, so an update regenerates them from the
+    /// source.
     /// </summary>
+    /// <remarks>
+    /// Each pack is looked up once, however many chunks it holds.
+    /// </remarks>
     /// <param name="storedChunks">The preloaded deduplication cache to filter.</param>
     /// <param name="manifestFiles">The existing manifest entries that describe stored chunks.</param>
-    /// <param name="chunksDir">The archive directory that should contain the chunk files.</param>
-    /// <param name="cipher">The archive's chunk sealer and naming sub-key.</param>
+    /// <param name="chunksDir">The archive directory that should contain the pack files.</param>
+    /// <param name="cipher">The archive's chunk sealer.</param>
     internal void RemoveUnavailableStoredChunks(
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks,
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks,
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles,
         string chunksDir,
         ChunkCipherSet cipher
     )
     {
         HashSet<string> inspectedHashes = new(StringComparer.Ordinal);
+        Dictionary<string, long> packSizes = new(StringComparer.Ordinal);
 
         foreach (
             var chunk in manifestFiles
                 .SelectMany(static file => file.Chunks)
                 .Where(chunk =>
                     inspectedHashes.Add(chunk.Hash)
-                    && !this.IsStoredChunkAvailable(chunk, chunksDir, cipher)
+                    && !this.IsStoredChunkAvailable(chunk, chunksDir, cipher, packSizes)
                 )
         )
         {
@@ -335,52 +331,239 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Checks whether one stored chunk can safely be reused without reading it into memory.
+    /// Points every chunk of an entry at the location the run's deduplication cache holds for it, so
+    /// a recorded entry carried into a new manifest agrees with the chunks the run stored again.
     /// </summary>
-    /// <param name="chunk">The manifest reference describing the plaintext chunk.</param>
-    /// <param name="chunksDir">The directory expected to contain its stored bytes.</param>
-    /// <param name="cipher">The archive's chunk sealer and naming sub-key.</param>
-    /// <returns><see langword="true"/> when the entry is a regular file of a plausible size.</returns>
-    private bool IsStoredChunkAvailable(
-        ChunkManifestChunkRef chunk,
-        string chunksDir,
-        ChunkCipherSet cipher
+    /// <remarks>
+    /// A chunk an update found unavailable and then stored afresh for another file has a new
+    /// location; an entry kept from the previous manifest, such as one whose file could not be read,
+    /// still names the old one. Rewriting it keeps every reference to a chunk at one location. A chunk
+    /// the cache does not hold keeps the location it has.
+    /// </remarks>
+    /// <param name="entry">The entry to update.</param>
+    /// <param name="storedChunks">The run's deduplication cache.</param>
+    /// <returns>The entry with its chunk locations taken from the cache, or the entry itself when none differ.</returns>
+    internal static ChunkManifestFileEntry WithStoredLocations(
+        ChunkManifestFileEntry entry,
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
-        byte[]? chunkHash = null;
+        List<ChunkManifestChunkRef>? updated = null;
+
+        for (var index = 0; index < entry.Chunks.Count; index++)
+        {
+            var chunk = entry.Chunks[index];
+
+            if (
+                storedChunks.TryGetValue(chunk.Hash, out var stored)
+                && stored.IsValueCreated
+                && stored.Value.IsCompletedSuccessfully
+                && stored.Value.Result != chunk
+            )
+            {
+                updated ??= [.. entry.Chunks];
+                updated[index] = stored.Value.Result;
+            }
+        }
+
+        return updated is null ? entry : entry with { Chunks = updated };
+    }
+
+    /// <summary>
+    /// Rewrites the packs that hold the most dead bytes when too much of the backup is dead, moving
+    /// their live chunks into the run's packs and pointing the entries at the new locations.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A pack holding no live chunk at all is simply deleted by <see cref="TryPruneBackupAsync"/>.
+    /// Only packs the backup held before this run are considered, and only once their dead bytes pass
+    /// <see cref="RepackThreshold"/> of their size; packs are then rewritten, most wasteful first,
+    /// until the dead bytes fall to <see cref="RepackTarget"/>. Every moved chunk is sealed again
+    /// under a fresh nonce, so a moved chunk cannot be matched between the old pack and the new one.
+    /// </para>
+    /// <para>
+    /// A pack that cannot be read, or one of whose chunks fails authentication, is left as it is:
+    /// none of its chunks moves, and verification reports the damage.
+    /// </para>
+    /// </remarks>
+    /// <param name="entries">The entries of the manifest about to be written.</param>
+    /// <param name="previousPacks">The names of the packs the backup's previous manifest referenced.</param>
+    /// <param name="target">The chunks directory and cipher of the run.</param>
+    /// <param name="packs">The pack writer moved chunks are appended to.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The entries, with the chunks that moved pointing at their new locations.</returns>
+    /// <exception cref="InvalidOperationException">A pack of the run could not be written.</exception>
+    internal async Task<IReadOnlyList<ChunkManifestFileEntry>> RepackAsync(
+        IReadOnlyList<ChunkManifestFileEntry> entries,
+        IReadOnlySet<string> previousPacks,
+        ChunkTarget target,
+        PackWriter packs,
+        CancellationToken cancellationToken
+    )
+    {
+        var candidates = entries
+            .SelectMany(static entry => entry.Chunks)
+            .Where(chunk => previousPacks.Contains(chunk.Pack))
+            .DistinctBy(static chunk => chunk.Hash, StringComparer.Ordinal)
+            .GroupBy(static chunk => chunk.Pack, StringComparer.Ordinal)
+            .Select(group => new PackUsage(
+                group.Key,
+                [.. group.OrderBy(static chunk => chunk.Offset)],
+                group.Sum(static chunk => (long)chunk.Length),
+                this.GetAvailablePackSize(target.ChunksDir, group.Key)
+            ))
+            .Where(static pack => pack.FileSize > 0)
+            .ToList();
+
+        var totalBytes = candidates.Sum(static pack => pack.FileSize);
+        var deadBytes = candidates.Sum(static pack => pack.DeadBytes);
+
+        if (deadBytes <= totalBytes * RepackThreshold)
+        {
+            return entries;
+        }
+
+        Dictionary<string, ChunkManifestChunkRef> moved = new(StringComparer.Ordinal);
+
+        foreach (var pack in candidates.OrderByDescending(static pack => (double)pack.DeadBytes / pack.FileSize))
+        {
+            if (deadBytes <= totalBytes * RepackTarget)
+            {
+                break;
+            }
+
+            if (await this.TryRepackAsync(pack, target, packs, moved, cancellationToken).ConfigureAwait(false))
+            {
+                deadBytes -= pack.DeadBytes;
+            }
+        }
+
+        return moved.Count is 0
+            ? entries
+            :
+            [
+                .. entries.Select(entry =>
+                    entry.Chunks.Any(chunk => moved.ContainsKey(chunk.Hash))
+                        ? entry with { Chunks = [.. entry.Chunks.Select(chunk => moved.GetValueOrDefault(chunk.Hash, chunk))] }
+                        : entry
+                ),
+            ];
+    }
+
+    /// <summary>
+    /// Reads one pack, seals each of its live chunks again, and appends them to the run's packs,
+    /// recording where each one moved; nothing moves unless every chunk of the pack opens.
+    /// </summary>
+    /// <param name="pack">The pack to rewrite and the live chunks it holds, in pack order.</param>
+    /// <param name="target">The chunks directory and cipher of the run.</param>
+    /// <param name="packs">The pack writer moved chunks are appended to.</param>
+    /// <param name="moved">The new reference of every chunk moved so far, keyed by chunk hash.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns><see langword="true"/> when the pack's chunks moved.</returns>
+    /// <exception cref="InvalidOperationException">A pack of the run could not be written.</exception>
+    private async Task<bool> TryRepackAsync(
+        PackUsage pack,
+        ChunkTarget target,
+        PackWriter packs,
+        Dictionary<string, ChunkManifestChunkRef> moved,
+        CancellationToken cancellationToken
+    )
+    {
+        List<(ChunkManifestChunkRef Chunk, byte[] StoredChunk)> resealed = new(pack.Chunks.Count);
 
         try
         {
-            chunkHash = ManifestEntries.DecodeBase64FixedLength(
-                chunk.Hash,
-                SHA256.HashSizeInBytes,
-                "Invalid chunk hash."
-            );
-            var chunkFilePath = BackupLayout.ChunkFilePath(chunksDir, cipher.NamingKey, chunkHash);
+            var packFile = await fileOperationsService
+                .ReadAllBytesBoundedAsync(
+                    BackupLayout.PackFilePath(target.ChunksDir, pack.Name),
+                    BackupConstants.MaximumPackSize,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
 
-            if (
-                !fileOperationsService.FileExists(chunkFilePath)
-                || fileOperationsService.IsReparsePoint(chunkFilePath)
-            )
+            foreach (var chunk in pack.Chunks)
             {
-                return false;
-            }
+                if ((long)chunk.Offset + chunk.Length > packFile.Length)
+                {
+                    return false;
+                }
 
-            return cipher.Sealer.IsPlausibleStoredSize(
-                fileOperationsService.GetFileSize(chunkFilePath),
-                chunk.Size
-            );
+                var chunkHash = ManifestEntries.DecodeBase64FixedLength(
+                    chunk.Hash,
+                    SHA256.HashSizeInBytes,
+                    "Invalid chunk hash."
+                );
+
+                try
+                {
+                    resealed.Add((chunk, target.Cipher.Sealer.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(chunkHash);
+                }
+            }
         }
-        catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
+        catch (Exception exception)
+            when (exception is CryptographicException || FileFailures.IsConfinedToOneFile(exception))
         {
             return false;
         }
-        finally
+
+        foreach (var (chunk, storedChunk) in resealed)
         {
-            if (chunkHash is not null)
-            {
-                CryptographicOperations.ZeroMemory(chunkHash);
-            }
+            var (packName, offset) = await packs.AppendAsync(storedChunk, cancellationToken).ConfigureAwait(false);
+            moved[chunk.Hash] = chunk with { Pack = packName, Offset = offset };
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Checks whether one stored chunk can safely be reused without reading it into memory.
+    /// </summary>
+    /// <param name="chunk">The manifest reference describing the chunk and its location.</param>
+    /// <param name="chunksDir">The directory expected to contain its pack.</param>
+    /// <param name="cipher">The archive's chunk sealer.</param>
+    /// <param name="packSizes">The size of every pack looked up so far, or -1 for one that is unavailable.</param>
+    /// <returns><see langword="true"/> when the chunk's pack is a regular file long enough to hold it and its length is plausible.</returns>
+    private bool IsStoredChunkAvailable(
+        ChunkManifestChunkRef chunk,
+        string chunksDir,
+        ChunkCipherSet cipher,
+        Dictionary<string, long> packSizes
+    )
+    {
+        if (!packSizes.TryGetValue(chunk.Pack, out var packSize))
+        {
+            packSize = this.GetAvailablePackSize(chunksDir, chunk.Pack);
+            packSizes.Add(chunk.Pack, packSize);
+        }
+
+        return packSize >= (long)chunk.Offset + chunk.Length
+            && cipher.Sealer.IsPlausibleStoredSize(chunk.Length, chunk.Size);
+    }
+
+    /// <summary>
+    /// Returns the size of a pack that can be read in place: present under its own name, not set
+    /// aside, and not a link.
+    /// </summary>
+    /// <param name="chunksDir">The directory holding the pack files.</param>
+    /// <param name="packName">The pack's name.</param>
+    /// <returns>The pack's size in bytes, or -1 when it is unavailable.</returns>
+    private long GetAvailablePackSize(string chunksDir, string packName)
+    {
+        try
+        {
+            var packPath = BackupLayout.PackFilePath(chunksDir, packName);
+
+            return fileOperationsService.FileExists(packPath) && !fileOperationsService.IsReparsePoint(packPath)
+                ? fileOperationsService.GetFileSize(packPath)
+                : -1;
+        }
+        catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
+        {
+            return -1;
         }
     }
 
@@ -396,24 +579,24 @@ internal sealed class ChunkStore(
     /// <param name="storedChunk">The operation actually held in the cache, which may belong to another caller.</param>
     /// <param name="candidateChunk">The operation this caller offered when adding the entry.</param>
     /// <param name="storedChunks">The shared cache of chunk store operations.</param>
-    /// <returns>A task that completes once the chunk is stored.</returns>
-    private static async Task AwaitStoredChunkAsync(
+    /// <returns>The chunk's reference, once the chunk is stored.</returns>
+    private static async Task<ChunkManifestChunkRef> AwaitStoredChunkAsync(
         string chunkHashB64,
-        Lazy<Task> storedChunk,
-        Lazy<Task> candidateChunk,
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks
+        Lazy<Task<ChunkManifestChunkRef>> storedChunk,
+        Lazy<Task<ChunkManifestChunkRef>> candidateChunk,
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
         try
         {
-            await storedChunk.Value.ConfigureAwait(false);
+            return await storedChunk.Value.ConfigureAwait(false);
         }
         catch
         {
             if (ReferenceEquals(storedChunk, candidateChunk))
             {
                 _ = storedChunks.TryRemove(
-                    new KeyValuePair<string, Lazy<Task>>(chunkHashB64, candidateChunk)
+                    new KeyValuePair<string, Lazy<Task<ChunkManifestChunkRef>>>(chunkHashB64, candidateChunk)
                 );
             }
 
@@ -422,21 +605,21 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Deletes what a published backup no longer needs: chunk files the new manifest does not
-    /// reference — including every chunk of a backup a create has just replaced — chunk files set
-    /// aside by verification, and temporary files a crashed run left behind.
+    /// Deletes what a published backup no longer needs: pack files the new manifest does not
+    /// reference — including every pack of a backup a create has just replaced — packs set aside by
+    /// verification that no entry still reads, and temporary files a crashed run left behind.
     /// </summary>
     /// <remarks>
     /// Pruning is best-effort cleanup that runs only after the manifest has been written, under the
     /// backup's exclusive lock, so nothing it does can lose data: a file that cannot be removed is
     /// left behind as a harmless orphan rather than failing an operation that has already completed.
-    /// Only names this program produces are touched, so files a user placed in the backup folder are
-    /// never deleted.
+    /// A pack set aside by verification is kept while the manifest still references it, because its
+    /// undamaged chunks remain readable. Only names this program produces are touched, so files a
+    /// user placed in the backup folder are never deleted.
     /// </remarks>
     /// <param name="backupRoot">The backup folder holding the manifest.</param>
-    /// <param name="chunksDir">The directory holding the stored chunk files.</param>
-    /// <param name="referencedChunkHashes">The Base64 chunk hashes the new manifest references.</param>
-    /// <param name="namingKey">The sub-key each chunk's on-disk file name is derived from.</param>
+    /// <param name="chunksDir">The directory holding the pack files.</param>
+    /// <param name="referencedPacks">The names of the packs the new manifest references.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// <see langword="true"/> if every unneeded file was removed; <see langword="false"/> if one or
@@ -445,27 +628,16 @@ internal sealed class ChunkStore(
     internal async Task<bool> TryPruneBackupAsync(
         string backupRoot,
         string chunksDir,
-        IEnumerable<string> referencedChunkHashes,
-        byte[] namingKey,
+        IEnumerable<string> referencedPacks,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            HashSet<string> expectedFileNames = new(StringComparer.OrdinalIgnoreCase);
-            foreach (var hash in referencedChunkHashes)
-            {
-                var hashBytes = ManifestEntries.DecodeBase64FixedLength(hash, SHA256.HashSizeInBytes, "Invalid chunk hash.");
-                try
-                {
-                    var fileName = ChunkCrypto.ComputeChunkFileName(namingKey, hashBytes);
-                    _ = expectedFileNames.Add(fileName);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(hashBytes);
-                }
-            }
+            HashSet<string> expectedFileNames = new(
+                referencedPacks.Select(static pack => pack + BackupConstants.AppFileExtension),
+                StringComparer.OrdinalIgnoreCase
+            );
 
             var pruned = true;
 
@@ -491,8 +663,11 @@ internal sealed class ChunkStore(
             {
                 var fileName = Path.GetFileName(file);
                 var unneeded =
-                    (BackupLayout.IsChunkFileName(fileName) && !expectedFileNames.Contains(fileName))
-                    || BackupLayout.IsQuarantinedChunkFileName(fileName)
+                    (BackupLayout.IsPackFileName(fileName) && !expectedFileNames.Contains(fileName))
+                    || (
+                        BackupLayout.IsQuarantinedPackFileName(fileName)
+                        && !expectedFileNames.Contains(fileName[..^BackupConstants.QuarantineExtension.Length])
+                    )
                     || BackupLayout.IsTemporaryFileName(fileName);
 
                 if (unneeded)
@@ -548,22 +723,25 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Deletes every chunk file a run wrote, after the run failed or was cancelled before its manifest
+    /// Deletes every pack file a run wrote, after the run failed or was cancelled before its manifest
     /// was published, and removes the chunks directory again when that leaves it empty.
     /// </summary>
     /// <remarks>
-    /// A create names its chunks under keys derived from a fresh salt, and an update records only the
-    /// chunks the backup did not already hold in a usable state, so none of them is a chunk the
-    /// previous manifest can still read. Cleanup is best-effort: a file that cannot be deleted stays
-    /// behind as an orphan the next successful run prunes.
+    /// The pack write still in flight is awaited first, so none is renamed into place afterwards.
+    /// Every pack a run writes is new, under a random name, so none of them is a pack the previous
+    /// manifest can still read. Cleanup is best-effort: a file that cannot be deleted stays behind
+    /// as an orphan the next successful run prunes.
     /// </remarks>
-    /// <param name="context">The run's record of the chunk files it wrote.</param>
+    /// <param name="context">The run's pack writer, which records the pack files it wrote.</param>
     /// <param name="chunksDir">The chunks directory.</param>
-    internal void DeleteWrittenChunks(ChunkWriteContext context, string chunksDir)
+    /// <returns>A task that completes once cleanup has finished.</returns>
+    internal async Task DeleteWrittenPacksAsync(ChunkWriteContext context, string chunksDir)
     {
-        foreach (var chunkFile in context.WrittenChunks)
+        await context.Packs.SettleAsync().ConfigureAwait(false);
+
+        foreach (var packFile in context.Packs.WrittenPacks)
         {
-            _ = fileOperationsService.TryDeleteFile(chunkFile);
+            _ = fileOperationsService.TryDeleteFile(packFile);
         }
 
         try
@@ -583,9 +761,29 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// A chunk of a file whose store has been started.
+    /// A pack the backup already held, with the live chunks an update's manifest still reads from it.
     /// </summary>
-    /// <param name="Size">The plaintext length of the chunk.</param>
-    /// <param name="Store">The store operation, resolving to the chunk's Base64-encoded hash.</param>
-    private sealed record class PendingChunk(int Size, Task<string> Store);
+    /// <param name="Name">The pack's name.</param>
+    /// <param name="Chunks">The live chunks the pack holds, ordered by offset.</param>
+    /// <param name="LiveBytes">The number of bytes those chunks take up.</param>
+    /// <param name="FileSize">The size of the pack file, padding included.</param>
+    private sealed record class PackUsage(
+        string Name,
+        List<ChunkManifestChunkRef> Chunks,
+        long LiveBytes,
+        long FileSize
+    )
+    {
+        /// <summary>
+        /// Gets the number of bytes rewriting the pack would reclaim: its size less the padded size of
+        /// its live chunks. Padding alone is never counted, so a pack whose chunks are all live is
+        /// never rewritten however much padding it carries.
+        /// </summary>
+        public long DeadBytes =>
+            Math.Max(
+                this.FileSize
+                    - PackPadding.GetPaddedLength((int)Math.Min(this.LiveBytes, BackupConstants.MaximumPackSize)),
+                0
+            );
+    }
 }

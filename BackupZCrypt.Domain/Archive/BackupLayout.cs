@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 
 namespace BackupZCrypt.Domain.Archive;
@@ -10,9 +11,9 @@ namespace BackupZCrypt.Domain.Archive;
 public static class BackupLayout
 {
     /// <summary>
-    /// The number of hexadecimal characters in a chunk file name: the HMAC-SHA256 of the chunk hash.
+    /// The number of hexadecimal characters in a pack name: 128 random bits.
     /// </summary>
-    private const int ChunkNameHexLength = 64;
+    private const int PackNameHexLength = 32;
 
     /// <summary>
     /// The number of hexadecimal characters in the random part of a temporary file name.
@@ -20,43 +21,72 @@ public static class BackupLayout
     private const int TemporaryNameHexLength = 24;
 
     /// <summary>
-    /// Resolves the full path of a chunk inside a backup's chunks directory, under the keyed name
-    /// <see cref="ChunkCrypto.ComputeChunkFileName"/> gives it.
+    /// The characters a pack name is spelled with.
     /// </summary>
-    /// <param name="chunksDirectory">The directory encrypted chunk files live in.</param>
-    /// <param name="namingKey">The chunk-naming sub-key.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
-    /// <returns>The path of the chunk file.</returns>
-    public static string ChunkFilePath(string chunksDirectory, byte[] namingKey, byte[] chunkHash)
+    private static readonly SearchValues<char> LowercaseHexDigits = SearchValues.Create("0123456789abcdef");
+
+    /// <summary>
+    /// Creates a fresh random pack name of the shape <see cref="IsPackName"/> accepts.
+    /// </summary>
+    /// <remarks>
+    /// The name is drawn at random rather than derived from what the pack holds, so it reveals
+    /// nothing about its contents.
+    /// </remarks>
+    /// <returns>The pack name, without a directory or extension.</returns>
+    public static string NewPackName()
     {
-        return Path.Join(chunksDirectory, ChunkCrypto.ComputeChunkFileName(namingKey, chunkHash));
+        return Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(PackNameHexLength / 2));
     }
 
     /// <summary>
-    /// Determines whether a name is that of a stored chunk file.
+    /// Determines whether a manifest names a pack in the only form this program writes: lowercase
+    /// hexadecimal of the expected length, so a crafted name can never steer a path out of the
+    /// chunks directory.
+    /// </summary>
+    /// <param name="packName">The pack name to test.</param>
+    /// <returns><see langword="true"/> for a well-formed pack name.</returns>
+    public static bool IsPackName(string? packName)
+    {
+        return packName is { Length: PackNameHexLength }
+            && !packName.AsSpan().ContainsAnyExcept(LowercaseHexDigits);
+    }
+
+    /// <summary>
+    /// Resolves the full path of a pack file inside a backup's chunks directory.
+    /// </summary>
+    /// <param name="chunksDirectory">The directory pack files live in.</param>
+    /// <param name="packName">The pack name the manifest records.</param>
+    /// <returns>The path of the pack file.</returns>
+    public static string PackFilePath(string chunksDirectory, string packName)
+    {
+        return Path.Join(chunksDirectory, packName + BackupConstants.AppFileExtension);
+    }
+
+    /// <summary>
+    /// Determines whether a name is that of a pack file.
     /// </summary>
     /// <param name="fileName">The file name to test.</param>
-    /// <returns><see langword="true"/> for a chunk file name.</returns>
-    public static bool IsChunkFileName(string fileName)
+    /// <returns><see langword="true"/> for a pack file name.</returns>
+    public static bool IsPackFileName(string fileName)
     {
         ArgumentNullException.ThrowIfNull(fileName);
 
-        return fileName.Length == ChunkNameHexLength + BackupConstants.AppFileExtension.Length
+        return fileName.Length == PackNameHexLength + BackupConstants.AppFileExtension.Length
             && fileName.EndsWith(BackupConstants.AppFileExtension, StringComparison.OrdinalIgnoreCase)
-            && IsHex(fileName.AsSpan(0, ChunkNameHexLength));
+            && IsHex(fileName.AsSpan(0, PackNameHexLength));
     }
 
     /// <summary>
-    /// Determines whether a name is that of a chunk file verification set aside as damaged.
+    /// Determines whether a name is that of a pack file verification set aside as damaged.
     /// </summary>
     /// <param name="fileName">The file name to test.</param>
-    /// <returns><see langword="true"/> for a quarantined chunk file name.</returns>
-    public static bool IsQuarantinedChunkFileName(string fileName)
+    /// <returns><see langword="true"/> for a quarantined pack file name.</returns>
+    public static bool IsQuarantinedPackFileName(string fileName)
     {
         ArgumentNullException.ThrowIfNull(fileName);
 
         return fileName.EndsWith(BackupConstants.QuarantineExtension, StringComparison.OrdinalIgnoreCase)
-            && IsChunkFileName(fileName[..^BackupConstants.QuarantineExtension.Length]);
+            && IsPackFileName(fileName[..^BackupConstants.QuarantineExtension.Length]);
     }
 
     /// <summary>

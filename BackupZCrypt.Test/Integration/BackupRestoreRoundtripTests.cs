@@ -22,11 +22,12 @@ public sealed class BackupRestoreRoundtripTests
     private const string Password = "Correct-Horse-Battery-Staple-42";
 
     /// <summary>
-    /// The number of chunk files <see cref="BuildSourceTree"/> must leave on disk: one per distinct
-    /// non-empty content. The two byte-identical twins therefore share a single chunk and the empty
-    /// file contributes none, which is what makes this count an assertion about deduplication.
+    /// The number of distinct chunks the manifest of <see cref="BuildSourceTree"/> must record: one
+    /// per distinct non-empty content. The two byte-identical twins therefore share a single chunk and
+    /// the empty file contributes none, which is what makes this count an assertion about
+    /// deduplication. All of them fit in a single pack.
     /// </summary>
-    private const int ExpectedChunkFiles = 5;
+    private const int ExpectedChunks = 5;
 
     /// <summary>
     /// A payload FastCDC is guaranteed to split, because it exceeds the strategy's 4 MiB maximum
@@ -107,7 +108,7 @@ public sealed class BackupRestoreRoundtripTests
         Assert.Multiple(
             () => Assert.True(File.Exists(manifestPath), $"Manifest not written at '{manifestPath}'."),
             () => Assert.NotEmpty(createProgress.Reports),
-            () => Assert.Equal(ExpectedChunkFiles, ChunkFiles(destination.Path).Length)
+            () => Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
 
         await AssertArchiveRecordsAsync(
@@ -164,12 +165,14 @@ public sealed class BackupRestoreRoundtripTests
 
         Assert.Multiple(
             () => Assert.True(createResult.IsSuccess, DescribeErrors("Create failed", createResult.Errors)),
-            () => Assert.True(createResult.Value.Completion!.IsSuccess),
-            () =>
-                Assert.True(
-                    ChunkFiles(destination.Path).Length > 1,
-                    "The payload exceeds the maximum chunk length, so it must be stored as several chunks."
-                )
+            () => Assert.True(createResult.Value.Completion!.IsSuccess)
+        );
+
+        var manifest = await BackupArchive.ReadManifestAsync(provider, destination.Path, Password);
+
+        Assert.True(
+            Assert.Single(manifest.Files).Chunks.Count > 1,
+            "The payload exceeds the maximum chunk length, so it must be stored as several chunks."
         );
 
         var restoreResult = await operations.RestoreAsync(
@@ -296,7 +299,11 @@ public sealed class BackupRestoreRoundtripTests
         Assert.Multiple(
             () => Assert.Equal(expected.EncryptionAlgorithm, preamble.Algorithm),
             () => Assert.Equal(expected.KeyDerivationAlgorithm, preamble.KeyDerivation),
-            () => Assert.Equal(expected, manifest?.Header)
+            () => Assert.Equal(expected, manifest?.Header),
+            () => Assert.Equal(
+                ExpectedChunks,
+                manifest?.Files.SelectMany(static file => file.Chunks).Select(static chunk => chunk.Hash).Distinct().Count()
+            )
         );
     }
 
@@ -384,19 +391,6 @@ public sealed class BackupRestoreRoundtripTests
         var data = new byte[length];
         new Random(seed).NextBytes(data);
         return data;
-    }
-
-    /// <summary>
-    /// Lists the encrypted chunk files stored under a backup root.
-    /// </summary>
-    /// <param name="backupRoot">The directory a backup was written to.</param>
-    /// <returns>The absolute paths of the stored chunk files.</returns>
-    private static string[] ChunkFiles(string backupRoot)
-    {
-        return Directory.GetFiles(
-            Path.Join(backupRoot, BackupConstants.ChunksDirectoryName),
-            "*" + BackupConstants.AppFileExtension
-        );
     }
 
     /// <summary>

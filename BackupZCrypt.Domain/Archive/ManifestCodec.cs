@@ -22,7 +22,7 @@ public static class ManifestCodec
     /// <summary>
     /// The version of the archive format this build writes and reads.
     /// </summary>
-    public const byte FormatVersion = 1;
+    public const byte FormatVersion = 2;
 
     /// <summary>
     /// The number of leading bytes that tell whether this version can open a manifest: the
@@ -352,7 +352,7 @@ public static class ManifestCodec
     /// <param name="preamble">The preamble the document was decrypted under.</param>
     /// <param name="document">The document deserialized from the decrypted manifest payload.</param>
     /// <returns>The equivalent manifest data.</returns>
-    /// <exception cref="InvalidDataException">An entry's chunk list is missing or holds an empty reference.</exception>
+    /// <exception cref="InvalidDataException">An entry's chunk list holds an empty reference.</exception>
     private static ChunkManifestData ToChunkManifestData(
         ManifestPreamble preamble,
         ChunkManifestDocument document
@@ -363,9 +363,10 @@ public static class ManifestCodec
             Convert.ToBase64String(preamble.MasterSalt),
             document.Files.ConvertAll(static f => new ChunkManifestFileEntry(
                 f.OriginalPath,
-                f.FileHash,
                 f.TotalSize,
-                ExpandChunks(f),
+                f.Chunks.Any(static chunk => chunk is null)
+                    ? throw new InvalidDataException("Manifest chunk list holds an empty reference.")
+                    : [.. f.Chunks],
                 f.LastWriteTimeUtc,
                 f.Attributes,
                 f.UnixMode
@@ -375,35 +376,7 @@ public static class ManifestCodec
     }
 
     /// <summary>
-    /// Returns the chunks of a serialized entry, rebuilding the single chunk of a file that leaves its
-    /// chunk list out.
-    /// </summary>
-    /// <param name="entry">The serialized entry.</param>
-    /// <returns>The entry's ordered chunk references.</returns>
-    /// <exception cref="InvalidDataException">
-    /// The chunk list holds an empty reference, or is missing although the file size needs one.
-    /// </exception>
-    private static List<ChunkManifestChunkRef> ExpandChunks(ChunkManifestFileEntrySerialized entry)
-    {
-        if (entry.Chunks is { } chunks)
-        {
-            return chunks.Any(static chunk => chunk is null)
-                ? throw new InvalidDataException("Manifest chunk list holds an empty reference.")
-                : [.. chunks];
-        }
-
-        return entry.TotalSize switch
-        {
-            0 => [],
-            > 0 and <= BackupConstants.MaximumChunkSize =>
-                [new ChunkManifestChunkRef(entry.FileHash, (int)entry.TotalSize)],
-            _ => throw new InvalidDataException("Manifest entry omits the chunk list its size requires."),
-        };
-    }
-
-    /// <summary>
-    /// Projects an in-memory entry onto its on-disk shape, leaving the chunk list out when the entry
-    /// itself implies it.
+    /// Projects an in-memory entry onto its on-disk shape.
     /// </summary>
     /// <param name="entry">The entry to serialize.</param>
     /// <returns>The serialized entry.</returns>
@@ -411,29 +384,11 @@ public static class ManifestCodec
     {
         return new ChunkManifestFileEntrySerialized(
             entry.OriginalPath,
-            entry.FileHash,
             entry.TotalSize,
             entry.LastWriteTimeUtc,
-            ChunksAreImplied(entry) ? null : [.. entry.Chunks],
+            [.. entry.Chunks],
             entry.Attributes,
             entry.UnixMode
         );
-    }
-
-    /// <summary>
-    /// Determines whether an entry's chunk list follows from the entry itself: an empty file has no
-    /// chunks, and a file stored as one chunk is that chunk, with the file's hash and size.
-    /// </summary>
-    /// <param name="entry">The entry to inspect.</param>
-    /// <returns><see langword="true"/> when the manifest can leave the chunk list out.</returns>
-    private static bool ChunksAreImplied(ChunkManifestFileEntry entry)
-    {
-        return entry.Chunks switch
-        {
-            [] => entry.TotalSize is 0,
-            [var chunk] => chunk.Size == entry.TotalSize
-                && string.Equals(chunk.Hash, entry.FileHash, StringComparison.Ordinal),
-            _ => false,
-        };
     }
 }

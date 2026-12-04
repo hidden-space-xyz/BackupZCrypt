@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Common;
@@ -686,7 +685,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     }
 
     [Fact]
-    internal async Task Verify_FileWhoseRecordedHashNoLongerMatches_IsReportedWithoutSettingItsChunksAside()
+    internal async Task Verify_ChunkRecordedWithAnImpossibleLength_IsReportedWithoutSettingItsPackAside()
     {
         await using var provider = TestHost.CreateProvider();
         var service = provider.GetRequiredService<IChunkedBackupService>();
@@ -694,17 +693,23 @@ public sealed class ChunkedBackupInjectedFaultTests
         using var source = new TempDir();
         using var archive = new TempDir();
 
-        _ = source.WriteText("a.txt", "content whose recorded hash stays correct");
-        _ = source.WriteText("b.txt", "content whose recorded hash is replaced");
+        _ = source.WriteText("a.txt", "content whose recorded location stays correct");
+        _ = source.WriteText("b.txt", "content whose recorded length is replaced");
         await CreateBackupAsync(service, source.Path, archive.Path);
 
-        var foreignHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes("something else")));
         await RewriteManifestAsync(
             provider,
             archive.Path,
             m => m with
             {
-                Files = [.. m.Files.Select(f => f.OriginalPath is "b.txt" ? f with { FileHash = foreignHash } : f)],
+                Files =
+                [
+                    .. m.Files.Select(f =>
+                        f.OriginalPath is "b.txt"
+                            ? f with { Chunks = [.. f.Chunks.Select(static c => c with { Length = c.Length + 1 })] }
+                            : f
+                    ),
+                ],
             }
         );
         var archiveBefore = Snapshot(archive.Path);

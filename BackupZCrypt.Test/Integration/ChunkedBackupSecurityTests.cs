@@ -15,8 +15,9 @@ namespace BackupZCrypt.Test.Integration;
 
 /// <summary>
 /// Integration tests pinning the security invariants of the chunked backup format: a crafted manifest
-/// can never steer a write outside the restore root or past the declared byte budget, chunk file names
-/// never leak the content hash, the purpose-bound sub-keys are not interchangeable, and any damage to
+/// can never steer a write outside the restore root or past the declared byte budget, the backup folder
+/// shows neither content hashes nor the size of any chunk, the purpose-bound sub-keys are not
+/// interchangeable, and any damage to
 /// the unencrypted manifest preamble makes the backup refuse to open instead of producing wrong data.
 /// </summary>
 /// <remarks>
@@ -136,7 +137,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     [Fact]
-    internal async Task CreateAsync_ChunkFileNames_LeakNeitherTheContentHashNorMatchAnotherPassword()
+    internal async Task CreateAsync_BackupFolder_ShowsNeitherTheContentHashNorTheSizeOfAnyChunk()
     {
         await using var provider = TestHost.CreateProvider();
         var operations = provider.GetRequiredService<IBackupOperations>();
@@ -146,7 +147,7 @@ public sealed class ChunkedBackupSecurityTests
         using var secondBackup = new TempDir();
 
         _ = source.WriteText("alpha.txt", "alpha plaintext, one chunk");
-        _ = source.WriteText("beta.txt", "beta plaintext, a different chunk");
+        _ = source.WriteText("beta.txt", "beta plaintext, a different chunk of another length");
 
         await CreateBackupAsync(operations, source.Path, firstBackup.Path, CompressionMode.None);
         await CreateBackupAsync(
@@ -157,24 +158,26 @@ public sealed class ChunkedBackupSecurityTests
             OtherPassword
         );
 
-        var firstNames = ChunkFileNames(firstBackup.Path);
-        var secondNames = ChunkFileNames(secondBackup.Path);
+        var firstPack = Assert.Single(BackupArchive.PackFiles(firstBackup.Path));
+        var secondPack = Assert.Single(BackupArchive.PackFiles(secondBackup.Path));
+        var names = new[] { Path.GetFileName(firstPack), Path.GetFileName(secondPack) };
+        var packLength = (int)new FileInfo(firstPack).Length;
+        var storedLengths = Directory
+            .GetFiles(source.Path)
+            .Select(static file => (int)new FileInfo(file).Length + ChunkCrypto.GetSealOverhead(EncryptionAlgorithm.Aegis256))
+            .ToArray();
 
         var contentHashes = Directory
             .GetFiles(source.Path)
             .Select(f => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(f))))
             .ToArray();
 
-        var leaking = firstNames
-            .Concat(secondNames)
-            .Where(n => contentHashes.Any(h => n.Contains(h, StringComparison.OrdinalIgnoreCase)))
-            .ToArray();
-
         Assert.Multiple(
-            () => Assert.Equal(2, firstNames.Length),
-            () => Assert.Equal(2, secondNames.Length),
-            () => Assert.Empty(leaking),
-            () => Assert.Empty(firstNames.Intersect(secondNames, StringComparer.OrdinalIgnoreCase))
+            () => Assert.DoesNotContain(names, n => contentHashes.Any(h => n.Contains(h[..32], StringComparison.OrdinalIgnoreCase))),
+            () => Assert.NotEqual(names[0], names[1]),
+            () => Assert.Equal(PackPadding.GetPaddedLength(storedLengths.Sum()), packLength),
+            () => Assert.DoesNotContain(packLength, storedLengths),
+            () => Assert.Equal(packLength, PackPadding.GetPaddedLength(packLength))
         );
     }
 
@@ -198,17 +201,16 @@ public sealed class ChunkedBackupSecurityTests
         );
 
         var chunkEncryptionKey = ExpandSubKey(masterKey, "chunk-encryption"u8);
-        var namingKey = ExpandSubKey(masterKey, "chunk-naming"u8);
         var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
 
         var chunkRef = manifest.Files[0].Chunks[0];
         var chunkHash = Convert.FromBase64String(chunkRef.Hash);
-        var namingMac = HMACSHA256.HashData(namingKey, chunkHash);
 
-        var storedChunk = await File.ReadAllBytesAsync(
-            Path.Join(destination.Path, BackupConstants.ChunksDirectoryName, ChunkFileNames(destination.Path).Single()),
+        var pack = await File.ReadAllBytesAsync(
+            BackupArchive.PackOf(destination.Path, chunkRef),
             TestContext.Current.CancellationToken
         );
+        var storedChunk = pack[chunkRef.Offset..(chunkRef.Offset + chunkRef.Length)];
         var decryptedChunk = provider
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
             .Resolve(EncryptionAlgorithm.Aegis256)
@@ -219,20 +221,17 @@ public sealed class ChunkedBackupSecurityTests
                 chunkHash
             );
 
-        var distinctSubKeys = new[] { chunkEncryptionKey, namingKey, manifestKey }
+        var distinctSubKeys = new[] { masterKey, chunkEncryptionKey, manifestKey }
             .Select(Convert.ToHexStringLower)
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Multiple(
-            () => Assert.Equal(
-                Convert.ToHexStringLower(namingMac) + BackupConstants.AppFileExtension,
-                ChunkFileNames(destination.Path).Single()
-            ),
+            () => Assert.Equal(0, chunkRef.Offset),
             () => Assert.Equal("sub-key separation probe"u8.ToArray(), decryptedChunk),
             () => Assert.Equal(3, distinctSubKeys.Count),
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, manifestKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, chunkEncryptionKey)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble, namingKey))
+            () => Assert.Null(manifestService.DecryptChunkManifest(preamble, masterKey))
         );
     }
 
@@ -386,17 +385,51 @@ public sealed class ChunkedBackupSecurityTests
                 manifest with { Files = [entry with { TotalSize = -1 }] }
             ),
             (
-                "invalid file hash length",
+                "invalid chunk hash length",
                 manifest with
                 {
                     Files =
                     [
                         entry with
                         {
-                            FileHash = Convert.ToBase64String(
-                                new byte[SHA256.HashSizeInBytes - 1]
-                            ),
+                            Chunks =
+                            [
+                                chunk with
+                                {
+                                    Hash = Convert.ToBase64String(new byte[SHA256.HashSizeInBytes - 1]),
+                                },
+                            ],
                         },
+                    ],
+                }
+            ),
+            (
+                "pack name that steers outside the chunks directory",
+                manifest with
+                {
+                    Files =
+                    [
+                        entry with { Chunks = [chunk with { Pack = "../../" + chunk.Pack[6..] }] },
+                    ],
+                }
+            ),
+            (
+                "chunk past the end of the largest pack",
+                manifest with
+                {
+                    Files =
+                    [
+                        entry with { Chunks = [chunk with { Offset = BackupConstants.MaximumPackSize - 1 }] },
+                    ],
+                }
+            ),
+            (
+                "negative chunk offset",
+                manifest with
+                {
+                    Files =
+                    [
+                        entry with { Chunks = [chunk with { Offset = -1 }] },
                     ],
                 }
             ),
@@ -587,7 +620,7 @@ public sealed class ChunkedBackupSecurityTests
     /// with the manifest sub-key.
     /// </summary>
     /// <remarks>
-    /// Returning the master key lets a caller expand any of the three purpose-bound sub-keys without
+    /// Returning the master key lets a caller expand any of the purpose-bound sub-keys without
     /// paying for a second key derivation, which dominates the cost of these tests.
     /// </remarks>
     /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>
@@ -659,9 +692,9 @@ public sealed class ChunkedBackupSecurityTests
     /// </summary>
     /// <remarks>
     /// A case that reasons about sub-key separation must first anchor at least one of these keys against
-    /// a value the backup really produced — a chunk file name, or a stored chunk that decrypts under a
-    /// nonce re-derived from the password alone — because a sub-key that had drifted from the engine's
-    /// own derivation would let every separation assertion pass vacuously.
+    /// a value the backup really produced — a stored chunk that decrypts under a key re-derived from
+    /// the password alone — because a sub-key that had drifted from the engine's own derivation would
+    /// let every separation assertion pass vacuously.
     /// </remarks>
     /// <param name="masterKey">The master key derived from the password and the backup's salt.</param>
     /// <param name="context">The label identifying the sub-key's purpose.</param>
@@ -673,24 +706,6 @@ public sealed class ChunkedBackupSecurityTests
         return subKey;
     }
 
-    /// <summary>
-    /// Lists the names of the encrypted chunk files stored in a backup.
-    /// </summary>
-    /// <param name="backupRoot">The backup root directory holding the chunks directory.</param>
-    /// <returns>The chunk file names, without their directory.</returns>
-    private static string[] ChunkFileNames(string backupRoot)
-    {
-        var chunksDir = Path.Join(backupRoot, BackupConstants.ChunksDirectoryName);
-        var files = Directory.GetFiles(chunksDir, "*" + BackupConstants.AppFileExtension);
-        var names = new string[files.Length];
-
-        for (var i = 0; i < files.Length; i++)
-        {
-            names[i] = Path.GetFileName(files[i]);
-        }
-
-        return names;
-    }
 
     /// <summary>
     /// Lists every file under a directory, treating a directory that was never created as empty.

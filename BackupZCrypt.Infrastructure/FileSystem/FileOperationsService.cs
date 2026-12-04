@@ -185,6 +185,11 @@ internal sealed class FileOperationsService : IFileOperationsService
     /// Writes a complete file through a create-new, randomly named sibling and atomically replaces
     /// the target only after the stream has closed successfully.
     /// </summary>
+    /// <remarks>
+    /// The temporary file is flushed to the storage device before it is renamed. Without that, a
+    /// crash or power loss could persist the rename ahead of the data, leaving the target empty or
+    /// garbled instead of holding either its old or its new contents.
+    /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
     /// <param name="cancellationToken">A token to cancel the operation before publication.</param>
@@ -219,6 +224,7 @@ internal sealed class FileOperationsService : IFileOperationsService
             {
                 await writer(stream, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                stream.Flush(flushToDisk: true);
             }
 
             cancellationToken.ThrowIfCancellationRequested();

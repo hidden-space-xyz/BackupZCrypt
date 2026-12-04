@@ -13,6 +13,14 @@ public static class BackupConstants
     public const int MaximumChunkSize = 4 * 1024 * 1024;
 
     /// <summary>
+    /// The largest size of a pack file (16 MiB), the unit stored chunks are written to disk in. A pack
+    /// is closed before the next stored chunk would take it past this size and is then padded, so no
+    /// pack, padding included, ever exceeds it. This is part of the on-disk format: readers reject a
+    /// chunk location that reaches beyond it.
+    /// </summary>
+    public const int MaximumPackSize = 16 * 1024 * 1024;
+
+    /// <summary>
     /// The file extension used for backup artifacts produced by this tool.
     /// </summary>
     public const string AppFileExtension = ".bzc";
@@ -23,7 +31,7 @@ public static class BackupConstants
     public const string ManifestFileName = "manifest" + AppFileExtension;
 
     /// <summary>
-    /// The name of the directory that holds the encrypted chunk files.
+    /// The name of the directory that holds the pack files the encrypted chunks are stored in.
     /// </summary>
     public const string ChunksDirectoryName = "chunks";
 
@@ -40,8 +48,8 @@ public static class BackupConstants
     public const string TemporaryFileExtension = ".tmp";
 
     /// <summary>
-    /// The extension appended to a chunk file that failed authentication during verification, which
-    /// sets it aside so the next update regenerates the chunk from the source.
+    /// The extension appended to a pack file holding a chunk that failed authentication during
+    /// verification, which sets it aside so the next update regenerates its chunks from the source.
     /// </summary>
     public const string QuarantineExtension = ".corrupt";
 }

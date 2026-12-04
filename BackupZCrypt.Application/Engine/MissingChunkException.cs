@@ -1,7 +1,7 @@
 namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
-/// Raised when a chunk file the manifest references does not exist in the backup.
+/// Raised when the pack holding a chunk the manifest references does not exist in the backup.
 /// </summary>
 internal sealed class MissingChunkException : IOException
 {
@@ -9,7 +9,7 @@ internal sealed class MissingChunkException : IOException
     /// Initializes a new instance of the <see cref="MissingChunkException"/> class.
     /// </summary>
     public MissingChunkException()
-        : base("A chunk file referenced by the manifest is missing.")
+        : base("The pack holding a chunk the manifest references is missing.")
     {
     }
 

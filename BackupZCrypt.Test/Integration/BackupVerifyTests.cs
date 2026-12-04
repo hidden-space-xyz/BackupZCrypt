@@ -15,8 +15,9 @@ namespace BackupZCrypt.Test.Integration;
 /// </summary>
 /// <remarks>
 /// Verify reconstructs every file into <see cref="Stream.Null"/>, so it writes to no directory and never
-/// rewrites a byte of an intact archive. The one change it makes is to rename a chunk file that fails
-/// authentication, so that the next update rebuilds it instead of reusing damaged data.
+/// rewrites a byte of an intact archive. The one change it makes is to rename a pack holding a chunk
+/// that fails authentication, so that the next update rebuilds its chunks instead of reusing damaged
+/// data, while its undamaged chunks stay readable.
 /// </remarks>
 public sealed class BackupVerifyTests
 {
@@ -28,8 +29,8 @@ public sealed class BackupVerifyTests
 
     /// <summary>
     /// The number of files <see cref="CreateBackupAsync"/> puts in the source tree; each has distinct
-    /// content, so the backup holds exactly one chunk per file and damaging one chunk can only ever
-    /// affect one file.
+    /// content, so the backup holds exactly one chunk per file, all in one pack, and damaging one chunk
+    /// can only ever affect one file.
     /// </summary>
     private const int SourceFileCount = 3;
 
@@ -100,11 +101,7 @@ public sealed class BackupVerifyTests
         using var source = new TempDir();
         using var destination = new TempDir();
         await CreateBackupAsync(operations, source, destination, CompressionMode.None);
-
-        var chunkFile = ChunkFiles(destination.Path)[0];
-        var bytes = await File.ReadAllBytesAsync(chunkFile, TestContext.Current.CancellationToken);
-        bytes[0] ^= 0xFF;
-        await File.WriteAllBytesAsync(chunkFile, bytes, TestContext.Current.CancellationToken);
+        var pack = await DamageChunkOfAsync(provider, destination.Path, "b.txt");
 
         var result = await operations.VerifyAsync(
             NewVerifyRequest(destination.Path),
@@ -116,18 +113,53 @@ public sealed class BackupVerifyTests
             () => Assert.False(result.Value.Completion!.IsSuccess),
             () => Assert.Equal(SourceFileCount, result.Value.Completion!.TotalFiles),
             () => Assert.Equal(SourceFileCount - 1, result.Value.Completion!.ProcessedFiles),
-            () => Assert.Single(result.Value.Completion!.Errors),
+            () => Assert.Equal("b.txt", Assert.Single(result.Value.Completion!.Errors).Args[0]),
             () => Assert.All(
                 result.Value.Completion!.Errors,
                 e => Assert.True(e.Code is MessageCode.IntegrityErrorFormat)
             ),
             () =>
                 Assert.Equal(
-                    [MessageCode.DamagedChunksSetAsideFormat],
-                    result.Value.Completion!.Warnings.Select(static w => w.Code)
+                    [(MessageCode.DamagedChunksSetAsideFormat, 1)],
+                    result.Value.Completion!.Warnings.Select(static w => (w.Code, (int)w.Args[0]))
                 ),
-            () => Assert.False(File.Exists(chunkFile), "The damaged chunk was left in place."),
-            () => Assert.True(File.Exists(chunkFile + BackupConstants.QuarantineExtension))
+            () => Assert.False(File.Exists(pack), "The pack holding the damaged chunk was left in place."),
+            () => Assert.True(File.Exists(pack + BackupConstants.QuarantineExtension))
+        );
+    }
+
+    [Fact]
+    internal async Task VerifyAndRestore_AfterAPackWasSetAside_StillReadItsUndamagedChunks()
+    {
+        await using var provider = TestHost.CreateProvider();
+        var operations = provider.GetRequiredService<IBackupOperations>();
+
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        using var restored = new TempDir();
+        await CreateBackupAsync(operations, source, destination, CompressionMode.None);
+        var pack = await DamageChunkOfAsync(provider, destination.Path, "b.txt");
+        _ = await operations.VerifyAsync(NewVerifyRequest(destination.Path), cancellationToken: TestContext.Current.CancellationToken);
+        var setAside = Snapshot(destination.Path);
+
+        var verify = await operations.VerifyAsync(
+            NewVerifyRequest(destination.Path),
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        var restore = await operations.RestoreAsync(
+            new RestoreBackupRequest(destination.Path, restored.Path, Password, ProceedOnWarnings: true),
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.Multiple(
+            () => Assert.True(File.Exists(pack + BackupConstants.QuarantineExtension)),
+            () => Assert.Equal(SourceFileCount - 1, verify.Value.Completion!.ProcessedFiles),
+            () => Assert.Empty(verify.Value.Completion!.Warnings),
+            () => Assert.Equal(setAside, Snapshot(destination.Path)),
+            () => Assert.Equal(SourceFileCount - 1, restore.Value.Completion!.ProcessedFiles),
+            () => Assert.Equal(new string('a', 4096), File.ReadAllText(restored.Combine("a.txt"))),
+            () => Assert.Equal("hello world", File.ReadAllText(restored.Combine("sub", "c.txt"))),
+            () => Assert.False(File.Exists(restored.Combine("b.txt")))
         );
     }
 
@@ -140,11 +172,7 @@ public sealed class BackupVerifyTests
         using var source = new TempDir();
         using var destination = new TempDir();
         await CreateBackupAsync(operations, source, destination, CompressionMode.None);
-
-        var chunkFile = ChunkFiles(destination.Path)[0];
-        var bytes = await File.ReadAllBytesAsync(chunkFile, TestContext.Current.CancellationToken);
-        bytes[^1] ^= 0x01;
-        await File.WriteAllBytesAsync(chunkFile, bytes, TestContext.Current.CancellationToken);
+        _ = await DamageChunkOfAsync(provider, destination.Path, "a.txt");
 
         _ = await operations.VerifyAsync(NewVerifyRequest(destination.Path), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -162,7 +190,7 @@ public sealed class BackupVerifyTests
         Assert.Multiple(
             () => Assert.True(update.IsSuccess && update.Value.Completion!.IsSuccess),
             () => Assert.True(verify.IsSuccess && verify.Value.Completion!.IsSuccess, "The update did not repair the backup."),
-            () => Assert.Equal(SourceFileCount, ChunkFiles(destination.Path).Length),
+            () => Assert.Single(BackupArchive.PackFiles(destination.Path)),
             () =>
                 Assert.Empty(
                     Directory.GetFiles(
@@ -174,7 +202,7 @@ public sealed class BackupVerifyTests
     }
 
     [Fact]
-    internal async Task Verify_ChunkFileMissing_ReportsIntegrityErrorForAffectedFile()
+    internal async Task Verify_PackMissing_ReportsIntegrityErrorForEveryFileItHeld()
     {
         await using var provider = TestHost.CreateProvider();
         var operations = provider.GetRequiredService<IBackupOperations>();
@@ -183,7 +211,7 @@ public sealed class BackupVerifyTests
         using var destination = new TempDir();
         await CreateBackupAsync(operations, source, destination, CompressionMode.None);
 
-        File.Delete(ChunkFiles(destination.Path)[0]);
+        File.Delete(Assert.Single(BackupArchive.PackFiles(destination.Path)));
 
         var result = await operations.VerifyAsync(
             NewVerifyRequest(destination.Path),
@@ -194,12 +222,13 @@ public sealed class BackupVerifyTests
             () => Assert.True(result.IsSuccess),
             () => Assert.False(result.Value.Completion!.IsSuccess),
             () => Assert.Equal(SourceFileCount, result.Value.Completion!.TotalFiles),
-            () => Assert.Equal(SourceFileCount - 1, result.Value.Completion!.ProcessedFiles),
-            () => Assert.Single(result.Value.Completion!.Errors),
+            () => Assert.Equal(0, result.Value.Completion!.ProcessedFiles),
+            () => Assert.Equal(SourceFileCount, result.Value.Completion!.Errors.Count),
             () => Assert.All(
                 result.Value.Completion!.Errors,
                 e => Assert.True(e.Code is MessageCode.IntegrityErrorFormat)
-            )
+            ),
+            () => Assert.Empty(result.Value.Completion!.Warnings)
         );
     }
 
@@ -261,8 +290,23 @@ public sealed class BackupVerifyTests
 
         Assert.Multiple(
             () => Assert.True(result.IsSuccess && result.Value.Completion!.IsSuccess, "Backup creation failed."),
-            () => Assert.Equal(SourceFileCount, ChunkFiles(destination.Path).Length)
+            () => Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
+    }
+
+    /// <summary>
+    /// Damages the stored chunk of one file of the backup, and nothing else.
+    /// </summary>
+    /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>
+    /// <param name="backupPath">The backup folder.</param>
+    /// <param name="originalPath">The manifest path of the file whose single chunk is damaged.</param>
+    /// <returns>The path of the pack that holds the damaged chunk.</returns>
+    private static async Task<string> DamageChunkOfAsync(IServiceProvider provider, string backupPath, string originalPath)
+    {
+        var manifest = await BackupArchive.ReadManifestAsync(provider, backupPath, Password);
+        var chunk = manifest.Files.Single(file => file.OriginalPath == originalPath).Chunks.Single();
+
+        return BackupArchive.DamageChunk(backupPath, chunk);
     }
 
     /// <summary>
@@ -295,25 +339,6 @@ public sealed class BackupVerifyTests
     private static VerifyBackupRequest NewVerifyRequest(string backupPath, string password = Password)
     {
         return new VerifyBackupRequest(backupPath, password);
-    }
-
-    /// <summary>
-    /// Lists the encrypted chunk files stored under a backup root, in a stable order so the tests
-    /// always damage the same chunk.
-    /// </summary>
-    /// <param name="backupPath">The root of the backup whose chunk directory is inspected.</param>
-    /// <returns>The absolute paths of the stored chunk files, ordered by name.</returns>
-    private static string[] ChunkFiles(string backupPath)
-    {
-        return
-        [
-            .. Directory
-                .GetFiles(
-                    Path.Join(backupPath, BackupConstants.ChunksDirectoryName),
-                    "*" + BackupConstants.AppFileExtension
-                )
-                .Order(StringComparer.Ordinal),
-        ];
     }
 
     /// <summary>

@@ -11,12 +11,11 @@ using KeyBlobFormat = NSec.Cryptography.KeyBlobFormat;
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
-/// Unit tests for the stored chunk layout and the keyed chunk file name. Both are part of the on-disk
-/// format rather than an implementation detail: a stored chunk is the nonce it was sealed under
-/// followed by the ciphertext and its tag, authenticated under the chunk's content hash; the nonce
-/// and tag sizes are the ones the cipher defines; the nonce must be fresh for every sealing, so
-/// sealing a chunk again never reuses one whatever bytes are encrypted the second time; and the file
-/// name must depend on the naming key so it reveals nothing about the chunk's content.
+/// Unit tests for the stored chunk layout, which is part of the on-disk format rather than an
+/// implementation detail: a stored chunk is the nonce it was sealed under followed by the ciphertext
+/// and its tag, authenticated under the chunk's content hash; the nonce and tag sizes are the ones the
+/// cipher defines; and the nonce must be fresh for every sealing, so sealing a chunk again never
+/// reuses one whatever bytes are encrypted the second time.
 /// </summary>
 public sealed class ChunkCryptoTests
 {
@@ -233,21 +232,6 @@ public sealed class ChunkCryptoTests
 
         _ = Assert.Throws<CryptographicException>(
             () => ChunkCrypto.Open(stored, chunkHash, key, StrategyFor(algorithm))
-        );
-    }
-
-    [Fact]
-    internal void ComputeChunkFileName_IsAKeyedNameTheLayoutRecognizesAsAChunk()
-    {
-        var chunkHash = SHA256.HashData("chunk plaintext"u8);
-
-        var fileName = ChunkCrypto.ComputeChunkFileName(SHA256.HashData("naming-key-a"u8), chunkHash);
-        var otherKeyName = ChunkCrypto.ComputeChunkFileName(SHA256.HashData("naming-key-b"u8), chunkHash);
-
-        Assert.Multiple(
-            () => Assert.True(BackupLayout.IsChunkFileName(fileName)),
-            () => Assert.NotEqual(fileName, otherKeyName),
-            () => Assert.DoesNotContain(Convert.ToHexStringLower(chunkHash), fileName, StringComparison.Ordinal)
         );
     }
 }

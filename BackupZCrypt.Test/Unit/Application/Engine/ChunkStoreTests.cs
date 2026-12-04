@@ -8,6 +8,8 @@ using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Infrastructure.FileSystem;
+using BackupZCrypt.Test.Common;
 
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -15,13 +17,15 @@ using NSubstitute.ExceptionExtensions;
 namespace BackupZCrypt.Test.Unit.Application.Engine;
 
 /// <summary>
-/// Unit tests for how <see cref="ChunkStore"/> handles a chunk store that fails while a file is being
-/// chunked: which entries of the shared deduplication cache survive, and that a failed file does not
-/// report its failure while one of its chunks is still being written.
+/// Unit tests for <see cref="ChunkStore"/>: how a chunk store that fails while a file is being
+/// chunked leaves the shared deduplication cache, where stored chunks land in the run's packs, which
+/// stored chunks an update may reuse, how packs that hold mostly dead chunks are rewritten, and which
+/// files pruning removes.
 /// </summary>
 /// <remarks>
-/// The chunker and the file system are substituted, so every interleaving is pinned by the test
-/// rather than left to how many processors run the chunk stores.
+/// The chunker, the compressor, and, where no file is written, the file system are substituted, so
+/// every interleaving is pinned by the test rather than left to how many processors run the chunk
+/// stores. The cases that read and write packs use a temporary directory.
 /// </remarks>
 public sealed class ChunkStoreTests
 {
@@ -36,31 +40,53 @@ public sealed class ChunkStoreTests
     private const string RelativePath = "file.bin";
 
     /// <summary>
-    /// The chunks directory the chunk files are named under; only the substituted file system sees it.
+    /// The bytes AEGIS-256 adds to every stored chunk: its nonce and its tag.
+    /// </summary>
+    private const int SealOverhead = 32 + 32;
+
+    /// <summary>
+    /// A well-formed pack name.
+    /// </summary>
+    private const string PackA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    /// <summary>
+    /// A second well-formed pack name.
+    /// </summary>
+    private const string PackB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    /// <summary>
+    /// A third well-formed pack name.
+    /// </summary>
+    private const string PackC = "cccccccccccccccccccccccccccccccc";
+
+    /// <summary>
+    /// A fourth well-formed pack name.
+    /// </summary>
+    private const string PackD = "dddddddddddddddddddddddddddddddd";
+
+    /// <summary>
+    /// The chunks directory the packs are named under when only the substituted file system sees it.
     /// </summary>
     private static readonly string ChunksDir = Path.Join(Path.GetTempPath(), "bzc-chunk-store-tests");
 
     [Fact]
-    internal async Task ChunkAndEncryptFile_ItsOwnStoreFails_EvictsTheStoreSoALaterFileWritesTheChunkAgain()
+    internal async Task ChunkAndEncryptFile_ItsOwnStoreFails_EvictsTheStoreSoALaterFileStoresTheChunkAgain()
     {
         var fileOperations = CreateFileOperations();
-        _ = fileOperations
-            .WriteFileAtomicallyAsync(
-                Arg.Any<string>(),
-                Arg.Any<Func<Stream, CancellationToken, Task>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .ThrowsAsync(new IOException("injected write failure"));
-        var target = CreateTarget();
-        using ChunkWriteContext context = new(ChunkSlots);
+        var compression = Substitute.For<ICompressionStrategy>();
+        _ = compression
+            .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new IOException("injected seal failure"));
+        var target = CreateTarget(compression);
+        using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(CreateChunk(1)));
 
         var exception = await Assert.ThrowsAsync<IOException>(() => ChunkAsync(store, target, context));
 
         Assert.Multiple(
-            () => Assert.Equal("injected write failure", exception.Message),
+            () => Assert.Equal("injected seal failure", exception.Message),
             () => Assert.Empty(target.StoredChunks),
-            () => Assert.Empty(context.WrittenChunks),
+            () => Assert.Empty(context.Packs.WrittenPacks),
             () => Assert.Equal(ChunkSlots, context.ChunkSlots.CurrentCount)
         );
     }
@@ -69,65 +95,412 @@ public sealed class ChunkStoreTests
     internal async Task ChunkAndEncryptFile_JoinsAnotherFilesFailedStore_LeavesThatStoreForItsOwnerToEvict()
     {
         var fileOperations = CreateFileOperations();
+        var compression = Substitute.For<ICompressionStrategy>();
         var chunk = CreateChunk(2);
         var chunkHash = Convert.ToBase64String(SHA256.HashData(chunk));
-        Lazy<Task> othersStore = new(Task.FromException(new IOException("another file's write failed")));
-        var target = CreateTarget();
+        Lazy<Task<ChunkManifestChunkRef>> othersStore = new(
+            Task.FromException<ChunkManifestChunkRef>(new IOException("another file's store failed"))
+        );
+        var target = CreateTarget(compression);
         target.StoredChunks[chunkHash] = othersStore;
-        using ChunkWriteContext context = new(ChunkSlots);
+        using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(chunk));
 
         var exception = await Assert.ThrowsAsync<IOException>(() => ChunkAsync(store, target, context));
 
         Assert.Multiple(
-            () => Assert.Equal("another file's write failed", exception.Message),
+            () => Assert.Equal("another file's store failed", exception.Message),
             () => Assert.Same(othersStore, Assert.Single(target.StoredChunks).Value),
-            () => Assert.Empty(context.WrittenChunks),
-            () =>
-                _ = fileOperations
-                    .DidNotReceiveWithAnyArgs()
-                    .WriteFileAtomicallyAsync(default!, default!, TestContext.Current.CancellationToken)
+            () => Assert.Empty(context.Packs.WrittenPacks),
+            () => _ = compression.DidNotReceiveWithAnyArgs().CompressAsync(default!, TestContext.Current.CancellationToken)
         );
     }
 
     [Fact]
-    internal async Task ChunkAndEncryptFile_ReadFailsWhileAChunkIsBeingWritten_ReportsTheFailureOnlyOnceThatChunkIsOnDisk()
+    internal async Task ChunkAndEncryptFile_ReadFailsWhileAChunkIsBeingStored_ReportsTheFailureOnlyOnceThatChunkIsInAPack()
     {
-        TaskCompletionSource writeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource writeReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource storeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource storeReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource readFailed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var fileOperations = CreateFileOperations();
-        _ = fileOperations
-            .WriteFileAtomicallyAsync(
-                Arg.Any<string>(),
-                Arg.Any<Func<Stream, CancellationToken, Task>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(_ =>
+        var compression = Substitute.For<ICompressionStrategy>();
+        _ = compression
+            .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
             {
-                writeStarted.TrySetResult();
-                return writeReleased.Task;
+                storeStarted.TrySetResult();
+                await storeReleased.Task;
+                return (Stream)new MemoryStream([1, 2, 3]);
             });
         var chunking = Substitute.For<IChunkingStrategy>();
         _ = chunking
             .ChunkAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
-            .Returns(_ => FirstChunkThenFailure(CreateChunk(3), writeStarted.Task, readFailed));
-        var target = CreateTarget();
-        using ChunkWriteContext context = new(ChunkSlots);
+            .Returns(_ => FirstChunkThenFailure(CreateChunk(3), storeStarted.Task, readFailed));
+        var target = CreateTarget(compression);
+        using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, chunking);
 
         var chunked = ChunkAsync(store, target, context);
         await readFailed.Task;
         var firstToFinish = await Task.WhenAny(chunked, Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
-        var reportedBeforeTheWrite = ReferenceEquals(firstToFinish, chunked);
-        writeReleased.SetResult();
+        var reportedBeforeTheStore = ReferenceEquals(firstToFinish, chunked);
+        storeReleased.SetResult();
         var exception = await Assert.ThrowsAsync<IOException>(() => chunked);
 
         Assert.Multiple(
-            () => Assert.False(reportedBeforeTheWrite, "The failure was reported while a chunk of the file was still being written."),
+            () => Assert.False(reportedBeforeTheStore, "The failure was reported while a chunk of the file was still being stored."),
             () => Assert.Equal("injected read failure", exception.Message),
-            () => Assert.Single(context.WrittenChunks),
+            () => Assert.Single(target.StoredChunks),
             () => Assert.Equal(ChunkSlots, context.ChunkSlots.CurrentCount)
+        );
+    }
+
+    [Fact]
+    internal async Task ChunkAndEncryptFile_AppendsEachDistinctChunkOnceToTheOpenPack()
+    {
+        var fileOperations = CreateFileOperations();
+        var first = CreateChunk(4);
+        var second = CreateChunk(5);
+        var target = CreateTarget(null);
+        using var context = CreateContext(fileOperations);
+        ChunkStore store = new(fileOperations, ChunkingInto(first, second, CreateChunk(4)));
+
+        var entry = await ChunkAsync(store, target, context);
+
+        Assert.Multiple(
+            () => Assert.Equal(3L * first.Length, entry.TotalSize),
+            () => Assert.Equal(3, entry.Chunks.Count),
+            () => Assert.Single(entry.Chunks.Select(static chunk => chunk.Pack).Distinct()),
+            () => Assert.True(BackupLayout.IsPackName(entry.Chunks[0].Pack)),
+            () => Assert.All(entry.Chunks, static chunk => Assert.Equal(chunk.Size + SealOverhead, chunk.Length)),
+            () => Assert.Equal(
+                [0, first.Length + SealOverhead],
+                entry.Chunks.Take(2).Select(static chunk => chunk.Offset).Order()
+            ),
+            () => Assert.Equal(entry.Chunks[0], entry.Chunks[2]),
+            () => Assert.Equal(2, target.StoredChunks.Count),
+            () => Assert.Empty(context.Packs.WrittenPacks)
+        );
+    }
+
+    [Fact]
+    internal void BuildStoredChunkCache_HoldsEveryDistinctChunkAsACompletedStoreAtItsRecordedLocation()
+    {
+        var shared = Chunk("shared", PackA, 0);
+        var own = Chunk("own", PackB, 10);
+
+        var cache = ChunkStore.BuildStoredChunkCache([Entry("a.txt", shared), Entry("b.txt", own, shared)]);
+
+        Assert.Multiple(
+            () => Assert.Equal(2, cache.Count),
+            () => Assert.Same(shared, cache[shared.Hash].Value.Result),
+            () => Assert.Same(own, cache[own.Hash].Value.Result)
+        );
+    }
+
+    [Fact]
+    internal void RemoveUnavailableStoredChunks_KeepsOnlyChunksWhosePackIsPresentAndLongEnough_LookingEachPackUpOnce()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        var present = BackupLayout.PackFilePath(ChunksDir, PackA);
+        var linked = BackupLayout.PackFilePath(ChunksDir, PackB);
+        var shortPack = BackupLayout.PackFilePath(ChunksDir, PackC);
+        _ = fileOperations.FileExists(present).Returns(true);
+        _ = fileOperations.GetFileSize(present).Returns(1000L);
+        _ = fileOperations.FileExists(linked).Returns(true);
+        _ = fileOperations.IsReparsePoint(linked).Returns(true);
+        _ = fileOperations.FileExists(shortPack).Returns(true);
+        _ = fileOperations.GetFileSize(shortPack).Returns(100L);
+        var kept = Chunk("kept", PackA, 0);
+        var alsoKept = Chunk("also kept", PackA, 74);
+        var pastTheEnd = Chunk("past the end", PackA, 1000 - 73);
+        var implausible = Chunk("implausible", PackA, 200) with { Length = 75 };
+        var inALink = Chunk("in a link", PackB, 0);
+        var inAShortPack = Chunk("in a short pack", PackC, 74);
+        var inAMissingPack = Chunk("in a missing pack", PackD, 0);
+        ChunkManifestFileEntry[] files =
+        [
+            Entry("a.txt", kept, alsoKept, pastTheEnd),
+            Entry("b.txt", implausible, inALink, inAShortPack, inAMissingPack, kept),
+        ];
+        var cache = ChunkStore.BuildStoredChunkCache(files);
+        var cipher = CreateTarget(null).Cipher;
+
+        new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RemoveUnavailableStoredChunks(cache, files, ChunksDir, cipher);
+
+        Assert.Multiple(
+            () => Assert.Equal(
+                new[] { kept.Hash, alsoKept.Hash }.Order(StringComparer.Ordinal),
+                cache.Keys.Order(StringComparer.Ordinal)
+            ),
+            () => _ = fileOperations.Received(1).FileExists(present),
+            () => _ = fileOperations.Received(1).GetFileSize(present)
+        );
+    }
+
+    [Fact]
+    internal void RemoveUnavailableStoredChunks_PackThatCannotBeInspected_CountsAsUnavailable()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        _ = fileOperations
+            .FileExists(BackupLayout.PackFilePath(ChunksDir, PackA))
+            .Throws(new UnauthorizedAccessException("denied"));
+        var chunk = Chunk("c", PackA, 0);
+        ChunkManifestFileEntry[] files = [Entry("a.txt", chunk)];
+        var cache = ChunkStore.BuildStoredChunkCache(files);
+
+        new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RemoveUnavailableStoredChunks(cache, files, ChunksDir, CreateTarget(null).Cipher);
+
+        Assert.Empty(cache);
+    }
+
+    [Fact]
+    internal void WithStoredLocations_RewritesOnlyTheChunksTheCacheHoldsElsewhere()
+    {
+        var moved = Chunk("moved", PackA, 0);
+        var unchanged = Chunk("unchanged", PackA, 74);
+        var uncached = Chunk("uncached", PackB, 0);
+        var pending = Chunk("pending", PackB, 74);
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> cache = new(StringComparer.Ordinal)
+        {
+            [moved.Hash] = new(Task.FromResult(moved with { Pack = PackC, Offset = 148 })),
+            [unchanged.Hash] = new(Task.FromResult(unchanged with { })),
+            [pending.Hash] = new(static () => new TaskCompletionSource<ChunkManifestChunkRef>().Task),
+        };
+        var entry = Entry("a.txt", moved, unchanged, uncached, pending);
+
+        var updated = ChunkStore.WithStoredLocations(entry, cache);
+
+        Assert.Multiple(
+            () => Assert.Equal([moved with { Pack = PackC, Offset = 148 }, unchanged, uncached, pending], updated.Chunks),
+            () => Assert.Same(entry.Chunks[1], updated.Chunks[1]),
+            () => Assert.False(cache[pending.Hash].IsValueCreated)
+        );
+    }
+
+    [Fact]
+    internal void WithStoredLocations_NothingToRewrite_ReturnsTheEntryItself()
+    {
+        var chunk = Chunk("c", PackA, 0);
+        var entry = Entry("a.txt", chunk);
+
+        Assert.Same(entry, ChunkStore.WithStoredLocations(entry, ChunkStore.BuildStoredChunkCache([entry])));
+    }
+
+    [Fact]
+    internal async Task Repack_DeadBytesWithinTheThreshold_LeavesEveryEntryAsItIs()
+    {
+        using TempDir backup = new();
+        var fileOperations = new FileOperationsService();
+        var target = CreateTarget(null, backup.Path);
+        var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2)]);
+        IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[0]), Entry("b.txt", chunks[1])];
+        using var context = CreateContext(fileOperations, backup.Path);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([pack], StringComparer.Ordinal), target, context.Packs, CancellationToken.None);
+        await context.Packs.CompleteAsync(CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.Same(entries, repacked),
+            () => Assert.Empty(context.Packs.WrittenPacks)
+        );
+    }
+
+    [Fact]
+    internal async Task Repack_PackWhoseOnlyWasteIsItsPadding_IsLeftAsItIs()
+    {
+        using TempDir backup = new();
+        var fileOperations = new FileOperationsService();
+        var target = CreateTarget(null, backup.Path);
+        var (pack, chunks) = await WritePackAsync(target, [new byte[129 - SealOverhead]]);
+        var packLength = new FileInfo(BackupLayout.PackFilePath(target.ChunksDir, pack)).Length;
+        IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[0])];
+        using var context = CreateContext(fileOperations, backup.Path);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([pack], StringComparer.Ordinal), target, context.Packs, CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.True(packLength - chunks[0].Length > packLength * ChunkStore.RepackThreshold, "The padding is too small to matter."),
+            () => Assert.Same(entries, repacked)
+        );
+    }
+
+    [Fact]
+    internal async Task Repack_MostlyDeadPack_MovesItsLiveChunksSealedAgainIntoANewPack()
+    {
+        using TempDir backup = new();
+        var fileOperations = new FileOperationsService();
+        var target = CreateTarget(null, backup.Path);
+        byte[][] contents = [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)];
+        var (pack, chunks) = await WritePackAsync(target, contents);
+        var keptPack = await WritePackAsync(target, [CreateChunk(5)]);
+        IReadOnlyList<ChunkManifestFileEntry> entries =
+        [
+            Entry("a.txt", chunks[1]),
+            Entry("b.txt", keptPack.Chunks[0], chunks[1]),
+            Entry("c.txt", keptPack.Chunks[0]),
+        ];
+        using var context = CreateContext(fileOperations, backup.Path);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(
+                entries,
+                new HashSet<string>([pack, keptPack.Name], StringComparer.Ordinal),
+                target,
+                context.Packs,
+                CancellationToken.None
+            );
+        await context.Packs.CompleteAsync(CancellationToken.None);
+
+        var moved = repacked[0].Chunks[0];
+        var newPack = Assert.Single(context.Packs.WrittenPacks);
+        var oldBytes = ReadStored(backup.Path, chunks[1]);
+        var newBytes = ReadStored(backup.Path, moved);
+
+        Assert.Multiple(
+            () => Assert.Equal(chunks[1] with { Pack = moved.Pack, Offset = moved.Offset }, moved),
+            () => Assert.Equal(BackupLayout.PackFilePath(target.ChunksDir, moved.Pack), newPack),
+            () => Assert.Equal(moved, repacked[1].Chunks[1]),
+            () => Assert.Same(entries[2], repacked[2]),
+            () => Assert.Equal(keptPack.Chunks[0], repacked[1].Chunks[0]),
+            () => Assert.NotEqual(oldBytes, newBytes)
+        );
+        Assert.Equal(contents[1], await OpenAsync(target, newBytes, moved));
+    }
+
+    [Fact]
+    internal async Task Repack_PackWithADamagedLiveChunk_IsLeftWhereItIs()
+    {
+        using TempDir backup = new();
+        var fileOperations = new FileOperationsService();
+        var target = CreateTarget(null, backup.Path);
+        var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)]);
+        var packPath = BackupLayout.PackFilePath(target.ChunksDir, pack);
+        var bytes = await File.ReadAllBytesAsync(packPath, TestContext.Current.CancellationToken);
+        bytes[chunks[2].Offset + chunks[2].Length - 1] ^= 0x01;
+        await File.WriteAllBytesAsync(packPath, bytes, TestContext.Current.CancellationToken);
+        IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[0]), Entry("b.txt", chunks[2])];
+        using var context = CreateContext(fileOperations, backup.Path);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([pack], StringComparer.Ordinal), target, context.Packs, CancellationToken.None);
+        await context.Packs.CompleteAsync(CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.Same(entries, repacked),
+            () => Assert.Empty(context.Packs.WrittenPacks)
+        );
+    }
+
+    [Fact]
+    internal async Task Repack_LiveChunkPastTheEndOfItsPack_LeavesThePackWhereItIs()
+    {
+        using TempDir backup = new();
+        var fileOperations = new FileOperationsService();
+        var target = CreateTarget(null, backup.Path);
+        var (pack, chunks) = await WritePackAsync(target, [CreateChunk(1), CreateChunk(2), CreateChunk(3), CreateChunk(4)]);
+        var packPath = BackupLayout.PackFilePath(target.ChunksDir, pack);
+        var bytes = await File.ReadAllBytesAsync(packPath, TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(packPath, bytes[..(chunks[3].Offset + 1)], TestContext.Current.CancellationToken);
+        IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", chunks[3])];
+        using var context = CreateContext(fileOperations, backup.Path);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([pack], StringComparer.Ordinal), target, context.Packs, CancellationToken.None);
+
+        Assert.Same(entries, repacked);
+    }
+
+    [Fact]
+    internal async Task Repack_PackThatCannotBeRead_IsLeftWhereItIs()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        var packPath = BackupLayout.PackFilePath(ChunksDir, PackA);
+        _ = fileOperations.FileExists(packPath).Returns(true);
+        _ = fileOperations.GetFileSize(packPath).Returns(10_000L);
+        _ = fileOperations
+            .ReadAllBytesBoundedAsync(packPath, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new IOException("unreadable"));
+        IReadOnlyList<ChunkManifestFileEntry> entries = [Entry("a.txt", Chunk("c", PackA, 0))];
+        using var context = CreateContext(fileOperations);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), CreateTarget(null), context.Packs, CancellationToken.None);
+
+        Assert.Same(entries, repacked);
+    }
+
+    [Fact]
+    internal async Task Repack_OnlyPacksOfThePreviousManifestThatArePresent_AreConsidered()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        _ = fileOperations.FileExists(BackupLayout.PackFilePath(ChunksDir, PackA)).Returns(false);
+        IReadOnlyList<ChunkManifestFileEntry> entries =
+        [
+            Entry("a.txt", Chunk("missing", PackA, 0)),
+            Entry("b.txt", Chunk("new", PackB, 0)),
+        ];
+        using var context = CreateContext(fileOperations);
+
+        var repacked = await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .RepackAsync(entries, new HashSet<string>([PackA], StringComparer.Ordinal), CreateTarget(null), context.Packs, CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.Same(entries, repacked),
+            () => _ = fileOperations.DidNotReceive().FileExists(BackupLayout.PackFilePath(ChunksDir, PackB))
+        );
+    }
+
+    [Fact]
+    internal async Task TryPruneBackup_DeletesOnlyTheFilesThisProgramWroteThatTheManifestNoLongerNeeds()
+    {
+        using TempDir backup = new();
+        var chunksDir = backup.Combine(BackupConstants.ChunksDirectoryName);
+        var referenced = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, PackA + ".bzc"), "a");
+        var unreferenced = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, PackB + ".bzc"), "b");
+        var referencedSetAside = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, PackC + ".bzc.corrupt"), "c");
+        var unreferencedSetAside = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, PackD + ".bzc.corrupt"), "d");
+        var chunksTemporary = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, BackupLayout.NewTemporaryFileName()), "t");
+        var rootTemporary = backup.WriteText(BackupLayout.NewTemporaryFileName(), "t");
+        var userFile = backup.WriteText(Path.Join(BackupConstants.ChunksDirectoryName, "notes.txt"), "mine");
+
+        var pruned = await new ChunkStore(new FileOperationsService(), Substitute.For<IChunkingStrategy>())
+            .TryPruneBackupAsync(backup.Path, chunksDir, [PackA, PackC, PackA], CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.True(pruned),
+            () => Assert.True(File.Exists(referenced)),
+            () => Assert.True(File.Exists(referencedSetAside)),
+            () => Assert.True(File.Exists(userFile)),
+            () => Assert.False(File.Exists(unreferenced)),
+            () => Assert.False(File.Exists(unreferencedSetAside)),
+            () => Assert.False(File.Exists(chunksTemporary)),
+            () => Assert.False(File.Exists(rootTemporary))
+        );
+    }
+
+    [Fact]
+    internal async Task DeleteWrittenPacks_WaitsForThePackWriteInFlightThenDeletesEveryPackAndTheEmptyDirectory()
+    {
+        using TempDir backup = new();
+        var chunksDir = backup.Combine(BackupConstants.ChunksDirectoryName);
+        _ = Directory.CreateDirectory(chunksDir);
+        var fileOperations = new FileOperationsService();
+        using var context = CreateContext(fileOperations, backup.Path);
+        _ = await context.Packs.AppendAsync(new byte[BackupConstants.MaximumPackSize - 10], CancellationToken.None);
+        _ = await context.Packs.AppendAsync(new byte[100], CancellationToken.None);
+
+        await new ChunkStore(fileOperations, Substitute.For<IChunkingStrategy>())
+            .DeleteWrittenPacksAsync(context, chunksDir);
+
+        Assert.Multiple(
+            () => Assert.Single(context.Packs.WrittenPacks),
+            () => Assert.False(File.Exists(context.Packs.WrittenPacks[0])),
+            () => Assert.False(Directory.Exists(chunksDir))
         );
     }
 
@@ -136,7 +509,7 @@ public sealed class ChunkStoreTests
     /// </summary>
     /// <param name="store">The chunk store under test.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache.</param>
-    /// <param name="context">The run's chunk slots and record of written chunks.</param>
+    /// <param name="context">The run's chunk slots and pack writer.</param>
     /// <returns>The manifest entry the store produces.</returns>
     private static Task<ChunkManifestFileEntry> ChunkAsync(ChunkStore store, ChunkTarget target, ChunkWriteContext context)
     {
@@ -163,47 +536,61 @@ public sealed class ChunkStoreTests
     }
 
     /// <summary>
-    /// Creates a chunker that yields the given chunk as the whole file.
+    /// Creates the run context, with a pack writer over the given file system and backup folder.
     /// </summary>
-    /// <param name="chunk">The only chunk of the file.</param>
+    /// <param name="fileOperations">The file system packs are written with.</param>
+    /// <param name="backupRoot">The backup folder, or <see langword="null"/> for the substituted one.</param>
+    /// <returns>The context, which the caller disposes.</returns>
+    private static ChunkWriteContext CreateContext(IFileOperationsService fileOperations, string? backupRoot = null)
+    {
+        return new ChunkWriteContext(ChunkSlots, new PackWriter(fileOperations, ChunksDirOf(backupRoot)));
+    }
+
+    /// <summary>
+    /// Creates a chunker that yields the given chunks as the whole file.
+    /// </summary>
+    /// <param name="chunks">The chunks of the file, in order.</param>
     /// <returns>The substituted chunker.</returns>
-    private static IChunkingStrategy ChunkingInto(byte[] chunk)
+    private static IChunkingStrategy ChunkingInto(params byte[][] chunks)
     {
         var chunking = Substitute.For<IChunkingStrategy>();
         _ = chunking
             .ChunkAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Yield(chunk));
+            .Returns(_ => Yield(chunks));
         return chunking;
     }
 
     /// <summary>
-    /// Yields one chunk.
+    /// Yields chunks one by one.
     /// </summary>
-    /// <param name="chunk">The chunk to yield.</param>
-    /// <returns>The single-chunk sequence.</returns>
-    private static async IAsyncEnumerable<ReadOnlyMemory<byte>> Yield(byte[] chunk)
+    /// <param name="chunks">The chunks to yield.</param>
+    /// <returns>The sequence.</returns>
+    private static async IAsyncEnumerable<ReadOnlyMemory<byte>> Yield(byte[][] chunks)
     {
-        await Task.Yield();
-        yield return chunk;
+        foreach (var chunk in chunks)
+        {
+            await Task.Yield();
+            yield return chunk;
+        }
     }
 
     /// <summary>
-    /// Yields one chunk, then fails the read once that chunk's write has started.
+    /// Yields one chunk, then fails the read once that chunk's store has started.
     /// </summary>
     /// <param name="chunk">The chunk read before the failure.</param>
-    /// <param name="writeStarted">Completes once the chunk's write has started.</param>
+    /// <param name="storeStarted">Completes once the chunk's store has started.</param>
     /// <param name="readFailed">Completed right before the read fails.</param>
     /// <param name="cancellationToken">A token to cancel the enumeration.</param>
     /// <returns>The sequence that fails after its first chunk.</returns>
     private static async IAsyncEnumerable<ReadOnlyMemory<byte>> FirstChunkThenFailure(
         byte[] chunk,
-        Task writeStarted,
+        Task storeStarted,
         TaskCompletionSource readFailed,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
         yield return chunk;
-        await writeStarted.WaitAsync(cancellationToken);
+        await storeStarted.WaitAsync(cancellationToken);
         readFailed.SetResult();
         throw new IOException("injected read failure");
     }
@@ -221,19 +608,118 @@ public sealed class ChunkStoreTests
     }
 
     /// <summary>
+    /// Builds a chunk reference whose hash is derived from a label, stored uncompressed under
+    /// AEGIS-256 at the given place.
+    /// </summary>
+    /// <param name="label">The text whose digest becomes the chunk hash.</param>
+    /// <param name="pack">The pack the chunk is in.</param>
+    /// <param name="offset">The chunk's offset in the pack.</param>
+    /// <returns>The chunk reference.</returns>
+    private static ChunkManifestChunkRef Chunk(string label, string pack, int offset)
+    {
+        return new ChunkManifestChunkRef(
+            Convert.ToBase64String(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(label))),
+            10,
+            pack,
+            offset,
+            10 + SealOverhead
+        );
+    }
+
+    /// <summary>
+    /// Builds a file entry whose size is the sum of its chunk sizes.
+    /// </summary>
+    /// <param name="path">The manifest path of the file.</param>
+    /// <param name="chunks">The chunks the file is made of.</param>
+    /// <returns>The entry.</returns>
+    private static ChunkManifestFileEntry Entry(string path, params ChunkManifestChunkRef[] chunks)
+    {
+        return new ChunkManifestFileEntry(path, chunks.Sum(static c => (long)c.Size), chunks, DateTime.UnixEpoch);
+    }
+
+    /// <summary>
     /// Creates a target with an AEGIS-256 cipher under a fixed master key and an empty deduplication cache.
     /// </summary>
+    /// <param name="compression">The compression the cipher applies, or <see langword="null"/>.</param>
+    /// <param name="backupRoot">The backup folder, or <see langword="null"/> for the substituted one.</param>
     /// <returns>The chunk target.</returns>
-    private static ChunkTarget CreateTarget()
+    private static ChunkTarget CreateTarget(ICompressionStrategy? compression, string? backupRoot = null)
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x5A);
         var keys = ArchiveKeys.FromMasterKey(masterKey);
 
         return new ChunkTarget(
-            ChunksDir,
-            ChunkCipherSet.For(keys, new Aegis256EncryptionStrategy(), null),
-            new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal)
+            ChunksDirOf(backupRoot),
+            ChunkCipherSet.For(keys, new Aegis256EncryptionStrategy(), compression),
+            new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
         );
+    }
+
+    /// <summary>
+    /// Returns the chunks directory of a backup folder, or the substituted one.
+    /// </summary>
+    /// <param name="backupRoot">The backup folder, or <see langword="null"/>.</param>
+    /// <returns>The chunks directory.</returns>
+    private static string ChunksDirOf(string? backupRoot)
+    {
+        return backupRoot is null ? ChunksDir : Path.Join(backupRoot, BackupConstants.ChunksDirectoryName);
+    }
+
+    /// <summary>
+    /// Seals chunks and writes them into one pack of the target's chunks directory.
+    /// </summary>
+    /// <param name="target">The target whose cipher seals the chunks and whose directory receives the pack.</param>
+    /// <param name="contents">The plaintext of each chunk.</param>
+    /// <returns>The pack's name and the reference of every chunk, in order.</returns>
+    private static async Task<(string Name, ChunkManifestChunkRef[] Chunks)> WritePackAsync(ChunkTarget target, byte[][] contents)
+    {
+        _ = Directory.CreateDirectory(target.ChunksDir);
+        using PackWriter packs = new(new FileOperationsService(), target.ChunksDir);
+        List<ChunkManifestChunkRef> chunks = [];
+
+        foreach (var content in contents)
+        {
+            var hash = SHA256.HashData(content);
+            var stored = await target.Cipher.Sealer.SealAsync(content, hash, CancellationToken.None);
+            var (pack, offset) = await packs.AppendAsync(stored, CancellationToken.None);
+            chunks.Add(new ChunkManifestChunkRef(Convert.ToBase64String(hash), content.Length, pack, offset, stored.Length));
+        }
+
+        await packs.CompleteAsync(CancellationToken.None);
+
+        return (chunks[0].Pack, [.. chunks]);
+    }
+
+    /// <summary>
+    /// Reads a chunk's stored bytes from its pack.
+    /// </summary>
+    /// <param name="backupRoot">The backup folder.</param>
+    /// <param name="chunk">The chunk's reference.</param>
+    /// <returns>The stored bytes.</returns>
+    private static byte[] ReadStored(string backupRoot, ChunkManifestChunkRef chunk)
+    {
+        var pack = File.ReadAllBytes(BackupLayout.PackFilePath(ChunksDirOf(backupRoot), chunk.Pack));
+        return pack[chunk.Offset..(chunk.Offset + chunk.Length)];
+    }
+
+    /// <summary>
+    /// Opens a chunk's stored bytes and returns its plaintext.
+    /// </summary>
+    /// <param name="target">The target whose cipher sealed the chunk.</param>
+    /// <param name="stored">The stored bytes.</param>
+    /// <param name="chunk">The chunk's reference.</param>
+    /// <returns>The plaintext.</returns>
+    private static async Task<byte[]> OpenAsync(ChunkTarget target, byte[] stored, ChunkManifestChunkRef chunk)
+    {
+        await using MemoryStream destination = new();
+        _ = await target.Cipher.Sealer.OpenAsync(
+            stored,
+            Convert.FromBase64String(chunk.Hash),
+            chunk.Size,
+            destination,
+            CancellationToken.None
+        );
+        return destination.ToArray();
     }
 }

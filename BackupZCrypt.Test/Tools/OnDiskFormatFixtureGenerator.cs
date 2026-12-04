@@ -101,7 +101,6 @@ public sealed class OnDiskFormatFixtureGenerator
 
         var chunkContent = OnDiskFormatFixtures.GoldenChunkContent;
         var chunkHash = SHA256.HashData(chunkContent);
-        var namingKey = Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkNamingKeyHex);
         var encryptionStrategies = provider.GetRequiredService<
             IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
         >();
@@ -110,9 +109,6 @@ public sealed class OnDiskFormatFixtureGenerator
 
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"chunk hash: {Convert.ToHexStringLower(chunkHash)}"
-        );
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"chunk file name: {Convert.ToHexStringLower(HMACSHA256.HashData(namingKey, chunkHash))}"
         );
 
         foreach (var algorithm in Enum.GetValues<EncryptionAlgorithm>())

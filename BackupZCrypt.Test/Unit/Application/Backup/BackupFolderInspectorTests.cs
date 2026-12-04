@@ -27,9 +27,9 @@ public sealed class BackupFolderInspectorTests
     private static readonly string ChunksFolder = Path.Join(Folder, BackupConstants.ChunksDirectoryName);
 
     /// <summary>
-    /// A valid chunk file name.
+    /// A valid pack file name.
     /// </summary>
-    private static readonly string ChunkName = new string('b', 64) + BackupConstants.AppFileExtension;
+    private static readonly string PackFileName = new string('b', 32) + BackupConstants.AppFileExtension;
 
     /// <summary>
     /// The file-system port the inspector reads the folder through.
@@ -59,7 +59,7 @@ public sealed class BackupFolderInspectorTests
         this.MarkFile(BackupConstants.ManifestFileName);
         this.MarkFile(BackupConstants.LockFileName);
         this.MarkFile(temporary);
-        this.ChunksDirectory(ChunkName, ChunkName + BackupConstants.QuarantineExtension, BackupLayout.NewTemporaryFileName());
+        this.ChunksDirectory(PackFileName, PackFileName + BackupConstants.QuarantineExtension, BackupLayout.NewTemporaryFileName());
 
         Assert.True(this.files.ContainsOnlyBackupFiles(Folder, out var containsManifest));
         Assert.True(containsManifest);
@@ -110,7 +110,7 @@ public sealed class BackupFolderInspectorTests
     internal void ChunksFolderReachedThroughALink_IsUserData()
     {
         this.Entries(Folder, BackupConstants.ChunksDirectoryName);
-        this.ChunksDirectory(ChunkName);
+        this.ChunksDirectory(PackFileName);
         _ = this.files.IsReparsePoint(ChunksFolder).Returns(true);
 
         Assert.False(this.files.ContainsOnlyBackupFiles(Folder, out _));
@@ -141,7 +141,7 @@ public sealed class BackupFolderInspectorTests
     internal void ChunksFolderHoldingAForeignFile_IsUserData()
     {
         this.Entries(Folder, BackupConstants.ChunksDirectoryName);
-        this.ChunksDirectory(ChunkName, "notes.txt");
+        this.ChunksDirectory(PackFileName, "notes.txt");
 
         Assert.False(this.files.ContainsOnlyBackupFiles(Folder, out _));
     }

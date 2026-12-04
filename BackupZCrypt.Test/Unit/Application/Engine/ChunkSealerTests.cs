@@ -108,7 +108,7 @@ public sealed class ChunkSealerTests
 
     [Theory]
     [MemberData(nameof(CompressionModes))]
-    internal async Task SealThenOpen_ReturnsTheOriginalPlaintextAndHash(bool compressed)
+    internal async Task SealThenOpen_ReturnsTheOriginalPlaintext(bool compressed)
     {
         var sealer = CreateSealer(compressed);
         var chunk = CreateSample();
@@ -117,20 +117,89 @@ public sealed class ChunkSealerTests
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
         await using MemoryStream destination = new();
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var opened = await sealer.OpenAsync(
             stored,
             chunkHash,
             chunk.Length,
             destination,
-            hasher,
             CancellationToken.None
         );
 
         Assert.Equal(chunk.Length, opened);
         Assert.Equal(chunk, destination.ToArray());
-        Assert.Equal(chunkHash, hasher.GetHashAndReset());
         Assert.True(sealer.IsPlausibleStoredSize(stored.Length, chunk.Length));
+    }
+
+    [Theory]
+    [MemberData(nameof(CompressionModes))]
+    internal async Task Open_AuthenticChunkWhosePlaintextIsNotTheHashedContent_IsRejected(bool compressed)
+    {
+        var sealer = CreateSealer(compressed);
+        var chunk = CreateSample();
+        var otherHash = SHA256.HashData([1, 2, 3]);
+        var stored = await sealer.SealAsync(chunk, otherHash, CancellationToken.None);
+
+        await using MemoryStream destination = new();
+
+        var exception = await Assert.ThrowsAsync<CryptographicException>(
+            () => sealer.OpenAsync(stored, otherHash, chunk.Length, destination, CancellationToken.None)
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal("Chunk hash does not match the manifest.", exception.Message),
+            () => Assert.True(compressed || destination.Length is 0, "An uncompressed chunk reached the destination before its hash was checked.")
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(CompressionModes))]
+    internal async Task Reseal_SealsTheSameContentAgainUnderAFreshNonce(bool compressed)
+    {
+        var sealer = CreateSealer(compressed);
+        var chunk = CreateSample();
+        var chunkHash = SHA256.HashData(chunk);
+        var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
+
+        var resealed = sealer.Reseal(stored, chunkHash);
+
+        Assert.Multiple(
+            () => Assert.Equal(stored.Length, resealed.Length),
+            () => Assert.NotEqual(stored[..NonceSize], resealed[..NonceSize]),
+            () => Assert.NotEqual(stored[NonceSize..], resealed[NonceSize..])
+        );
+        Assert.Equal(chunk, await OpenAsync(sealer, resealed, chunkHash, chunk.Length));
+    }
+
+    [Fact]
+    internal async Task Reseal_TamperedChunk_FailsAuthenticationWithoutSealingAgain()
+    {
+        RecordingEncryption encryption = new();
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
+        var chunk = CreateSample();
+        var chunkHash = SHA256.HashData(chunk);
+        var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
+        stored[^1] ^= 0x01;
+
+        _ = Assert.ThrowsAny<CryptographicException>(() => sealer.Reseal(stored, chunkHash));
+
+        Assert.Multiple(
+            () => Assert.Empty(encryption.Decrypted),
+            () => Assert.Equal(2, encryption.Nonces.Count)
+        );
+    }
+
+    [Fact]
+    internal async Task Reseal_WipesTheDecryptedContent()
+    {
+        RecordingEncryption encryption = new();
+        ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
+        var chunk = CreateSample();
+        var chunkHash = SHA256.HashData(chunk);
+        var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
+
+        _ = sealer.Reseal(stored, chunkHash);
+
+        AssertAllWiped([Assert.Single(encryption.Decrypted)]);
     }
 
     [Theory]
@@ -200,10 +269,9 @@ public sealed class ChunkSealerTests
         stored[stored.Length / 2] ^= 0x01;
 
         await using MemoryStream destination = new();
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         _ = await Assert.ThrowsAnyAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length, destination, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, chunkHash, chunk.Length, destination, CancellationToken.None)
         );
         Assert.Equal(0, destination.Length);
     }
@@ -218,10 +286,9 @@ public sealed class ChunkSealerTests
         var otherHash = SHA256.HashData([1, 2, 3]);
 
         await using MemoryStream destination = new();
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         _ = await Assert.ThrowsAnyAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, otherHash, chunk.Length, destination, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, otherHash, chunk.Length, destination, CancellationToken.None)
         );
         Assert.Equal(0, destination.Length);
     }
@@ -235,10 +302,8 @@ public sealed class ChunkSealerTests
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
         _ = await Assert.ThrowsAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length + 1, Stream.Null, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, chunkHash, chunk.Length + 1, Stream.Null, CancellationToken.None)
         );
     }
 
@@ -250,10 +315,8 @@ public sealed class ChunkSealerTests
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
         _ = await Assert.ThrowsAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, CancellationToken.None)
         );
     }
 
@@ -265,10 +328,8 @@ public sealed class ChunkSealerTests
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
         _ = await Assert.ThrowsAsync<InvalidDataException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, CancellationToken.None)
         );
     }
 
@@ -390,8 +451,7 @@ public sealed class ChunkSealerTests
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        _ = await sealer.OpenAsync(stored, chunkHash, chunk.Length, Stream.Null, hasher, CancellationToken.None);
+        _ = await sealer.OpenAsync(stored, chunkHash, chunk.Length, Stream.Null, CancellationToken.None);
 
         AssertAllWiped([Assert.Single(encryption.Decrypted)]);
     }
@@ -405,9 +465,8 @@ public sealed class ChunkSealerTests
         var chunkHash = SHA256.HashData(chunk);
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         _ = await Assert.ThrowsAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, chunkHash, chunk.Length - 1, Stream.Null, CancellationToken.None)
         );
 
         AssertAllWiped([Assert.Single(encryption.Decrypted)]);
@@ -420,9 +479,8 @@ public sealed class ChunkSealerTests
         ChunkSealer sealer = new(CreateRandomKey(), encryption, null);
         var stored = new byte[SealOverhead - 1];
 
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         _ = await Assert.ThrowsAsync<CryptographicException>(
-            () => sealer.OpenAsync(stored, SHA256.HashData([1]), 1, Stream.Null, hasher, CancellationToken.None)
+            () => sealer.OpenAsync(stored, SHA256.HashData([1]), 1, Stream.Null, CancellationToken.None)
         );
 
         Assert.Empty(encryption.Nonces);
@@ -496,9 +554,8 @@ public sealed class ChunkSealerTests
     private static async Task<byte[]> OpenAsync(ChunkSealer sealer, byte[] stored, byte[] chunkHash, int chunkSize)
     {
         await using MemoryStream destination = new();
-        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
-        _ = await sealer.OpenAsync(stored, chunkHash, chunkSize, destination, hasher, CancellationToken.None);
+        _ = await sealer.OpenAsync(stored, chunkHash, chunkSize, destination, CancellationToken.None);
 
         return destination.ToArray();
     }

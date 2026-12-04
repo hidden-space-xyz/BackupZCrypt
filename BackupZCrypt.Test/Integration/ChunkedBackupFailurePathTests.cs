@@ -332,7 +332,7 @@ public sealed class ChunkedBackupFailurePathTests
             () => Assert.Equal(2, createResult.Value.TotalFiles),
             () => Assert.Equal(2, createResult.Value.ProcessedFiles),
             () => Assert.Equal(0L, createResult.Value.TotalBytes),
-            () => Assert.Empty(ChunkFiles(archive.Path))
+            () => Assert.Empty(BackupArchive.PackFiles(archive.Path))
         );
 
         var restoreResult = await service.RestoreAsync(
@@ -356,7 +356,7 @@ public sealed class ChunkedBackupFailurePathTests
     }
 
     [Fact]
-    internal async Task Restore_ChunkFileMissing_IsolatesTheFailureAndRestoresTheOtherFiles()
+    internal async Task Restore_PackMissing_IsolatesTheFailureAndRestoresTheFilesOfOtherPacks()
     {
         await using var provider = TestHost.CreateProvider();
         var service = provider.GetRequiredService<IChunkedBackupService>();
@@ -366,10 +366,22 @@ public sealed class ChunkedBackupFailurePathTests
         using var restored = new TempDir();
 
         var expected = BuildThreeFileTree(source);
+        var lastFile = Path.Join(source.Path, "charlie.txt");
+        var lastContent = await File.ReadAllBytesAsync(lastFile, TestContext.Current.CancellationToken);
+        File.Delete(lastFile);
         await CreateBackupAsync(service, source.Path, archive.Path);
+        var firstPack = Assert.Single(BackupArchive.PackFiles(archive.Path));
+        await File.WriteAllBytesAsync(lastFile, lastContent, TestContext.Current.CancellationToken);
+        var update = await service.UpdateAsync(
+            source.Path,
+            archive.Path,
+            Password,
+            new HookedProgress(new RecordingProgress<BackupStatus>()),
+            CancellationToken.None
+        );
+        Assert.True(update.IsSuccess && update.Value.IsSuccess, "The fixture could not add the file in a pack of its own.");
 
-        Assert.Equal(expected.Count, ChunkFiles(archive.Path).Length);
-        File.Delete(ChunkFiles(archive.Path)[0]);
+        File.Delete(Assert.Single(BackupArchive.PackFiles(archive.Path), pack => pack != firstPack));
 
         var result = await service.RestoreAsync(
             archive.Path,
@@ -382,11 +394,15 @@ public sealed class ChunkedBackupFailurePathTests
         var reproduced = CountReproduced(expected, restored.Path);
 
         Assert.Multiple(
-            () => Assert.True(result.IsSuccess, "A missing chunk aborted the whole restore."),
-            () => Assert.False(result.Value.IsSuccess, "The restore claimed success with a chunk missing."),
+            () => Assert.True(result.IsSuccess, "A missing pack aborted the whole restore."),
+            () => Assert.False(result.Value.IsSuccess, "The restore claimed success with a pack missing."),
             () => Assert.Equal(expected.Count, result.Value.TotalFiles),
             () => Assert.Equal(expected.Count - 1, result.Value.ProcessedFiles),
-            () => Assert.Single(result.Value.Errors),
+            () => Assert.Equal("charlie.txt", Assert.Single(result.Value.Errors).Args[0]),
+            () => Assert.Equal(
+                MessageCode.ReasonChunkMissing,
+                Assert.IsType<LocalizableMessage>(result.Value.Errors[0].Args[1]).Code
+            ),
             () =>
                 Assert.All(
                     result.Value.Errors,
@@ -402,7 +418,7 @@ public sealed class ChunkedBackupFailurePathTests
     }
 
     [Fact]
-    internal async Task Restore_ChunkFileTruncated_IsolatesTheFailureAndPublishesNoPartialFile()
+    internal async Task Restore_PackTruncatedInsideItsLastChunk_IsolatesTheFailureAndPublishesNoPartialFile()
     {
         await using var provider = TestHost.CreateProvider();
         var service = provider.GetRequiredService<IChunkedBackupService>();
@@ -414,9 +430,11 @@ public sealed class ChunkedBackupFailurePathTests
         var expected = BuildThreeFileTree(source);
         await CreateBackupAsync(service, source.Path, archive.Path);
 
-        var chunkFile = ChunkFiles(archive.Path)[0];
-        var intact = await File.ReadAllBytesAsync(chunkFile, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(chunkFile, intact[..4], TestContext.Current.CancellationToken);
+        var manifest = await BackupArchive.ReadManifestAsync(provider, archive.Path, Password);
+        var lastChunk = manifest.Files.SelectMany(static file => file.Chunks).MaxBy(static chunk => chunk.Offset)!;
+        var pack = BackupArchive.PackOf(archive.Path, lastChunk);
+        var intact = await File.ReadAllBytesAsync(pack, TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(pack, intact[..(lastChunk.Offset + 4)], TestContext.Current.CancellationToken);
 
         var result = await service.RestoreAsync(
             archive.Path,
@@ -461,9 +479,9 @@ public sealed class ChunkedBackupFailurePathTests
         _ = restored.WriteText("only.txt", ExistingContent);
         await CreateBackupAsync(service, source.Path, archive.Path);
 
-        var chunkFile = Assert.Single(ChunkFiles(archive.Path));
-        var intact = await File.ReadAllBytesAsync(chunkFile, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(chunkFile, intact[..4], TestContext.Current.CancellationToken);
+        var pack = Assert.Single(BackupArchive.PackFiles(archive.Path));
+        var intact = await File.ReadAllBytesAsync(pack, TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(pack, intact[..4], TestContext.Current.CancellationToken);
 
         var result = await service.RestoreAsync(
             archive.Path,
@@ -884,25 +902,6 @@ public sealed class ChunkedBackupFailurePathTests
                 StringComparison.Ordinal
             )
         );
-    }
-
-    /// <summary>
-    /// Lists the encrypted chunk files stored under an archive root, in a stable order so a test
-    /// always damages the same chunk.
-    /// </summary>
-    /// <param name="archiveRoot">The directory a backup was written to.</param>
-    /// <returns>The absolute paths of the stored chunk files, ordered by name.</returns>
-    private static string[] ChunkFiles(string archiveRoot)
-    {
-        return
-        [
-            .. Directory
-                .GetFiles(
-                    Path.Join(archiveRoot, BackupConstants.ChunksDirectoryName),
-                    "*" + BackupConstants.AppFileExtension
-                )
-                .Order(StringComparer.Ordinal),
-        ];
     }
 
     /// <summary>

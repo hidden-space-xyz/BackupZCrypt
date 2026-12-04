@@ -7,8 +7,8 @@ namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
 /// The key schedule of an archive: the master key derived from the password and the master salt,
-/// and the purpose-bound sub-keys expanded from it for chunk encryption, chunk naming, and the
-/// manifest. Disposing the set wipes every key it holds.
+/// and the purpose-bound sub-keys expanded from it for chunk encryption and the manifest. Disposing
+/// the set wipes every key it holds.
 /// </summary>
 /// <remarks>
 /// Every archive is keyed this way, so the sub-key labels and the password normalization are part
@@ -26,18 +26,15 @@ public sealed class ArchiveKeys : IDisposable
     /// </summary>
     /// <param name="masterKey">The key derived from the password and the master salt.</param>
     /// <param name="chunkEncryptionKey">The sub-key chunk contents are encrypted with.</param>
-    /// <param name="namingKey">The sub-key chunk file names are derived from.</param>
     /// <param name="manifestEncryptionKey">The sub-key the manifest is encrypted with.</param>
     private ArchiveKeys(
         byte[] masterKey,
         byte[] chunkEncryptionKey,
-        byte[] namingKey,
         byte[] manifestEncryptionKey
     )
     {
         this.MasterKey = masterKey;
         this.ChunkEncryptionKey = chunkEncryptionKey;
-        this.NamingKey = namingKey;
         this.ManifestEncryptionKey = manifestEncryptionKey;
     }
 
@@ -50,11 +47,6 @@ public sealed class ArchiveKeys : IDisposable
     /// Gets the sub-key used to encrypt and decrypt chunk contents.
     /// </summary>
     public byte[] ChunkEncryptionKey { get; }
-
-    /// <summary>
-    /// Gets the sub-key each chunk's on-disk file name is derived from.
-    /// </summary>
-    public byte[] NamingKey { get; }
 
     /// <summary>
     /// Gets the sub-key used to encrypt and decrypt the manifest.
@@ -106,22 +98,19 @@ public sealed class ArchiveKeys : IDisposable
         ArgumentNullException.ThrowIfNull(masterKey);
 
         byte[]? chunkEncryptionKey = null;
-        byte[]? namingKey = null;
         byte[]? manifestEncryptionKey = null;
 
         try
         {
             chunkEncryptionKey = ExpandSubKey(masterKey, "chunk-encryption"u8);
-            namingKey = ExpandSubKey(masterKey, "chunk-naming"u8);
             manifestEncryptionKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
 
-            return new ArchiveKeys(masterKey, chunkEncryptionKey, namingKey, manifestEncryptionKey);
+            return new ArchiveKeys(masterKey, chunkEncryptionKey, manifestEncryptionKey);
         }
         catch
         {
             CryptographicOperations.ZeroMemory(masterKey);
             ZeroIfCreated(chunkEncryptionKey);
-            ZeroIfCreated(namingKey);
             ZeroIfCreated(manifestEncryptionKey);
             throw;
         }
@@ -145,7 +134,6 @@ public sealed class ArchiveKeys : IDisposable
     {
         CryptographicOperations.ZeroMemory(this.MasterKey);
         CryptographicOperations.ZeroMemory(this.ChunkEncryptionKey);
-        CryptographicOperations.ZeroMemory(this.NamingKey);
         CryptographicOperations.ZeroMemory(this.ManifestEncryptionKey);
     }
 

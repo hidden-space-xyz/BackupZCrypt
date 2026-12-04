@@ -1,7 +1,6 @@
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Domain.Algorithms;
-using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Test.Common;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -45,8 +44,9 @@ public sealed class UpdateBackupTests
         );
         Assert.Multiple(
             () => Assert.True(createResult.IsSuccess && createResult.Value.Completion!.IsSuccess),
-            () => Assert.Equal(3, ChunkFiles(destination.Path).Length)
+            () => Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
+        Assert.Equal(3, await StoredChunkCountAsync(provider, destination.Path));
 
         const string ModifiedContent = "MODIFIED content that is clearly different from the original";
         _ = source.WriteText("changing.txt", ModifiedContent);
@@ -70,8 +70,9 @@ public sealed class UpdateBackupTests
                     updateResult.Value.Completion!.ProcessedFiles
                 ),
             () => Assert.Equal(new UpdateSummary(2, 0), updateResult.Value.Completion!.Update),
-            () => Assert.Equal(4, ChunkFiles(destination.Path).Length)
+            () => Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
+        Assert.Equal(4, await StoredChunkCountAsync(provider, destination.Path));
 
         var restoreResult = await operations.RestoreAsync(
             NewRestoreRequest(destination.Path, restored.Path),
@@ -126,8 +127,8 @@ public sealed class UpdateBackupTests
         );
         Assert.True(createResult.IsSuccess && createResult.Value.Completion!.IsSuccess);
 
-        var missingChunk = Assert.Single(ChunkFiles(destination.Path));
-        File.Delete(missingChunk);
+        var missingPack = Assert.Single(BackupArchive.PackFiles(destination.Path));
+        File.Delete(missingPack);
 
         var updateResult = await operations.UpdateAsync(
             NewUpdateRequest(source.Path, destination.Path),
@@ -141,7 +142,7 @@ public sealed class UpdateBackupTests
             ),
             () => Assert.Equal(1, updateResult.Value.Completion!.TotalFiles),
             () => Assert.Equal(1, updateResult.Value.Completion!.ProcessedFiles),
-            () => _ = Assert.Single(ChunkFiles(destination.Path))
+            () => _ = Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
 
         var restoreResult = await operations.RestoreAsync(
@@ -181,9 +182,12 @@ public sealed class UpdateBackupTests
         );
         Assert.Multiple(
             () => Assert.True(createResult.IsSuccess && createResult.Value.Completion!.IsSuccess),
-            () => Assert.Equal(3, createResult.Value.Completion!.TotalFiles),
-            () => Assert.Equal(2, ChunkFiles(destination.Path).Length)
+            () => Assert.Equal(3, createResult.Value.Completion!.TotalFiles)
         );
+        var createdPack = Assert.Single(BackupArchive.PackFiles(destination.Path));
+        var created = await BackupArchive.ReadManifestAsync(provider, destination.Path, Password);
+        var sharedChunk = created.Files.First(static file => file.OriginalPath.EndsWith("twin-b.txt", StringComparison.Ordinal)).Chunks.Single();
+        Assert.Equal(2, await StoredChunkCountAsync(provider, destination.Path));
 
         File.Delete(uniquePath);
         File.Delete(twinPath);
@@ -192,11 +196,17 @@ public sealed class UpdateBackupTests
             NewUpdateRequest(source.Path, destination.Path),
             cancellationToken: TestContext.Current.CancellationToken
         );
+        var updated = await BackupArchive.ReadManifestAsync(provider, destination.Path, Password);
+        var keptChunk = Assert.Single(updated.Files).Chunks.Single();
+
         Assert.Multiple(
             () => Assert.True(updateResult.IsSuccess),
             () => Assert.True(updateResult.Value.Completion!.IsSuccess, "Update did not succeed."),
             () => Assert.Equal(0, updateResult.Value.Completion!.TotalFiles),
-            () => _ = Assert.Single(ChunkFiles(destination.Path))
+            () => Assert.Equal(sharedChunk.Hash, keptChunk.Hash),
+            () => Assert.NotEqual(sharedChunk.Pack, keptChunk.Pack),
+            () => Assert.False(File.Exists(createdPack), "The mostly dead pack was not rewritten and pruned."),
+            () => Assert.Equal([BackupArchive.PackOf(destination.Path, keptChunk)], BackupArchive.PackFiles(destination.Path))
         );
 
         var restoreResult = await operations.RestoreAsync(
@@ -255,16 +265,20 @@ public sealed class UpdateBackupTests
     }
 
     /// <summary>
-    /// Lists the encrypted chunk files stored under a backup root.
+    /// Counts the distinct chunks a backup's manifest records.
     /// </summary>
+    /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>
     /// <param name="backupRoot">The directory a backup was written to.</param>
-    /// <returns>The absolute paths of the stored chunk files.</returns>
-    private static string[] ChunkFiles(string backupRoot)
+    /// <returns>The number of distinct chunks.</returns>
+    private static async Task<int> StoredChunkCountAsync(IServiceProvider provider, string backupRoot)
     {
-        return Directory.GetFiles(
-            Path.Join(backupRoot, BackupConstants.ChunksDirectoryName),
-            "*" + BackupConstants.AppFileExtension
-        );
+        var manifest = await BackupArchive.ReadManifestAsync(provider, backupRoot, Password);
+
+        return manifest.Files
+            .SelectMany(static file => file.Chunks)
+            .Select(static chunk => chunk.Hash)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
     }
 
     /// <summary>

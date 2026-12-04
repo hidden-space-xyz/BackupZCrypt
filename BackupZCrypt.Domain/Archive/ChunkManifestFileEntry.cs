@@ -3,8 +3,12 @@ namespace BackupZCrypt.Domain.Archive;
 /// <summary>
 /// A single backed-up file within a chunked manifest, including the chunks that reconstruct it.
 /// </summary>
+/// <remarks>
+/// The file's content is identified by its ordered chunk references alone: every chunk is checked
+/// against its hash when it is read back, so a reassembled file matches the one backed up without a
+/// separate hash of the whole file.
+/// </remarks>
 /// <param name="OriginalPath">The file's path relative to the backup root.</param>
-/// <param name="FileHash">The Base64-encoded SHA-256 hash of the whole file, used to verify restores.</param>
 /// <param name="TotalSize">The original file size in bytes.</param>
 /// <param name="Chunks">The ordered chunk references that reconstruct the file.</param>
 /// <param name="LastWriteTimeUtc">
@@ -15,7 +19,6 @@ namespace BackupZCrypt.Domain.Archive;
 /// <param name="UnixMode">The Unix permission bits, or <see langword="null"/> when the file came from Windows.</param>
 public sealed record class ChunkManifestFileEntry(
     string OriginalPath,
-    string FileHash,
     long TotalSize,
     IReadOnlyList<ChunkManifestChunkRef> Chunks,
     DateTime LastWriteTimeUtc,

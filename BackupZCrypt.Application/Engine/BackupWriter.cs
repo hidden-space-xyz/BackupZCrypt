@@ -12,8 +12,8 @@ namespace BackupZCrypt.Application.Engine;
 /// <summary>
 /// The write path of the backup engine: creates an archive from a source folder and updates an
 /// existing one. Files are split into content-defined chunks that are deduplicated by content hash,
-/// optionally compressed, and individually encrypted with per-chunk nonces, and the manifest that
-/// lists them is published only once every chunk is on disk.
+/// optionally compressed, individually encrypted with per-chunk nonces, and written in padded packs,
+/// and the manifest that lists them is published only once every pack is durably on disk.
 /// </summary>
 /// <param name="cipherFactory">The factory of the key schedule and chunk cipher an archive is written with.</param>
 /// <param name="fileOperationsService">The service used to measure source files.</param>
@@ -38,9 +38,9 @@ internal sealed class BackupWriter(
     /// </summary>
     /// <remarks>
     /// An existing backup in the destination is replaced without ever being removed first: the new
-    /// chunks are written under names derived from a fresh salt, the manifest is swapped atomically
-    /// only once every chunk is on disk, and only then are the previous backup's chunks pruned. A run
-    /// that fails or is cancelled before that point deletes the chunks it wrote and leaves the
+    /// chunks are written to new packs under fresh random names, the manifest is swapped atomically
+    /// only once every pack is on disk, and only then are the previous backup's packs pruned. A run
+    /// that fails or is cancelled before that point deletes the packs it wrote and leaves the
     /// previous backup exactly as it was.
     /// </remarks>
     /// <param name="sourcePath">The directory to back up.</param>
@@ -81,7 +81,10 @@ internal sealed class BackupWriter(
             .ConfigureAwait(false);
 
         byte[]? masterSalt = null;
-        using ChunkWriteContext context = new(EngineLimits.MaximumChunksInFlight);
+        using ChunkWriteContext context = new(
+            EngineLimits.MaximumChunksInFlight,
+            new PackWriter(fileOperationsService, chunksDir)
+        );
         var committed = false;
 
         try
@@ -114,7 +117,7 @@ internal sealed class BackupWriter(
                     new ChunkTarget(
                         chunksDir,
                         cipher,
-                        new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal)
+                        new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
                     ),
                     context,
                     tracker,
@@ -145,6 +148,8 @@ internal sealed class BackupWriter(
 
             ManifestEntries.Validate(manifestData.Files);
 
+            await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
+
             var manifestErrors = await manifestService
                 .SaveChunkManifestAsync(
                     manifestData,
@@ -165,8 +170,7 @@ internal sealed class BackupWriter(
             _ = await chunkStore.TryPruneBackupAsync(
                     destinationPath,
                     chunksDir,
-                    manifestData.Files.SelectMany(static f => f.Chunks).Select(static c => c.Hash),
-                    keys.NamingKey,
+                    manifestData.Files.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
                     CancellationToken.None
                 )
                 .ConfigureAwait(false);
@@ -188,7 +192,7 @@ internal sealed class BackupWriter(
         {
             if (!committed)
             {
-                chunkStore.DeleteWrittenChunks(context, chunksDir);
+                await chunkStore.DeleteWrittenPacksAsync(context, chunksDir).ConfigureAwait(false);
             }
 
             if (masterSalt is not null)
@@ -200,7 +204,7 @@ internal sealed class BackupWriter(
 
     /// <summary>
     /// Updates an existing chunked backup by re-chunking only the files that are new or whose size or
-    /// modification time changed, rewriting the manifest, and pruning chunks no longer referenced once
+    /// modification time changed, rewriting the manifest, and pruning packs no longer referenced once
     /// the manifest is saved. The encryption, key derivation, and compression settings are taken from
     /// the existing backup.
     /// </summary>
@@ -217,6 +221,11 @@ internal sealed class BackupWriter(
     /// nothing. A file that fails to read keeps its previous entry, and so does every recorded file
     /// below a folder that could not be read, so a transient access problem never removes data from
     /// the backup.
+    /// </para>
+    /// <para>
+    /// Chunks of removed or changed files stay in their packs as dead bytes until the pack holds no
+    /// live chunk and is pruned, or until too much of the backup is dead and the update rewrites the
+    /// most wasteful packs, as <see cref="ChunkStore.RepackAsync"/> describes.
     /// </para>
     /// </remarks>
     /// <param name="sourcePath">The source directory whose current state is compared against the backup.</param>
@@ -319,8 +328,12 @@ internal sealed class BackupWriter(
         );
 
         var plan = this.PlanUpdate(snapshot, existingFileIndex, storedChunks);
+        var target = new ChunkTarget(chunksDir, cipher, storedChunks);
 
-        using ChunkWriteContext context = new(EngineLimits.MaximumChunksInFlight);
+        using ChunkWriteContext context = new(
+            EngineLimits.MaximumChunksInFlight,
+            new PackWriter(fileOperationsService, chunksDir)
+        );
         var committed = false;
 
         try
@@ -335,7 +348,7 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     plan.WorkItems,
-                    new ChunkTarget(chunksDir, cipher, storedChunks),
+                    target,
                     context,
                     tracker,
                     cancellationToken
@@ -347,17 +360,28 @@ internal sealed class BackupWriter(
                 return Result<BackupResult>.Failure(run.FatalError);
             }
 
-            List<ChunkManifestFileEntry> entries =
-            [
-                .. plan.CarriedOver
-                    .Concat(run.Entries)
-                    .Concat(
-                        run.FailedItems
-                            .Where(static item => item.PreviousEntry is not null)
-                            .Select(static item => item.PreviousEntry!)
-                    )
-                    .OrderBy(static e => e.OriginalPath, StringComparer.Ordinal),
-            ];
+            var entries = await chunkStore
+                .RepackAsync(
+                    [
+                        .. plan.CarriedOver
+                            .Concat(run.Entries)
+                            .Concat(
+                                run.FailedItems
+                                    .Where(static item => item.PreviousEntry is not null)
+                                    .Select(static item => item.PreviousEntry!)
+                            )
+                            .Select(entry => ChunkStore.WithStoredLocations(entry, storedChunks))
+                            .OrderBy(static e => e.OriginalPath, StringComparer.Ordinal),
+                    ],
+                    existingManifest.Files
+                        .SelectMany(static f => f.Chunks)
+                        .Select(static c => c.Pack)
+                        .ToHashSet(StringComparer.Ordinal),
+                    target,
+                    context.Packs,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
 
             ChunkManifestData newManifest = new(
                 new ManifestHeader(
@@ -370,6 +394,8 @@ internal sealed class BackupWriter(
                 MergeDirectories(snapshot, existingManifest.Directories, entries)
             );
             ManifestEntries.Validate(newManifest.Files);
+
+            await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
             var manifestErrors = await manifestService
                 .SaveChunkManifestAsync(
@@ -393,8 +419,7 @@ internal sealed class BackupWriter(
             _ = await chunkStore.TryPruneBackupAsync(
                     destinationPath,
                     chunksDir,
-                    entries.SelectMany(static f => f.Chunks).Select(static c => c.Hash),
-                    keys.NamingKey,
+                    entries.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
                     CancellationToken.None
                 )
                 .ConfigureAwait(false);
@@ -417,7 +442,7 @@ internal sealed class BackupWriter(
         {
             if (!committed)
             {
-                chunkStore.DeleteWrittenChunks(context, chunksDir);
+                await chunkStore.DeleteWrittenPacksAsync(context, chunksDir).ConfigureAwait(false);
             }
         }
     }
@@ -433,7 +458,7 @@ internal sealed class BackupWriter(
     private UpdatePlan PlanUpdate(
         SourceSnapshot snapshot,
         Dictionary<string, ChunkManifestFileEntry> existingFileIndex,
-        ConcurrentDictionary<string, Lazy<Task>> storedChunks
+        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
         List<ChunkManifestFileEntry> carriedOver = [];
@@ -523,7 +548,7 @@ internal sealed class BackupWriter(
     /// </remarks>
     /// <param name="workItems">The files to capture.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and the record of chunk files it wrote.</param>
+    /// <param name="context">The run's chunk slots and pack writer.</param>
     /// <param name="tracker">The progress tracker of the run.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The entries produced, the files that failed, and the first fatal error if one occurred.</returns>

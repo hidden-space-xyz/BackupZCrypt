@@ -37,7 +37,6 @@ public static class OnDiskFormatFixtures
     public static readonly string[] SubKeyLabels =
     [
         "chunk-encryption",
-        "chunk-naming",
         "manifest-encryption",
     ];
 
@@ -87,15 +86,8 @@ public static class OnDiskFormatFixtures
         [.. Enumerable.Range(0, 16).Select(static i => (byte)i)];
 
     /// <summary>
-    /// The <c>chunk-naming</c> sub-key expanded from the Argon2id master key derived over
-    /// <see cref="GoldenSalt"/>, used to pin the on-disk chunk file name.
-    /// </summary>
-    public const string GoldenChunkNamingKeyHex =
-        "eb52fe07dc93f9e671d1dde11a5bbfd6982d6508965fddbeb80aa7f31e5b3010";
-
-    /// <summary>
-    /// The <c>chunk-encryption</c> sub-key expanded from the same master key, which the golden stored
-    /// chunk is sealed under.
+    /// The <c>chunk-encryption</c> sub-key expanded from the Argon2id master key derived over
+    /// <see cref="GoldenSalt"/>, which the golden stored chunk is sealed under.
     /// </summary>
     public const string GoldenChunkEncryptionKeyHex =
         "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3";

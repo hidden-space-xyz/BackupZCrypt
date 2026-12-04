@@ -58,13 +58,54 @@ public sealed class ManifestEntriesTests
     [Fact]
     internal void Validate_OneChunkHashRecordedWithTwoSizes_IsRejected()
     {
-        var hash = Hash("shared");
-
         _ = Assert.Throws<InvalidDataException>(
             () =>
                 ManifestEntries.Validate(
-                    [Entry("a.txt", new ChunkManifestChunkRef(hash, 10)), Entry("b.txt", new ChunkManifestChunkRef(hash, 11))]
+                    [Entry("a.txt", Chunk("shared", 10)), Entry("b.txt", Chunk("shared", 11))]
                 )
+        );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("../../0123456789abcdef0123456789")]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    internal void Validate_ChunkNamingAMalformedPack_IsRejected(string pack)
+    {
+        _ = Assert.Throws<InvalidDataException>(
+            () => ManifestEntries.Validate([Entry("a.txt", Chunk("c", 10) with { Pack = pack })])
+        );
+    }
+
+    [Theory]
+    [InlineData(-1, 74)]
+    [InlineData(0, 0)]
+    [InlineData(0, -1)]
+    [InlineData(BackupConstants.MaximumPackSize - 73, 74)]
+    [InlineData(int.MaxValue, 74)]
+    internal void Validate_ChunkOutsideTheBoundsOfAPack_IsRejected(int offset, int length)
+    {
+        _ = Assert.Throws<InvalidDataException>(
+            () => ManifestEntries.Validate([Entry("a.txt", Chunk("c", 10) with { Offset = offset, Length = length })])
+        );
+    }
+
+    [Fact]
+    internal void Validate_ChunkEndingExactlyAtTheEndOfAPack_IsAccepted()
+    {
+        var chunk = Chunk("c", 10) with { Offset = BackupConstants.MaximumPackSize - 74, Length = 74 };
+
+        Assert.Null(Record.Exception(() => ManifestEntries.Validate([Entry("a.txt", chunk)])));
+    }
+
+    [Fact]
+    internal void Validate_OneChunkHashRecordedAtTwoLocations_IsRejected()
+    {
+        var chunk = Chunk("shared", 10);
+
+        _ = Assert.Throws<InvalidDataException>(
+            () => ManifestEntries.Validate([Entry("a.txt", chunk), Entry("b.txt", chunk with { Offset = 74 })])
         );
     }
 
@@ -85,20 +126,10 @@ public sealed class ManifestEntriesTests
     [Theory]
     [InlineData("not base64 at all!")]
     [InlineData("AAAA")]
-    internal void Validate_FileHashThatIsNotASha256Digest_IsRejected(string fileHash)
+    internal void Validate_ChunkHashThatIsNotASha256Digest_IsRejected(string chunkHash)
     {
         _ = Assert.Throws<CryptographicException>(
-            () => ManifestEntries.Validate([Entry("a.txt") with { FileHash = fileHash }])
-        );
-    }
-
-    [Fact]
-    internal void Validate_FileHashInANonCanonicalBase64Spelling_IsRejected()
-    {
-        var spaced = Hash("content").Insert(4, " ");
-
-        _ = Assert.Throws<CryptographicException>(
-            () => ManifestEntries.Validate([Entry("a.txt") with { FileHash = spaced }])
+            () => ManifestEntries.Validate([Entry("a.txt", Chunk("c", 4) with { Hash = chunkHash })])
         );
     }
 
@@ -108,7 +139,7 @@ public sealed class ManifestEntriesTests
         var spaced = Hash("chunk").Insert(8, "\n");
 
         _ = Assert.Throws<CryptographicException>(
-            () => ManifestEntries.Validate([Entry("a.txt", new ChunkManifestChunkRef(spaced, 4))])
+            () => ManifestEntries.Validate([Entry("a.txt", Chunk("c", 4) with { Hash = spaced })])
         );
     }
 
@@ -173,14 +204,14 @@ public sealed class ManifestEntriesTests
     }
 
     /// <summary>
-    /// Builds a chunk reference whose hash is derived from a label.
+    /// Builds a chunk reference whose hash is derived from a label, stored at the start of a pack.
     /// </summary>
     /// <param name="label">The text whose digest becomes the chunk hash.</param>
     /// <param name="size">The recorded plaintext size of the chunk.</param>
     /// <returns>The chunk reference.</returns>
     private static ChunkManifestChunkRef Chunk(string label, int size)
     {
-        return new ChunkManifestChunkRef(Hash(label), size);
+        return new ChunkManifestChunkRef(Hash(label), size, "0123456789abcdef0123456789abcdef", 0, 74);
     }
 
     /// <summary>
@@ -193,7 +224,6 @@ public sealed class ManifestEntriesTests
     {
         return new ChunkManifestFileEntry(
             path,
-            Hash(path),
             chunks.Sum(static c => (long)c.Size),
             chunks,
             RecordedAt

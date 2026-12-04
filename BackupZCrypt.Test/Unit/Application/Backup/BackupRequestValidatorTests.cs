@@ -1067,7 +1067,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.fileOperations.GetDirectoryEntryNames(DestinationDir).Returns(["manifest.bzc", "chunks"]);
         _ = this.fileOperations
             .GetDirectoryEntryNames(chunks)
-            .Returns([new string('a', 64) + ".bzc"]);
+            .Returns([new string('a', 32) + ".bzc"]);
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
             .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
@@ -1366,16 +1366,16 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Theory]
-    [InlineData(9_000L, "FAT32", true)]
-    [InlineData(9_000L, "fat", true)]
-    [InlineData(9_000L, "vfat", true)]
-    [InlineData(9_000L, "msdos", true)]
-    [InlineData(9_000L, "exFAT", false)]
-    [InlineData(9_000L, "exfat", false)]
-    [InlineData(9_000L, "NTFS", false)]
-    [InlineData(9_000L, null, false)]
-    [InlineData(8_000L, "FAT32", false)]
-    internal async Task AnalyzeWarnings_CreateOntoAFatDrive_WarnsOnlyWhenTheChunksCanOutgrowTheFolderLimit(
+    [InlineData(260_000L, "FAT32", true)]
+    [InlineData(260_000L, "fat", true)]
+    [InlineData(260_000L, "vfat", true)]
+    [InlineData(260_000L, "msdos", true)]
+    [InlineData(260_000L, "exFAT", false)]
+    [InlineData(260_000L, "exfat", false)]
+    [InlineData(260_000L, "NTFS", false)]
+    [InlineData(260_000L, null, false)]
+    [InlineData(256_000L, "FAT32", false)]
+    internal async Task AnalyzeWarnings_CreateOntoAFatDrive_WarnsOnlyWhenThePacksCanOutgrowTheFolderLimit(
         long sizeInMebibytes,
         string? driveFormat,
         bool expectWarning

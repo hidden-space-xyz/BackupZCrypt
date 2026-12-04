@@ -5,17 +5,18 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// The stored form of a chunk: the byte layout its content is sealed into and opened from, and the
-/// keyed file name it is stored under. Centralized here so every path that seals, opens, or names
-/// chunks (backup, restore, verify, and the benchmark, all through the engine's chunk sealer and
-/// store) shares one identical layout and cannot silently diverge.
+/// The stored form of a chunk: the byte layout its content is sealed into and opened from.
+/// Centralized here so every path that seals or opens chunks (backup, restore, verify, and the
+/// benchmark, all through the engine's chunk sealer and store) shares one identical layout and cannot
+/// silently diverge.
 /// </summary>
 /// <remarks>
-/// A stored chunk is <c>nonce ‖ ciphertext ‖ tag</c>. The nonce is drawn at random for every sealing
-/// and stored in front of the ciphertext, so its uniqueness never depends on what is encrypted:
-/// sealing the same chunk again never repeats a nonce under the same key, even when a compressor
-/// produces different bytes for it than it did before. The chunk's content hash is the associated
-/// data, so stored bytes only authenticate as the chunk the manifest names.
+/// A stored chunk is <c>nonce ‖ ciphertext ‖ tag</c>, written into a pack file at the location the
+/// manifest records for it. The nonce is drawn at random for every sealing and stored in front of the
+/// ciphertext, so its uniqueness never depends on what is encrypted: sealing the same chunk again
+/// never repeats a nonce under the same key, even when a compressor produces different bytes for it
+/// than it did before. The chunk's content hash is the associated data, so stored bytes only
+/// authenticate as the chunk the manifest names, wherever in a pack they are found.
 /// </remarks>
 public static class ChunkCrypto
 {
@@ -112,28 +113,4 @@ public static class ChunkCrypto
         );
     }
 
-    /// <summary>
-    /// Computes a chunk's on-disk file name: the lowercase hex of <c>HMAC-SHA256(namingKey, chunkHash)</c>
-    /// followed by <see cref="BackupConstants.AppFileExtension"/>, the shape
-    /// <see cref="BackupLayout.IsChunkFileName"/> recognizes.
-    /// </summary>
-    /// <remarks>
-    /// Keying the name keeps the content hashes off disk, so someone reading the chunks directory
-    /// cannot test whether a known file is part of the backup. The intermediate HMAC is zeroed.
-    /// </remarks>
-    /// <param name="namingKey">The chunk-naming sub-key.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
-    /// <returns>The chunk file name with its extension.</returns>
-    public static string ComputeChunkFileName(byte[] namingKey, byte[] chunkHash)
-    {
-        var hmac = HMACSHA256.HashData(namingKey, chunkHash);
-        try
-        {
-            return Convert.ToHexStringLower(hmac) + BackupConstants.AppFileExtension;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(hmac);
-        }
-    }
 }

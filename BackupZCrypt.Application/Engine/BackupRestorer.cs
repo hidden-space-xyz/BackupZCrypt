@@ -192,11 +192,12 @@ internal sealed class BackupRestorer(
     /// result reports every affected file.
     /// </summary>
     /// <remarks>
-    /// A chunk file whose stored bytes are unusable, such as content that fails authentication or a
-    /// length that is impossible for its chunk, is renamed with the
-    /// <see cref="BackupConstants.QuarantineExtension"/> extension once the run has finished. The
-    /// manifest then simply misses that chunk, which the next update regenerates from the source,
-    /// while the damaged bytes stay on disk until that update prunes them.
+    /// A pack holding a chunk whose stored bytes are unusable, such as content that fails
+    /// authentication or a chunk past the end of a truncated pack, is renamed with the
+    /// <see cref="BackupConstants.QuarantineExtension"/> extension once the run has finished. The next
+    /// update then regenerates every chunk of that pack from the source, while restore and verify keep
+    /// reading its undamaged chunks from the renamed file until that update no longer needs it and
+    /// prunes it.
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>
@@ -243,7 +244,7 @@ internal sealed class BackupRestorer(
             tracker.ReportStart();
 
             ConcurrentBag<LocalizableMessage> errors = [];
-            ConcurrentDictionary<string, byte> damagedChunks = new(StringComparer.Ordinal);
+            ConcurrentDictionary<(string PackFile, string ChunkHash), byte> damagedChunks = new();
             long verifiedBytes = 0;
             var processedFiles = 0;
 
@@ -263,7 +264,7 @@ internal sealed class BackupRestorer(
                                     fileEntry,
                                     Stream.Null,
                                     tracker,
-                                    chunkFile => damagedChunks.TryAdd(chunkFile, 0),
+                                    (packFile, chunkHash) => damagedChunks.TryAdd((packFile, chunkHash), 0),
                                     token
                                 )
                                 .ConfigureAwait(false);
@@ -436,21 +437,26 @@ internal sealed class BackupRestorer(
     }
 
     /// <summary>
-    /// Renames damaged chunk files so the next update regenerates them. A chunk that cannot be
-    /// renamed, for example on read-only media, is left as it is.
+    /// Renames the packs holding damaged chunks so the next update regenerates their chunks. A pack
+    /// that cannot be renamed, for example on read-only media or because an earlier verification
+    /// already set it aside, is left as it is.
     /// </summary>
-    /// <param name="chunkFiles">The chunk files found damaged during verification.</param>
-    /// <returns>The number of chunk files set aside.</returns>
-    private int QuarantineChunks(IEnumerable<string> chunkFiles)
+    /// <param name="damagedChunks">The damaged chunks found during verification, with the pack each one is in.</param>
+    /// <returns>The number of damaged chunks whose pack was set aside.</returns>
+    private int QuarantineChunks(IEnumerable<(string PackFile, string ChunkHash)> damagedChunks)
     {
         var count = 0;
 
-        foreach (var chunkFile in chunkFiles.Order(StringComparer.Ordinal))
+        foreach (
+            var pack in damagedChunks
+                .GroupBy(static chunk => chunk.PackFile, StringComparer.Ordinal)
+                .OrderBy(static pack => pack.Key, StringComparer.Ordinal)
+        )
         {
             try
             {
-                fileOperationsService.MoveFile(chunkFile, chunkFile + BackupConstants.QuarantineExtension);
-                count++;
+                fileOperationsService.MoveFile(pack.Key, pack.Key + BackupConstants.QuarantineExtension);
+                count += pack.Count();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

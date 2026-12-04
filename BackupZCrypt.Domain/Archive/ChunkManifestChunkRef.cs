@@ -1,15 +1,19 @@
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// References a stored chunk within a manifest file entry.
+/// References a stored chunk within a manifest file entry, and where in which pack it is stored.
 /// </summary>
 /// <remarks>
 /// The chunk's nonce is not recorded here: the stored chunk carries it in front of its ciphertext.
+/// Every reference to the same chunk records the same location, so one chunk is stored once.
 /// </remarks>
 /// <param name="Hash">
 /// The Base64-encoded SHA-256 hash of the chunk's plaintext. It keys deduplication, is the associated
-/// data the stored chunk is authenticated under, and is the input to the keyed HMAC that produces the
-/// chunk's on-disk file name; it is never the file name itself.
+/// data the stored chunk is authenticated under, and is what the plaintext is checked against when the
+/// chunk is read back.
 /// </param>
 /// <param name="Size">The plaintext length of the chunk in bytes.</param>
-public sealed record class ChunkManifestChunkRef(string Hash, int Size);
+/// <param name="Pack">The name of the pack file the stored chunk is written in.</param>
+/// <param name="Offset">The position of the stored chunk within its pack, in bytes.</param>
+/// <param name="Length">The length of the stored chunk: its nonce, ciphertext, and tag.</param>
+public sealed record class ChunkManifestChunkRef(string Hash, int Size, string Pack, int Offset, int Length);

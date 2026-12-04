@@ -44,6 +44,11 @@ public sealed class ManifestServiceTests
     private const int KeyLength = EncryptionConstants.KeySize / 8;
 
     /// <summary>
+    /// The pack every sample chunk is recorded in.
+    /// </summary>
+    private const string PackName = "0123456789abcdef0123456789abcdef";
+
+    /// <summary>
     /// The number of leading unencrypted bytes a chunked manifest reserves for its preamble header:
     /// the three-byte signature, the format version, the algorithm byte, the key derivation byte,
     /// and the master salt.
@@ -135,9 +140,8 @@ public sealed class ManifestServiceTests
             files.Add(
                 new ChunkManifestFileEntry(
                     string.Create(CultureInfo.InvariantCulture, $"file{index}.txt"),
-                    hash,
                     index + 1,
-                    [new ChunkManifestChunkRef(hash, index + 1)],
+                    [Ref(hash, index + 1)],
                     new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(index)
                 )
             );
@@ -148,6 +152,18 @@ public sealed class ManifestServiceTests
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             files
         );
+    }
+
+    /// <summary>
+    /// Builds a chunk reference stored uncompressed under AEGIS-256 in <see cref="PackName"/>.
+    /// </summary>
+    /// <param name="hash">The recorded chunk hash.</param>
+    /// <param name="size">The recorded plaintext size.</param>
+    /// <param name="offset">The chunk's offset in the pack.</param>
+    /// <returns>The chunk reference.</returns>
+    private static ChunkManifestChunkRef Ref(string hash, int size, int offset = 0)
+    {
+        return new ChunkManifestChunkRef(hash, size, PackName, offset, size + 64);
     }
 
     /// <summary>
@@ -401,21 +417,20 @@ public sealed class ManifestServiceTests
             new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.Zstd),
             masterSalt,
             [
-                new ChunkManifestFileEntry("z.txt", "emptyfilehash", 0, [], modified),
+                new ChunkManifestFileEntry("z.txt", 0, [], modified),
                 new ChunkManifestFileEntry(
                     "docs/notes.md",
-                    "notesfilehash",
                     9001L,
                     [
-                        new ChunkManifestChunkRef("chunkhashone", 4096),
-                        new ChunkManifestChunkRef("chunkhashtwo", 4905),
+                        Ref("chunkhashone", 4096),
+                        Ref("chunkhashtwo", 4905, 4096 + 64),
                     ],
                     modified.AddDays(-3),
                     ManifestFileAttributes.ReadOnly | ManifestFileAttributes.Hidden,
                     420
                 ),
-                new ChunkManifestFileEntry("b.txt", "bfilehash", 7, [new ChunkManifestChunkRef("otherhash", 7)], modified),
-                new ChunkManifestFileEntry("a.txt", "afilehash", 12, [new ChunkManifestChunkRef("afilehash", 12)], modified),
+                new ChunkManifestFileEntry("b.txt", 7, [Ref("otherhash", 7, 9001 + 128)], modified),
+                new ChunkManifestFileEntry("a.txt", 12, [Ref("afilehash", 12, 9001 + 128 + 7 + 64)], modified),
             ],
             ["empty/folder"]
         );
@@ -453,7 +468,6 @@ public sealed class ManifestServiceTests
                 foreach (var expected in original.Files)
                 {
                     var actual = decrypted!.Files.Single(file => StringComparer.Ordinal.Equals(file.OriginalPath, expected.OriginalPath));
-                    Assert.Equal(expected.FileHash, actual.FileHash);
                     Assert.Equal(expected.TotalSize, actual.TotalSize);
                     Assert.Equal(expected.Chunks, actual.Chunks);
                     Assert.Equal(expected.LastWriteTimeUtc, actual.LastWriteTimeUtc);
@@ -479,13 +493,12 @@ public sealed class ManifestServiceTests
             new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             [
-                new ChunkManifestFileEntry("empty.txt", "emptyhash", 0, [], modified),
-                new ChunkManifestFileEntry("small.txt", "smallhash", 12, [new ChunkManifestChunkRef("smallhash", 12)], modified),
+                new ChunkManifestFileEntry("empty.txt", 0, [], modified),
+                new ChunkManifestFileEntry("small.txt", 12, [Ref("smallhash", 12)], modified),
                 new ChunkManifestFileEntry(
                     "large.bin",
-                    "largehash",
                     9001,
-                    [new ChunkManifestChunkRef("one", 4096), new ChunkManifestChunkRef("two", 4905)],
+                    [Ref("one", 4096, 76), Ref("two", 4905, 76 + 4096 + 64)],
                     modified
                 ),
             ]
@@ -506,12 +519,17 @@ public sealed class ManifestServiceTests
             .EnumerateArray()
             .ToDictionary(static file => file.GetProperty("OriginalPath").GetString()!, StringComparer.Ordinal);
         string[] expectedDocumentMembers = ["Compression", "Files"];
-        string[] expectedChunkMembers = ["Hash", "Size"];
+        string[] expectedFileMembers = ["OriginalPath", "TotalSize", "LastWriteTimeUtc", "Chunks"];
+        string[] expectedChunkMembers = ["Hash", "Size", "Pack", "Offset", "Length"];
 
         Assert.Multiple(
             () => Assert.Equal(expectedDocumentMembers, document.EnumerateObject().Select(static m => m.Name).ToArray()),
-            () => Assert.False(files["empty.txt"].TryGetProperty("Chunks", out _)),
-            () => Assert.False(files["small.txt"].TryGetProperty("Chunks", out _)),
+            () => Assert.All(
+                files.Values,
+                file => Assert.Equal(expectedFileMembers, file.EnumerateObject().Select(static m => m.Name).ToArray())
+            ),
+            () => Assert.Equal(0, files["empty.txt"].GetProperty("Chunks").GetArrayLength()),
+            () => Assert.Equal(1, files["small.txt"].GetProperty("Chunks").GetArrayLength()),
             () => Assert.Equal(2, files["large.bin"].GetProperty("Chunks").GetArrayLength()),
             () => Assert.All(
                 files["large.bin"].GetProperty("Chunks").EnumerateArray(),
@@ -614,7 +632,7 @@ public sealed class ManifestServiceTests
             key,
             preambleSalt,
             """
-            {"Compression":3,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z"}]}
+            {"Compression":3,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h","Size":5,"Pack":"p","Offset":7,"Length":69}]}]}
             """
         );
 
@@ -627,7 +645,7 @@ public sealed class ManifestServiceTests
                 manifest.Header
             ),
             () => Assert.Equal(Convert.ToBase64String(preambleSalt), manifest.MasterSalt),
-            () => Assert.Equal([new ChunkManifestChunkRef("h", 5)], manifest.Files.Single().Chunks)
+            () => Assert.Equal([new ChunkManifestChunkRef("h", 5, "p", 7, 69)], manifest.Files.Single().Chunks)
         );
     }
 
@@ -635,12 +653,13 @@ public sealed class ManifestServiceTests
     [InlineData("""{"Files":[]}""")]
     [InlineData("""{"Compression":0}""")]
     [InlineData("""{"Compression":99,"Files":[]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":5}]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":null,"FileHash":"h","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z"}]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":4194305,"LastWriteTimeUtc":"2026-01-01T00:00:00Z"}]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":-1,"LastWriteTimeUtc":"2026-01-01T00:00:00Z"}]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[null]}]}""")]
-    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","FileHash":"h","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h"}]}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"Chunks":[]}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":null,"TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[]}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z"}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":null}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[null]}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h"}]}]}""")]
+    [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h","Size":5,"Offset":0,"Length":69}]}]}""")]
     internal async Task DecryptChunkManifest_DocumentMissingWhatItMustRecord_ReturnsNull(string json)
     {
         await using var provider = TestHost.CreateProvider();
@@ -687,9 +706,9 @@ public sealed class ManifestServiceTests
     }
 
     [Theory]
-    [InlineData("BZX", 1)]
-    [InlineData("BZC", 0)]
-    [InlineData("BZC", 2)]
+    [InlineData("BZX", 2)]
+    [InlineData("BZC", 1)]
+    [InlineData("BZC", 3)]
     internal async Task ReadChunkManifestPreambleAsync_ManifestOfAnotherFormat_ReturnsNull(string signature, int version)
     {
         await using var provider = TestHost.CreateProvider();

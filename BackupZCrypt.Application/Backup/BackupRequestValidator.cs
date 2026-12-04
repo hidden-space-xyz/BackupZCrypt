@@ -5,6 +5,7 @@ using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Application.Passwords;
+using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Application.Backup;
 
@@ -28,15 +29,10 @@ internal sealed class BackupRequestValidator(
 ) : IBackupRequestValidator
 {
     /// <summary>
-    /// The average chunk size the content-defined chunker aims for, used to estimate chunk counts.
+    /// The number of pack files above which a FAT32 destination risks running out of folder entries:
+    /// each long pack file name takes four of the 65,534 entries FAT32 allows per folder.
     /// </summary>
-    private const long AverageChunkSize = 1024 * 1024;
-
-    /// <summary>
-    /// The number of chunk files above which a FAT32 destination risks running out of folder entries:
-    /// each long chunk file name takes seven of the 65,534 entries FAT32 allows per folder.
-    /// </summary>
-    private const long FatChunkFileLimit = 8_000;
+    private const long FatPackFileLimit = 16_000;
 
     /// <summary>
     /// The conservative comparison applied to backup paths: case-insensitive on Windows and macOS,
@@ -582,7 +578,7 @@ internal sealed class BackupRequestValidator(
     private void CheckFatDestination(CachedScan scan, string destinationPath, List<LocalizableMessage> warnings)
     {
         var destinationDrive = systemStorage.GetPathRoot(destinationPath);
-        if (string.IsNullOrEmpty(destinationDrive) || scan.EstimatedChunks <= FatChunkFileLimit)
+        if (string.IsNullOrEmpty(destinationDrive) || scan.EstimatedPacks <= FatPackFileLimit)
         {
             return;
         }
@@ -709,17 +705,18 @@ internal sealed class BackupRequestValidator(
             ?? throw new DirectoryNotFoundException(sourcePath);
 
         long totalBytes = 0;
-        long estimatedChunks = 0;
 
         foreach (var file in snapshot.Files)
         {
             var size = fileOperations.TryGetFileSize(file.FullPath, out var fileSize) ? fileSize : 0;
 
             totalBytes = size > long.MaxValue - totalBytes ? long.MaxValue : totalBytes + size;
-            estimatedChunks += Math.Max(1, (size + AverageChunkSize - 1) / AverageChunkSize);
         }
 
-        CachedScan scan = new(sourcePath, snapshot, totalBytes, estimatedChunks);
+        var estimatedPacks =
+            (totalBytes / BackupConstants.MaximumPackSize) + Math.Sign(totalBytes % BackupConstants.MaximumPackSize);
+
+        CachedScan scan = new(sourcePath, snapshot, totalBytes, estimatedPacks);
         ScanCache.AddOrUpdate(request, scan);
         return scan;
     }
@@ -730,11 +727,11 @@ internal sealed class BackupRequestValidator(
     /// <param name="SourcePath">The normalized source path that was walked.</param>
     /// <param name="Snapshot">The walk's result.</param>
     /// <param name="TotalBytes">The total size of the files to back up.</param>
-    /// <param name="EstimatedChunks">The estimated number of chunks the files split into.</param>
+    /// <param name="EstimatedPacks">The estimated number of pack files the files fill.</param>
     private sealed record class CachedScan(
         string SourcePath,
         SourceSnapshot Snapshot,
         long TotalBytes,
-        long EstimatedChunks
+        long EstimatedPacks
     );
 }

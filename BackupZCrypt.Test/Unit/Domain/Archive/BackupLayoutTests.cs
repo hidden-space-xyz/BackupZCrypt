@@ -7,17 +7,18 @@ namespace BackupZCrypt.Test.Unit.Domain.Archive;
 /// this program and may therefore be cleaned up.
 /// </summary>
 /// <remarks>
-/// The writer names its temporary files with <see cref="BackupLayout.NewTemporaryFileName"/> and the
-/// cleanup recognizes them with <see cref="BackupLayout.IsTemporaryFileName"/>; if the two drifted
-/// apart, a crashed run's leftovers would never be pruned and a create would refuse a folder that
-/// holds nothing but a backup.
+/// The writer names its temporary files with <see cref="BackupLayout.NewTemporaryFileName"/> and its
+/// packs with <see cref="BackupLayout.NewPackName"/>, and the cleanup recognizes them with
+/// <see cref="BackupLayout.IsTemporaryFileName"/> and <see cref="BackupLayout.IsPackFileName"/>; if
+/// the two drifted apart, a crashed run's leftovers would never be pruned and a create would refuse a
+/// folder that holds nothing but a backup.
 /// </remarks>
 public sealed class BackupLayoutTests
 {
     /// <summary>
-    /// A valid chunk file name: 64 hexadecimal characters and the archive's file extension.
+    /// A valid pack file name: 32 hexadecimal characters and the archive's file extension.
     /// </summary>
-    private static readonly string ChunkName = new string('a', 64) + BackupConstants.AppFileExtension;
+    private static readonly string PackFileName = new string('a', 32) + BackupConstants.AppFileExtension;
 
     [Fact]
     internal void NewTemporaryFileName_IsRecognizedAsTemporaryAndAsNothingElse()
@@ -26,8 +27,8 @@ public sealed class BackupLayoutTests
 
         Assert.Multiple(
             () => Assert.True(BackupLayout.IsTemporaryFileName(name)),
-            () => Assert.False(BackupLayout.IsChunkFileName(name)),
-            () => Assert.False(BackupLayout.IsQuarantinedChunkFileName(name)),
+            () => Assert.False(BackupLayout.IsPackFileName(name)),
+            () => Assert.False(BackupLayout.IsQuarantinedPackFileName(name)),
             () => Assert.Equal(name, Path.GetFileName(name))
         );
     }
@@ -52,14 +53,43 @@ public sealed class BackupLayoutTests
     }
 
     [Fact]
-    internal void ChunkNames_AreRecognizedPlainAndQuarantined()
+    internal void PackFileNames_AreRecognizedPlainAndQuarantined()
     {
         Assert.Multiple(
-            () => Assert.True(BackupLayout.IsChunkFileName(ChunkName)),
-            () => Assert.False(BackupLayout.IsQuarantinedChunkFileName(ChunkName)),
-            () => Assert.True(BackupLayout.IsQuarantinedChunkFileName(ChunkName + BackupConstants.QuarantineExtension)),
-            () => Assert.False(BackupLayout.IsChunkFileName(ChunkName + BackupConstants.QuarantineExtension)),
-            () => Assert.False(BackupLayout.IsChunkFileName("g" + ChunkName[1..]))
+            () => Assert.True(BackupLayout.IsPackFileName(PackFileName)),
+            () => Assert.False(BackupLayout.IsQuarantinedPackFileName(PackFileName)),
+            () => Assert.True(BackupLayout.IsQuarantinedPackFileName(PackFileName + BackupConstants.QuarantineExtension)),
+            () => Assert.False(BackupLayout.IsPackFileName(PackFileName + BackupConstants.QuarantineExtension)),
+            () => Assert.False(BackupLayout.IsPackFileName("g" + PackFileName[1..])),
+            () => Assert.False(BackupLayout.IsPackFileName(new string('a', 64) + BackupConstants.AppFileExtension))
         );
+    }
+
+    [Fact]
+    internal void NewPackName_IsAWellFormedFreshNameWhoseFileTheLayoutRecognizes()
+    {
+        var name = BackupLayout.NewPackName();
+        var path = BackupLayout.PackFilePath(Path.Join("backup", "chunks"), name);
+
+        Assert.Multiple(
+            () => Assert.True(BackupLayout.IsPackName(name)),
+            () => Assert.NotEqual(name, BackupLayout.NewPackName()),
+            () => Assert.Equal(Path.Join("backup", "chunks", name + BackupConstants.AppFileExtension), path),
+            () => Assert.True(BackupLayout.IsPackFileName(Path.GetFileName(path)))
+        );
+    }
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef", true)]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF", false)]
+    [InlineData("0123456789abcdef0123456789abcde", false)]
+    [InlineData("0123456789abcdef0123456789abcdef0", false)]
+    [InlineData("0123456789abcdef0123456789abcdeg", false)]
+    [InlineData("../../0123456789abcdef0123456789", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    internal void IsPackName_AcceptsOnlyLowercaseHexOfTheWrittenLength(string? name, bool expected)
+    {
+        Assert.Equal(expected, BackupLayout.IsPackName(name));
     }
 }

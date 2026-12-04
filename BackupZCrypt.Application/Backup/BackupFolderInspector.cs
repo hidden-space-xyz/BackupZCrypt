@@ -11,7 +11,7 @@ internal static class BackupFolderInspector
 {
     /// <summary>
     /// Determines whether a folder holds nothing but a backup written by this program: its manifest,
-    /// its chunks directory with chunk files only, its lock file, and leftover temporary files.
+    /// its chunks directory with pack files only, its lock file, and leftover temporary files.
     /// </summary>
     /// <param name="fileOperationsService">The service used to list the folder.</param>
     /// <param name="directoryPath">The folder to inspect.</param>
@@ -41,7 +41,7 @@ internal static class BackupFolderInspector
             if (string.Equals(name, BackupConstants.ChunksDirectoryName, StringComparison.OrdinalIgnoreCase)
                 && fileOperationsService.DirectoryExists(fullPath)
                 && !fileOperationsService.IsReparsePoint(fullPath)
-                && ContainsOnlyChunkFiles(fileOperationsService, fullPath))
+                && ContainsOnlyPackFiles(fileOperationsService, fullPath))
             {
                 continue;
             }
@@ -61,12 +61,12 @@ internal static class BackupFolderInspector
     }
 
     /// <summary>
-    /// Determines whether a chunks directory holds only chunk, quarantined chunk, and temporary files.
+    /// Determines whether a chunks directory holds only pack, quarantined pack, and temporary files.
     /// </summary>
     /// <param name="fileOperationsService">The service used to list the folder.</param>
     /// <param name="chunksDirectory">The chunks directory to inspect.</param>
     /// <returns><see langword="true"/> when every entry is a file this program writes there.</returns>
-    private static bool ContainsOnlyChunkFiles(
+    private static bool ContainsOnlyPackFiles(
         IFileOperationsService fileOperationsService,
         string chunksDirectory
     )
@@ -74,8 +74,8 @@ internal static class BackupFolderInspector
         return fileOperationsService
             .GetDirectoryEntryNames(chunksDirectory)
             .All(static name =>
-                BackupLayout.IsChunkFileName(name)
-                || BackupLayout.IsQuarantinedChunkFileName(name)
+                BackupLayout.IsPackFileName(name)
+                || BackupLayout.IsQuarantinedPackFileName(name)
                 || BackupLayout.IsTemporaryFileName(name)
             );
     }

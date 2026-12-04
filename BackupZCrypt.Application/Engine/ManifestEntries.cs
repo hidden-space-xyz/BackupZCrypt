@@ -13,8 +13,8 @@ namespace BackupZCrypt.Application.Engine;
 internal static class ManifestEntries
 {
     /// <summary>
-    /// Validates every entry path, file hash, and chunk reference a manifest records, before any file
-    /// is created, read, or overwritten.
+    /// Validates every entry path and chunk reference a manifest records, before any file is created,
+    /// read, or overwritten.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -31,18 +31,19 @@ internal static class ManifestEntries
     /// </remarks>
     /// <param name="manifestFiles">The manifest entries to validate.</param>
     /// <exception cref="InvalidDataException">
-    /// An entry path is invalid or duplicated, a size is impossible, one chunk hash is recorded with two
-    /// sizes, or chunk sizes do not add up to the file size.
+    /// An entry path is invalid or duplicated, a size is impossible, a chunk names a malformed pack or
+    /// lies outside a pack, one chunk hash is recorded with two sizes or locations, or chunk sizes do
+    /// not add up to the file size.
     /// </exception>
     /// <exception cref="CryptographicException">
-    /// A file hash or chunk hash is not canonical Base64 of the expected length.
+    /// A chunk hash is not canonical Base64 of the expected length.
     /// </exception>
     internal static void Validate(
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
         HashSet<string> paths = new(StringComparer.Ordinal);
-        Dictionary<string, int> chunkSizes = new(StringComparer.Ordinal);
+        Dictionary<string, ChunkManifestChunkRef> chunks = new(StringComparer.Ordinal);
 
         foreach (var file in manifestFiles)
         {
@@ -57,23 +58,22 @@ internal static class ManifestEntries
                 throw new InvalidDataException("Manifest file size cannot be negative.");
             }
 
-            EnsureCanonicalHash(file.FileHash, "Invalid file hash.");
-            ValidateChunks(file, chunkSizes);
+            ValidateChunks(file, chunks);
         }
     }
 
     /// <summary>
-    /// Validates the chunk references of one manifest entry against the sizes already recorded for
-    /// the same chunks by other entries.
+    /// Validates the chunk references of one manifest entry against the references already recorded
+    /// for the same chunks by other entries.
     /// </summary>
     /// <param name="file">The manifest entry whose chunks are validated.</param>
-    /// <param name="chunkSizes">The size recorded for every chunk hash seen so far, extended with this entry's chunks.</param>
+    /// <param name="chunks">The reference recorded for every chunk hash seen so far, extended with this entry's chunks.</param>
     /// <exception cref="InvalidDataException">
-    /// A chunk size is impossible, one chunk hash is recorded with two sizes, or chunk sizes do not
-    /// add up to the file size.
+    /// A chunk size is impossible, a chunk names a malformed pack or lies outside a pack, one chunk
+    /// hash is recorded with two sizes or locations, or chunk sizes do not add up to the file size.
     /// </exception>
     /// <exception cref="CryptographicException">A chunk hash is not canonical Base64 of the expected length.</exception>
-    private static void ValidateChunks(ChunkManifestFileEntry file, Dictionary<string, int> chunkSizes)
+    private static void ValidateChunks(ChunkManifestFileEntry file, Dictionary<string, ChunkManifestChunkRef> chunks)
     {
         long totalChunkSize = 0;
 
@@ -82,6 +82,20 @@ internal static class ManifestEntries
             if (chunk.Size is <= 0 or > BackupConstants.MaximumChunkSize)
             {
                 throw new InvalidDataException("Manifest chunk size is outside the supported range.");
+            }
+
+            if (!BackupLayout.IsPackName(chunk.Pack))
+            {
+                throw new InvalidDataException("Manifest chunk names a malformed pack.");
+            }
+
+            if (
+                chunk.Offset < 0
+                || chunk.Length <= 0
+                || (long)chunk.Offset + chunk.Length > BackupConstants.MaximumPackSize
+            )
+            {
+                throw new InvalidDataException("Manifest chunk lies outside the bounds of a pack.");
             }
 
             try
@@ -95,9 +109,9 @@ internal static class ManifestEntries
 
             EnsureCanonicalHash(chunk.Hash, "Invalid chunk hash.");
 
-            if (!chunkSizes.TryAdd(chunk.Hash, chunk.Size) && chunkSizes[chunk.Hash] != chunk.Size)
+            if (!chunks.TryAdd(chunk.Hash, chunk) && chunks[chunk.Hash] != chunk)
             {
-                throw new InvalidDataException("One chunk hash has inconsistent size metadata.");
+                throw new InvalidDataException("One chunk hash has inconsistent size or location metadata.");
             }
         }
 

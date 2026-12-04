@@ -63,10 +63,10 @@ internal sealed class ChunkSealer(
     }
 
     /// <summary>
-    /// Determines whether a stored chunk file of the given length could hold a chunk of the given
-    /// plaintext size, so a truncated, padded, or oversized file is refused before it is read.
+    /// Determines whether a stored chunk of the given length could hold a chunk of the given plaintext
+    /// size, so an impossible location is refused before anything is read from it.
     /// </summary>
-    /// <param name="storedSize">The length of the stored chunk file.</param>
+    /// <param name="storedSize">The length of the stored chunk.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <returns><see langword="true"/> when the length is possible for the chunk.</returns>
     /// <exception cref="OverflowException">The size cannot be represented with the nonce and the tag added.</exception>
@@ -129,29 +129,33 @@ internal sealed class ChunkSealer(
 
     /// <summary>
     /// Authenticates and decrypts stored chunk bytes, decompresses them when compression is enabled,
-    /// and writes the plaintext to <paramref name="destination"/> while appending it to
-    /// <paramref name="hasher"/>.
+    /// writes the plaintext to <paramref name="destination"/>, and checks it against the chunk's hash.
     /// </summary>
     /// <remarks>
     /// A tampered chunk fails authentication before any of it reaches <paramref name="destination"/>,
     /// and decompression is bounded by <paramref name="chunkSize"/> so a crafted chunk cannot expand
-    /// past the size the manifest declares.
+    /// past the size the manifest declares. The plaintext is then hashed and compared with
+    /// <paramref name="chunkHash"/>, end to end, so a chunk that decompresses to anything but the
+    /// bytes backed up is refused. An uncompressed chunk is checked before it is written; a
+    /// compressed one streams to <paramref name="destination"/> first, which the caller discards when
+    /// the check fails.
     /// </remarks>
     /// <param name="storedChunk">The stored bytes of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <param name="destination">The stream the plaintext is written to.</param>
-    /// <param name="hasher">The running file hash the plaintext is appended to.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The number of plaintext bytes written to <paramref name="destination"/>.</returns>
-    /// <exception cref="CryptographicException">The chunk fails authentication or its plaintext length differs from <paramref name="chunkSize"/>.</exception>
+    /// <exception cref="CryptographicException">
+    /// The chunk fails authentication, or its plaintext length or hash differs from what the manifest
+    /// records.
+    /// </exception>
     /// <exception cref="InvalidDataException">The chunk decompresses beyond <paramref name="chunkSize"/>.</exception>
     internal async Task<long> OpenAsync(
         byte[] storedChunk,
         byte[] chunkHash,
         int chunkSize,
         Stream destination,
-        IncrementalHash hasher,
         CancellationToken cancellationToken
     )
     {
@@ -169,6 +173,8 @@ internal sealed class ChunkSealer(
                     .DecompressAsync(compressedStream, cancellationToken)
                     .ConfigureAwait(false);
 
+                using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
                 var decompressedSize = await CopyToWithHashAsync(
                         decompressedStream,
                         destination,
@@ -185,6 +191,8 @@ internal sealed class ChunkSealer(
                     );
                 }
 
+                EnsureHashMatches(hasher.GetHashAndReset(), chunkHash);
+
                 return decompressedSize;
             }
 
@@ -193,7 +201,7 @@ internal sealed class ChunkSealer(
                 throw new CryptographicException("Chunk size does not match the manifest.");
             }
 
-            hasher.AppendData(decrypted);
+            EnsureHashMatches(SHA256.HashData(decrypted), chunkHash);
             await destination.WriteAsync(decrypted, cancellationToken).ConfigureAwait(false);
 
             return decrypted.Length;
@@ -204,6 +212,59 @@ internal sealed class ChunkSealer(
             {
                 CryptographicOperations.ZeroMemory(decrypted);
             }
+        }
+    }
+
+    /// <summary>
+    /// Seals the content of a stored chunk again under a fresh nonce, without decompressing it, so a
+    /// chunk can move to another pack without its stored bytes reappearing there unchanged.
+    /// </summary>
+    /// <remarks>
+    /// Copying the stored bytes as they are would let someone comparing the old and the new pack find
+    /// where each chunk starts and ends. The decrypted content is zeroed.
+    /// </remarks>
+    /// <param name="storedChunk">The stored bytes of the chunk.</param>
+    /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
+    /// <returns>The new stored bytes, of the same length, which the caller owns.</returns>
+    /// <exception cref="CryptographicException">The chunk fails authentication.</exception>
+    internal byte[] Reseal(ReadOnlySpan<byte> storedChunk, byte[] chunkHash)
+    {
+        byte[]? content = null;
+
+        try
+        {
+            content = ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy);
+
+            return ChunkCrypto.Seal(content, chunkHash, encryptionKey, encryptionStrategy);
+        }
+        finally
+        {
+            if (content is not null)
+            {
+                CryptographicOperations.ZeroMemory(content);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Compares the hash of a chunk's plaintext with the one the manifest records, in constant time,
+    /// and zeroes the computed hash.
+    /// </summary>
+    /// <param name="actualHash">The hash computed from the plaintext, which this method zeroes.</param>
+    /// <param name="expectedHash">The hash the manifest records.</param>
+    /// <exception cref="CryptographicException">The hashes differ.</exception>
+    private static void EnsureHashMatches(byte[] actualHash, byte[] expectedHash)
+    {
+        try
+        {
+            if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
+            {
+                throw new CryptographicException("Chunk hash does not match the manifest.");
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(actualHash);
         }
     }
 
