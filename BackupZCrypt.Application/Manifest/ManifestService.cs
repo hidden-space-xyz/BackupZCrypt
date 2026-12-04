@@ -174,7 +174,7 @@ internal sealed class ManifestService(
     /// <exception cref="ArgumentNullException">
     /// <paramref name="preamble"/> or <paramref name="encryptionKey"/> is <see langword="null"/>.
     /// </exception>
-    public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, byte[] encryptionKey)
+    public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, IEncryptionKey encryptionKey)
     {
         ArgumentNullException.ThrowIfNull(preamble);
         ArgumentNullException.ThrowIfNull(encryptionKey);
@@ -215,7 +215,7 @@ internal sealed class ManifestService(
     public async Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
         ChunkManifestData manifestData,
         string destinationRoot,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         EncryptionAlgorithm algorithm,
         CancellationToken cancellationToken
     )

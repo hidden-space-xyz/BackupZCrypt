@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Test.Common;
 
 using AeadAlgorithm = NSec.Cryptography.AeadAlgorithm;
 using Key = NSec.Cryptography.Key;
@@ -39,6 +40,21 @@ public sealed class ChunkCryptoTests
         };
 
     /// <summary>
+    /// Gets the bytes of the chunk encryption sub-key every case seals under.
+    /// </summary>
+    private static byte[] RawKey => SHA256.HashData("chunk-encryption-sub-key"u8);
+
+    /// <summary>
+    /// Imports <see cref="RawKey"/> as a key of a cipher.
+    /// </summary>
+    /// <param name="algorithm">The cipher the key is for.</param>
+    /// <returns>The key, owned and disposed of by the caller.</returns>
+    private static IEncryptionKey KeyFor(EncryptionAlgorithm algorithm)
+    {
+        return TestKeys.Import(algorithm, RawKey);
+    }
+
+    /// <summary>
     /// Creates the production strategy that implements a cipher.
     /// </summary>
     /// <param name="algorithm">The cipher.</param>
@@ -73,7 +89,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(Ciphers))]
     internal void Seal_StoresTheNonceInFrontOfTheCiphertextItWasEncryptedUnder(EncryptionAlgorithm algorithm)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var content = "chunk plaintext"u8.ToArray();
         var chunkHash = SHA256.HashData(content);
         var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
@@ -82,7 +98,7 @@ public sealed class ChunkCryptoTests
 
         var nonce = stored[..nonceSize];
         var oracle = OracleFor(algorithm);
-        using var oracleKey = Key.Import(oracle, key, KeyBlobFormat.RawSymmetricKey);
+        using var oracleKey = Key.Import(oracle, RawKey, KeyBlobFormat.RawSymmetricKey);
         var expectedSealedContent = oracle.Encrypt(oracleKey, nonce, chunkHash, content);
 
         Assert.Multiple(
@@ -115,7 +131,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(Ciphers))]
     internal void Seal_SameContentTwice_DrawsAFreshNonceEachTime(EncryptionAlgorithm algorithm)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var content = "chunk plaintext"u8.ToArray();
         var chunkHash = SHA256.HashData(content);
         var strategy = StrategyFor(algorithm);
@@ -131,7 +147,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(Ciphers))]
     internal void Seal_TwoFormsOfOneChunk_NeverShareANonceAndEachOpensToItsOwnForm(EncryptionAlgorithm algorithm)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var chunkHash = SHA256.HashData("chunk plaintext"u8);
         var oneCompressedForm = "bytes one compressor version produced"u8.ToArray();
         var anotherCompressedForm = "bytes a later compressor version produced"u8.ToArray();
@@ -157,7 +173,7 @@ public sealed class ChunkCryptoTests
     [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, 4096)]
     internal void SealThenOpen_ReturnsTheContent(EncryptionAlgorithm algorithm, int length)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var content = RandomNumberGenerator.GetBytes(length);
         var chunkHash = SHA256.HashData(content);
         var strategy = StrategyFor(algorithm);
@@ -171,7 +187,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(Ciphers))]
     internal void Open_NonceCiphertextOrTagTampered_FailsAuthentication(EncryptionAlgorithm algorithm)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var content = "chunk plaintext"u8.ToArray();
         var chunkHash = SHA256.HashData(content);
         var strategy = StrategyFor(algorithm);
@@ -194,7 +210,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(Ciphers))]
     internal void Open_UnderTheHashOfAnotherChunk_FailsAuthentication(EncryptionAlgorithm algorithm)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var content = "chunk plaintext"u8.ToArray();
         var strategy = StrategyFor(algorithm);
         var stored = ChunkCrypto.Seal(content, SHA256.HashData(content), key, strategy);
@@ -206,7 +222,8 @@ public sealed class ChunkCryptoTests
     [Fact]
     internal void Open_ChunkSealedWithTheOtherCipher_FailsInsteadOfYieldingContent()
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var aegisKey = KeyFor(EncryptionAlgorithm.Aegis256);
+        using var xchachaKey = KeyFor(EncryptionAlgorithm.XChaCha20Poly1305);
         var content = "chunk plaintext"u8.ToArray();
         var chunkHash = SHA256.HashData(content);
         var aegis = StrategyFor(EncryptionAlgorithm.Aegis256);
@@ -214,10 +231,10 @@ public sealed class ChunkCryptoTests
 
         Assert.Multiple(
             () => Assert.ThrowsAny<CryptographicException>(
-                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, key, aegis), chunkHash, key, xchacha)
+                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, aegisKey, aegis), chunkHash, xchachaKey, xchacha)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, key, xchacha), chunkHash, key, aegis)
+                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, xchachaKey, xchacha), chunkHash, aegisKey, aegis)
             )
         );
     }
@@ -226,7 +243,7 @@ public sealed class ChunkCryptoTests
     [MemberData(nameof(UndersizedStoredChunks))]
     internal void Open_ShorterThanANonceAndATag_IsRefused(EncryptionAlgorithm algorithm, int length)
     {
-        var key = SHA256.HashData("chunk-encryption-sub-key"u8);
+        using var key = KeyFor(algorithm);
         var chunkHash = SHA256.HashData("chunk plaintext"u8);
         var stored = new byte[length];
 

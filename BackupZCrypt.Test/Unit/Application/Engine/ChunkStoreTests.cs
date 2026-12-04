@@ -647,11 +647,12 @@ public sealed class ChunkStoreTests
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x5A);
-        var keys = ArchiveKeys.FromMasterKey(masterKey);
+        Aegis256EncryptionStrategy encryption = new();
+        var keys = ArchiveKeys.FromMasterKey(masterKey, encryption);
 
         return new ChunkTarget(
             ChunksDirOf(backupRoot),
-            ChunkCipherSet.For(keys, new Aegis256EncryptionStrategy(), compression),
+            ChunkCipherSet.For(keys, encryption, compression),
             new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
         );
     }

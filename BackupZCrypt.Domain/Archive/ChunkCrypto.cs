@@ -49,7 +49,7 @@ public static class ChunkCrypto
     public static byte[] Seal(
         ReadOnlySpan<byte> content,
         byte[] chunkHash,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         IEncryptionAlgorithmStrategy encryption
     )
     {
@@ -90,7 +90,7 @@ public static class ChunkCrypto
     public static byte[] Open(
         ReadOnlySpan<byte> storedChunk,
         byte[] chunkHash,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         IEncryptionAlgorithmStrategy encryption
     )
     {

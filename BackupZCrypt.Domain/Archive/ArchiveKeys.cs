@@ -6,52 +6,44 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// The key schedule of an archive: the master key derived from the password and the master salt,
-/// and the purpose-bound sub-keys expanded from it for chunk encryption and the manifest. Disposing
-/// the set wipes every key it holds.
+/// The key schedule of an archive: the purpose-bound sub-keys expanded for chunk encryption and the
+/// manifest from the master key derived from the password and the master salt. Disposing the set
+/// wipes every key it holds.
 /// </summary>
 /// <remarks>
-/// Every archive is keyed this way, so the sub-key labels and the password normalization are part
-/// of the format and are pinned by the committed format fixtures.
+/// Every archive is keyed this way, so the sub-key labels, the HKDF-Expand over SHA-256 they are
+/// expanded with, and the password normalization are part of the format and are pinned by the
+/// committed format fixtures. The master key only lives on the stack while the sub-keys are
+/// expanded from it, and the sub-keys are created by the archive's cipher, which keeps their bytes
+/// out of reach of the rest of the application.
 /// </remarks>
 public sealed class ArchiveKeys : IDisposable
 {
     /// <summary>
-    /// The length in bytes of the master key and of every sub-key.
+    /// The length in bytes of the master key.
     /// </summary>
     private const int KeySizeBytes = EncryptionConstants.KeySize / 8;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArchiveKeys"/> class, taking ownership of every key.
     /// </summary>
-    /// <param name="masterKey">The key derived from the password and the master salt.</param>
     /// <param name="chunkEncryptionKey">The sub-key chunk contents are encrypted with.</param>
     /// <param name="manifestEncryptionKey">The sub-key the manifest is encrypted with.</param>
-    private ArchiveKeys(
-        byte[] masterKey,
-        byte[] chunkEncryptionKey,
-        byte[] manifestEncryptionKey
-    )
+    private ArchiveKeys(IEncryptionKey chunkEncryptionKey, IEncryptionKey manifestEncryptionKey)
     {
-        this.MasterKey = masterKey;
         this.ChunkEncryptionKey = chunkEncryptionKey;
         this.ManifestEncryptionKey = manifestEncryptionKey;
     }
 
     /// <summary>
-    /// Gets the password-derived key every sub-key is expanded from.
-    /// </summary>
-    public byte[] MasterKey { get; }
-
-    /// <summary>
     /// Gets the sub-key used to encrypt and decrypt chunk contents.
     /// </summary>
-    public byte[] ChunkEncryptionKey { get; }
+    public IEncryptionKey ChunkEncryptionKey { get; }
 
     /// <summary>
     /// Gets the sub-key used to encrypt and decrypt the manifest.
     /// </summary>
-    public byte[] ManifestEncryptionKey { get; }
+    public IEncryptionKey ManifestEncryptionKey { get; }
 
     /// <summary>
     /// Derives the key set of an archive from the password the user typed.
@@ -59,26 +51,38 @@ public sealed class ArchiveKeys : IDisposable
     /// <remarks>
     /// The password is normalized to Unicode normalization form C first, so the same characters open
     /// the archive whichever composed or decomposed form the keyboard, input method, or operating
-    /// system produced.
+    /// system produced. The master key is derived into a stack buffer that is zeroed before the
+    /// method returns, whether it succeeds or throws.
     /// </remarks>
     /// <param name="password">The password as the user typed it.</param>
     /// <param name="masterSalt">The master salt generated for or read from the archive.</param>
     /// <param name="keyDerivation">The strategy implementing the archive's key derivation function.</param>
+    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
     /// <returns>The derived key set, owned by the caller.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ArchiveKeys Derive(
         string password,
         byte[] masterSalt,
-        IKeyDerivationAlgorithmStrategy keyDerivation
+        IKeyDerivationAlgorithmStrategy keyDerivation,
+        IEncryptionAlgorithmStrategy encryption
     )
     {
         ArgumentNullException.ThrowIfNull(password);
         ArgumentNullException.ThrowIfNull(masterSalt);
         ArgumentNullException.ThrowIfNull(keyDerivation);
+        ArgumentNullException.ThrowIfNull(encryption);
 
-        return FromMasterKey(
-            keyDerivation.DeriveKey(NormalizePassword(password), masterSalt, EncryptionConstants.KeySize)
-        );
+        Span<byte> masterKey = stackalloc byte[KeySizeBytes];
+
+        try
+        {
+            keyDerivation.DeriveKey(NormalizePassword(password), masterSalt, masterKey);
+            return FromMasterKey(masterKey, encryption);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(masterKey);
+        }
     }
 
     /// <summary>
@@ -87,31 +91,27 @@ public sealed class ArchiveKeys : IDisposable
     /// <remarks>
     /// Only the expand step is applied because the master key is already a full-length output of a
     /// password-based KDF; the context label is what keeps each sub-key bound to one purpose and
-    /// independent of the others. The master key is zeroed if expansion fails, so no key material
-    /// survives an error.
+    /// independent of the others. A sub-key already expanded is disposed of if a later one fails, so
+    /// no key survives an error.
     /// </remarks>
-    /// <param name="masterKey">The master key, whose ownership passes to the returned set.</param>
-    /// <returns>The key set holding the master key and its sub-keys.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="masterKey"/> is <see langword="null"/>.</exception>
-    public static ArchiveKeys FromMasterKey(byte[] masterKey)
+    /// <param name="masterKey">The master key, which stays owned by the caller.</param>
+    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
+    /// <returns>The key set holding the sub-keys.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="encryption"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="masterKey"/> is too short to expand.</exception>
+    public static ArchiveKeys FromMasterKey(ReadOnlySpan<byte> masterKey, IEncryptionAlgorithmStrategy encryption)
     {
-        ArgumentNullException.ThrowIfNull(masterKey);
+        ArgumentNullException.ThrowIfNull(encryption);
 
-        byte[]? chunkEncryptionKey = null;
-        byte[]? manifestEncryptionKey = null;
+        var chunkEncryptionKey = encryption.ExpandKey(masterKey, "chunk-encryption"u8);
 
         try
         {
-            chunkEncryptionKey = ExpandSubKey(masterKey, "chunk-encryption"u8);
-            manifestEncryptionKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
-
-            return new ArchiveKeys(masterKey, chunkEncryptionKey, manifestEncryptionKey);
+            return new ArchiveKeys(chunkEncryptionKey, encryption.ExpandKey(masterKey, "manifest-encryption"u8));
         }
         catch
         {
-            CryptographicOperations.ZeroMemory(masterKey);
-            ZeroIfCreated(chunkEncryptionKey);
-            ZeroIfCreated(manifestEncryptionKey);
+            chunkEncryptionKey.Dispose();
             throw;
         }
     }
@@ -128,13 +128,12 @@ public sealed class ArchiveKeys : IDisposable
     }
 
     /// <summary>
-    /// Wipes the master key and every sub-key from memory.
+    /// Wipes every sub-key from memory.
     /// </summary>
     public void Dispose()
     {
-        CryptographicOperations.ZeroMemory(this.MasterKey);
-        CryptographicOperations.ZeroMemory(this.ChunkEncryptionKey);
-        CryptographicOperations.ZeroMemory(this.ManifestEncryptionKey);
+        this.ChunkEncryptionKey.Dispose();
+        this.ManifestEncryptionKey.Dispose();
     }
 
     /// <summary>
@@ -152,31 +151,6 @@ public sealed class ArchiveKeys : IDisposable
         catch (ArgumentException)
         {
             return password;
-        }
-    }
-
-    /// <summary>
-    /// Expands one 256-bit sub-key from the master key.
-    /// </summary>
-    /// <param name="masterKey">The master key derived from the password.</param>
-    /// <param name="context">The label identifying the sub-key's purpose.</param>
-    /// <returns>The derived sub-key.</returns>
-    private static byte[] ExpandSubKey(byte[] masterKey, ReadOnlySpan<byte> context)
-    {
-        var subKey = new byte[KeySizeBytes];
-        HKDF.Expand(HashAlgorithmName.SHA256, masterKey, subKey, context);
-        return subKey;
-    }
-
-    /// <summary>
-    /// Wipes an optional sub-key that was allocated before a later expansion failed.
-    /// </summary>
-    /// <param name="key">The key to wipe, or <see langword="null"/> when it was never created.</param>
-    private static void ZeroIfCreated(byte[]? key)
-    {
-        if (key is not null)
-        {
-            CryptographicOperations.ZeroMemory(key);
         }
     }
 }

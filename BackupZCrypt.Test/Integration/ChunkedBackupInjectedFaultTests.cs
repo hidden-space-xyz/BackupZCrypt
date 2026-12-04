@@ -840,7 +840,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     /// Decrypts the manifest of a backup, passes it through <paramref name="rewrite"/>, and saves the
     /// result with the archive's own keys, so the edited manifest still authenticates.
     /// </summary>
-    /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>
+    /// <param name="provider">The provider holding the real manifest service and key derivation and encryption strategies.</param>
     /// <param name="backupRoot">The backup whose manifest is edited.</param>
     /// <param name="rewrite">Maps the decrypted manifest to the one saved in its place.</param>
     /// <returns>A task that completes once the edited manifest has been saved.</returns>
@@ -859,7 +859,10 @@ public sealed class ChunkedBackupInjectedFaultTests
             preamble.MasterSalt,
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
-                .Resolve(preamble.KeyDerivation)
+                .Resolve(preamble.KeyDerivation),
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
         );
 
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
@@ -1008,7 +1011,7 @@ public sealed class ChunkedBackupInjectedFaultTests
         }
 
         /// <inheritdoc/>
-        public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, byte[] encryptionKey)
+        public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, IEncryptionKey encryptionKey)
         {
             return inner.DecryptChunkManifest(preamble, encryptionKey);
         }
@@ -1017,7 +1020,7 @@ public sealed class ChunkedBackupInjectedFaultTests
         public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
             ChunkManifestData manifestData,
             string destinationRoot,
-            byte[] encryptionKey,
+            IEncryptionKey encryptionKey,
             EncryptionAlgorithm algorithm,
             CancellationToken cancellationToken
         )

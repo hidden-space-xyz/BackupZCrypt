@@ -1,16 +1,14 @@
-using System.Text;
+using System.Security.Cryptography;
 
-using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
-
-using NSubstitute;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
-/// Unit tests for <see cref="ArchiveKeys"/>: every purpose gets its own sub-key, the same characters typed in
-/// any Unicode composition open the same archive, and no key material is left in memory after disposal or
-/// after a failed expansion.
+/// Unit tests for <see cref="ArchiveKeys"/>: every purpose gets its own sub-key expanded from the
+/// password-derived master key, the same characters typed in any Unicode composition open the same
+/// archive, and no sub-key outlives the set or survives a failed expansion.
 /// </summary>
 public sealed class ArchiveKeysTests
 {
@@ -20,76 +18,86 @@ public sealed class ArchiveKeysTests
     private static readonly byte[] Salt = new byte[EncryptionConstants.SaltSize];
 
     [Fact]
-    internal void Derive_ExpandsADistinctSubKeyForEveryPurpose()
+    internal void Derive_ExpandsASubKeyForEveryPurposeFromTheMasterKeyOfThePassword()
     {
-        using var sut = ArchiveKeys.Derive("password", Salt, Strategy(out _));
+        RecordingKeyExpansionStrategy encryption = new();
 
-        byte[][] keys = [sut.MasterKey, sut.ChunkEncryptionKey, sut.ManifestEncryptionKey];
+        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), encryption);
 
+        var masterKey = RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8);
         Assert.Multiple(
-            () => Assert.All(keys[1..], static key => Assert.Equal(EncryptionConstants.KeySize / 8, key.Length)),
-            () => Assert.Equal(keys.Length, keys.Select(Convert.ToHexString).Distinct().Count())
+            () => Assert.Equal(
+                ["chunk-encryption", "manifest-encryption"],
+                encryption.Expansions.Select(static e => e.Context)
+            ),
+            () => Assert.All(encryption.Expansions, e => Assert.Equal(masterKey, e.MasterKey)),
+            () => Assert.Same(encryption.Expansions[0].Key, sut.ChunkEncryptionKey),
+            () => Assert.Same(encryption.Expansions[1].Key, sut.ManifestEncryptionKey)
         );
     }
 
     [Fact]
     internal void Derive_ComposedAndDecomposedPasswords_DeriveFromTheSameComposedForm()
     {
-        var strategy = Strategy(out var passwords);
+        RecordingKeyDerivationStrategy keyDerivation = new();
+        RecordingKeyExpansionStrategy encryption = new();
 
-        using var composed = ArchiveKeys.Derive("café", Salt, strategy);
-        using var decomposed = ArchiveKeys.Derive("café", Salt, strategy);
+        using var composed = ArchiveKeys.Derive("café", Salt, keyDerivation, encryption);
+        using var decomposed = ArchiveKeys.Derive("café", Salt, keyDerivation, encryption);
 
         Assert.Multiple(
-            () => Assert.Equal(["café", "café"], passwords),
-            () => Assert.Equal(composed.ChunkEncryptionKey, decomposed.ChunkEncryptionKey)
+            () => Assert.Equal(["café", "café"], keyDerivation.Passwords),
+            () => Assert.Equal(encryption.Expansions[0].MasterKey, encryption.Expansions[2].MasterKey)
         );
     }
 
     [Fact]
     internal void Derive_PasswordThatIsNotValidUnicode_IsUsedAsTyped()
     {
-        var strategy = Strategy(out var passwords);
+        RecordingKeyDerivationStrategy keyDerivation = new();
 
-        using var sut = ArchiveKeys.Derive("broken\uD800", Salt, strategy);
+        using var sut = ArchiveKeys.Derive("broken\uD800", Salt, keyDerivation, new RecordingKeyExpansionStrategy());
 
-        Assert.Equal(["broken\uD800"], passwords);
+        Assert.Equal(["broken\uD800"], keyDerivation.Passwords);
     }
 
     [Fact]
     internal void Derive_NullArguments_Throw()
     {
-        var strategy = Strategy(out _);
+        RecordingKeyDerivationStrategy keyDerivation = new();
+        RecordingKeyExpansionStrategy encryption = new();
 
         Assert.Multiple(
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, strategy)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, strategy)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!)),
-            () => Assert.Throws<ArgumentNullException>(static () => ArchiveKeys.FromMasterKey(null!))
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, keyDerivation, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, keyDerivation, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, null!)),
+            () => Assert.Throws<ArgumentNullException>(static () => ArchiveKeys.FromMasterKey(new byte[32], null!))
         );
     }
 
     [Fact]
-    internal void Dispose_WipesTheMasterKeyAndEverySubKey()
+    internal void Dispose_DisposesOfEverySubKey()
     {
-        var sut = ArchiveKeys.Derive("password", Salt, Strategy(out _));
+        RecordingKeyExpansionStrategy encryption = new();
+        var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), encryption);
 
         sut.Dispose();
 
-        Assert.All(
-            [sut.MasterKey, sut.ChunkEncryptionKey, sut.ManifestEncryptionKey],
-            static key => Assert.All(key, static b => Assert.Equal(0, b))
-        );
+        Assert.All(encryption.Expansions, static e => Assert.True(e.Key.IsDisposed));
     }
 
     [Fact]
-    internal void FromMasterKey_TooShortToExpand_ThrowsAndWipesTheMasterKey()
+    internal void FromMasterKey_LaterExpansionFails_ThrowsAndDisposesOfTheSubKeyAlreadyExpanded()
     {
-        var masterKey = Enumerable.Repeat((byte)0xAB, 8).ToArray();
+        RecordingKeyExpansionStrategy encryption = new(failingExpansion: 1);
 
-        _ = Assert.ThrowsAny<ArgumentException>(() => ArchiveKeys.FromMasterKey(masterKey));
+        _ = Assert.Throws<CryptographicException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption));
 
-        Assert.All(masterKey, static b => Assert.Equal(0, b));
+        Assert.Multiple(
+            () => Assert.Single(encryption.Expansions),
+            () => Assert.True(encryption.Expansions[0].Key.IsDisposed)
+        );
     }
 
     [Fact]
@@ -102,34 +110,5 @@ public sealed class ArchiveKeysTests
             () => Assert.Equal(EncryptionConstants.SaltSize, first.Length),
             () => Assert.NotEqual(first, second)
         );
-    }
-
-    /// <summary>
-    /// Builds a key-derivation strategy that derives a deterministic key from the password and records it.
-    /// </summary>
-    /// <param name="passwords">The passwords the strategy was asked to derive from.</param>
-    /// <returns>The strategy.</returns>
-    private static IKeyDerivationAlgorithmStrategy Strategy(out List<string> passwords)
-    {
-        List<string> received = [];
-        var strategy = Substitute.For<IKeyDerivationAlgorithmStrategy>();
-        _ = strategy
-            .DeriveKey(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<int>())
-            .Returns(call =>
-            {
-                var password = call.ArgAt<string>(0);
-                received.Add(password);
-                var key = new byte[call.ArgAt<int>(2)];
-                var seed = Encoding.Unicode.GetBytes(password);
-                for (var i = 0; i < key.Length; i++)
-                {
-                    key[i] = (byte)(seed[i % seed.Length] + i);
-                }
-
-                return key;
-            });
-
-        passwords = received;
-        return strategy;
     }
 }

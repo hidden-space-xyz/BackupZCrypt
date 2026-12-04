@@ -48,7 +48,7 @@ internal interface IManifestService
     /// <param name="preamble">The manifest preamble previously read from disk.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
     /// <returns>The decrypted manifest data, or <see langword="null"/> if decryption or validation failed.</returns>
-    public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, byte[] encryptionKey);
+    public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, IEncryptionKey encryptionKey);
 
     /// <summary>
     /// Encrypts and writes a chunked manifest atomically to the destination root.
@@ -62,7 +62,7 @@ internal interface IManifestService
     public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
         ChunkManifestData manifestData,
         string destinationRoot,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         EncryptionAlgorithm algorithm,
         CancellationToken cancellationToken
     );

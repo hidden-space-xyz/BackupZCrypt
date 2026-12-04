@@ -168,7 +168,7 @@ public static class ManifestCodec
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ChunkManifestData? Decrypt(
         ManifestPreamble preamble,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         IEncryptionAlgorithmStrategy encryption
     )
     {
@@ -250,7 +250,7 @@ public static class ManifestCodec
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         byte[] masterSalt,
-        byte[] encryptionKey,
+        IEncryptionKey encryptionKey,
         EncryptionAlgorithm algorithm,
         IEncryptionAlgorithmStrategy encryption
     )

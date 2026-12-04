@@ -152,7 +152,8 @@ public sealed class ChunkReaderTests
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x3C);
-        var cipher = ChunkCipherSet.For(ArchiveKeys.FromMasterKey(masterKey), new Aegis256EncryptionStrategy(), null);
+        Aegis256EncryptionStrategy encryption = new();
+        var cipher = ChunkCipherSet.For(ArchiveKeys.FromMasterKey(masterKey, encryption), encryption, null);
         var hash = SHA256.HashData(Content);
         var stored = await cipher.Sealer.SealAsync(Content, hash, CancellationToken.None);
 

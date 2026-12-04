@@ -183,16 +183,14 @@ public sealed class OnDiskFormatTests
     )
     {
         using var provider = TestHost.CreateProvider();
+        var masterKey = new byte[EncryptionConstants.KeySize / 8];
 
-        using var keys = ArchiveKeys.Derive(
-            Password,
-            OnDiskFormatFixtures.GoldenSalt,
-            provider
-                .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
-                .Resolve(algorithm)
-        );
+        provider
+            .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
+            .Resolve(algorithm)
+            .DeriveKey(Password, OnDiskFormatFixtures.GoldenSalt, masterKey);
 
-        Assert.Equal(expectedHex, Convert.ToHexStringLower(keys.MasterKey));
+        Assert.Equal(expectedHex, Convert.ToHexStringLower(masterKey));
     }
 
     [Theory]
@@ -208,18 +206,32 @@ public sealed class OnDiskFormatTests
     {
         Assert.Contains(label, OnDiskFormatFixtures.SubKeyLabels);
 
-        using var keys = ArchiveKeys.FromMasterKey(
-            Convert.FromHexString("ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a")
+        using var provider = TestHost.CreateProvider();
+        var encryptionStrategies = provider.GetRequiredService<
+            IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
+        >();
+
+        Assert.All(
+            Enum.GetValues<EncryptionAlgorithm>(),
+            algorithm =>
+            {
+                var encryption = encryptionStrategies.Resolve(algorithm);
+                using var keys = ArchiveKeys.FromMasterKey(
+                    Convert.FromHexString("ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a"),
+                    encryption
+                );
+                using var pinned = TestKeys.Import(algorithm, Convert.FromHexString(expectedHex));
+
+                var subKey = label switch
+                {
+                    "chunk-encryption" => keys.ChunkEncryptionKey,
+                    "manifest-encryption" => keys.ManifestEncryptionKey,
+                    _ => throw new ArgumentOutOfRangeException(nameof(label)),
+                };
+
+                Assert.Equal(SealProbe(encryption, pinned), SealProbe(encryption, subKey));
+            }
         );
-
-        var subKey = label switch
-        {
-            "chunk-encryption" => keys.ChunkEncryptionKey,
-            "manifest-encryption" => keys.ManifestEncryptionKey,
-            _ => throw new ArgumentOutOfRangeException(nameof(label)),
-        };
-
-        Assert.Equal(expectedHex, Convert.ToHexStringLower(subKey));
     }
 
     [Theory]
@@ -233,11 +245,15 @@ public sealed class OnDiskFormatTests
         using var provider = TestHost.CreateProvider();
         var stored = Convert.FromHexString(storedChunkHex);
         var nonce = OnDiskFormatFixtures.GoldenChunkNonce(algorithm);
+        using var key = TestKeys.Import(
+            algorithm,
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex)
+        );
 
         var content = ChunkCrypto.Open(
             stored,
             SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent),
-            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex),
+            key,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
                 .Resolve(algorithm)
@@ -321,6 +337,23 @@ public sealed class OnDiskFormatTests
     private static OnDiskFormatFixture FixtureNamed(string name)
     {
         return OnDiskFormatFixtures.All.Single(fixture => fixture.Name == name);
+    }
+
+    /// <summary>
+    /// Seals the golden chunk under a key with the cipher's golden nonce, so two keys whose bytes
+    /// cannot be read are shown to be the same key by sealing the same bytes.
+    /// </summary>
+    /// <param name="encryption">The cipher the key is for.</param>
+    /// <param name="key">The key to seal under.</param>
+    /// <returns>The ciphertext and its tag.</returns>
+    private static byte[] SealProbe(IEncryptionAlgorithmStrategy encryption, IEncryptionKey key)
+    {
+        return encryption.EncryptToArray(
+            OnDiskFormatFixtures.GoldenChunkContent,
+            key,
+            OnDiskFormatFixtures.GoldenChunkNonce(encryption.Id),
+            []
+        );
     }
 
     /// <summary>

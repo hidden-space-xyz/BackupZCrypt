@@ -93,7 +93,8 @@ internal sealed class BackupWriter(
             using var keys = cipherFactory.DeriveKeys(
                 password,
                 masterSalt,
-                algorithms.KeyDerivationAlgorithm
+                algorithms.KeyDerivationAlgorithm,
+                algorithms.EncryptionAlgorithm
             );
 
             var cipher = cipherFactory.CreateChunkCipher(

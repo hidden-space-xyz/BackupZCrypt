@@ -6,6 +6,7 @@ using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.Manifest;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Test.Common;
 
 using NSubstitute;
 
@@ -13,7 +14,7 @@ namespace BackupZCrypt.Test.Unit.Application.Engine;
 
 /// <summary>
 /// Unit tests for <see cref="BackupOpener"/>, which derives an archive's keys and must wipe them on
-/// every path that does not hand them to the opened backup.
+/// every path that does not hand them over to the opened backup.
 /// </summary>
 public sealed class BackupOpenerTests
 {
@@ -49,9 +50,14 @@ public sealed class BackupOpenerTests
     private readonly IManifestService manifestService = Substitute.For<IManifestService>();
 
     /// <summary>
+    /// The cipher that expands the archive's sub-keys, recording each key it hands out.
+    /// </summary>
+    private readonly RecordingKeyExpansionStrategy encryption = new();
+
+    /// <summary>
     /// The manifest key the opener handed to the manifest service, captured to check what became of it.
     /// </summary>
-    private byte[]? manifestKey;
+    private IEncryptionKey? manifestKey;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BackupOpenerTests"/> class with a folder whose
@@ -65,20 +71,18 @@ public sealed class BackupOpenerTests
     }
 
     [Fact]
-    internal async Task Open_ManifestDecrypts_HandsAnEqualKeyScheduleToTheOpenedBackupAndWipesItsOwn()
+    internal async Task Open_ManifestDecrypts_HandsTheKeyScheduleOverToTheOpenedBackup()
     {
         ChunkManifestData manifest = new(
             new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(Preamble.MasterSalt),
             []
         );
-        byte[] keyWhenUsed = [];
         _ = this.manifestService
-            .DecryptChunkManifest(Preamble, Arg.Any<byte[]>())
+            .DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>())
             .Returns(call =>
             {
-                this.manifestKey = call.ArgAt<byte[]>(1);
-                keyWhenUsed = [.. this.manifestKey];
+                this.manifestKey = call.ArgAt<IEncryptionKey>(1);
                 return manifest;
             });
 
@@ -89,21 +93,22 @@ public sealed class BackupOpenerTests
             Assert.Multiple(
                 () => Assert.Null(error),
                 () => Assert.Same(manifest, backup?.Manifest),
-                () => Assert.Contains(keyWhenUsed, static b => b != 0),
-                () => Assert.Equal(keyWhenUsed, backup?.Keys.ManifestEncryptionKey),
-                this.AssertManifestKeyWiped
+                () => Assert.Same(this.manifestKey, backup?.Keys.ManifestEncryptionKey),
+                () => Assert.All(this.encryption.Expansions, static e => Assert.False(e.Key.IsDisposed))
             );
         }
+
+        this.AssertKeysWiped();
     }
 
     [Fact]
     internal async Task Open_WrongPassword_ReportsTheGivenCodeAndWipesTheKeys()
     {
         _ = this.manifestService
-            .DecryptChunkManifest(Preamble, Arg.Any<byte[]>())
+            .DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>())
             .Returns(call =>
             {
-                this.manifestKey = call.ArgAt<byte[]>(1);
+                this.manifestKey = call.ArgAt<IEncryptionKey>(1);
                 return null;
             });
 
@@ -112,7 +117,7 @@ public sealed class BackupOpenerTests
         Assert.Multiple(
             () => Assert.Null(backup),
             () => Assert.Equal(WrongPasswordCode, error?.Code),
-            this.AssertManifestKeyWiped
+            this.AssertKeysWiped
         );
     }
 
@@ -120,30 +125,37 @@ public sealed class BackupOpenerTests
     internal async Task Open_ManifestDecryptionThrows_PropagatesAndWipesTheKeys()
     {
         _ = this.manifestService
-            .DecryptChunkManifest(Preamble, Arg.Any<byte[]>())
+            .DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>())
             .Returns(call =>
             {
-                this.manifestKey = call.ArgAt<byte[]>(1);
+                this.manifestKey = call.ArgAt<IEncryptionKey>(1);
                 throw new CryptographicException("injected failure");
             });
 
         _ = await Assert.ThrowsAsync<CryptographicException>(this.OpenAsync);
 
-        this.AssertManifestKeyWiped();
+        this.AssertKeysWiped();
     }
 
     /// <summary>
-    /// Creates a key derivation registry whose only strategy returns a fresh random master key.
+    /// Creates a key derivation registry whose only strategy derives a master key from the password.
     /// </summary>
     /// <returns>The substitute registry.</returns>
     private static IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> CreateKeyDerivations()
     {
-        var strategy = Substitute.For<IKeyDerivationAlgorithmStrategy>();
-        _ = strategy
-            .DeriveKey(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<int>())
-            .Returns(_ => RandomNumberGenerator.GetBytes(EncryptionConstants.KeySize / 8));
         var registry = Substitute.For<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>();
-        _ = registry.Resolve(KeyDerivationAlgorithm.Argon2id).Returns(strategy);
+        _ = registry.Resolve(KeyDerivationAlgorithm.Argon2id).Returns(new RecordingKeyDerivationStrategy());
+        return registry;
+    }
+
+    /// <summary>
+    /// Creates an encryption registry whose only strategy is the recording cipher.
+    /// </summary>
+    /// <returns>The substitute registry.</returns>
+    private IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> CreateEncryptions()
+    {
+        var registry = Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>();
+        _ = registry.Resolve(EncryptionAlgorithm.Aegis256).Returns(this.encryption);
         return registry;
     }
 
@@ -157,7 +169,7 @@ public sealed class BackupOpenerTests
             this.manifestService,
             new ArchiveCipherFactory(
                 Substitute.For<IStrategyRegistry<CompressionMode, ICompressionStrategy>>(),
-                Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>(),
+                this.CreateEncryptions(),
                 CreateKeyDerivations()
             )
         );
@@ -172,11 +184,15 @@ public sealed class BackupOpenerTests
     }
 
     /// <summary>
-    /// Asserts that the opener handed a manifest key to the manifest service and wiped it afterwards.
+    /// Asserts that the opener handed the manifest sub-key to the manifest service and that every
+    /// sub-key it derived has been wiped since.
     /// </summary>
-    private void AssertManifestKeyWiped()
+    private void AssertKeysWiped()
     {
-        Assert.NotNull(this.manifestKey);
-        Assert.All(this.manifestKey, static b => Assert.Equal(0, b));
+        Assert.Multiple(
+            () => Assert.Equal(2, this.encryption.Expansions.Count),
+            () => Assert.Same(this.encryption.Expansions[1].Key, this.manifestKey),
+            () => Assert.All(this.encryption.Expansions, static e => Assert.True(e.Key.IsDisposed))
+        );
     }
 }

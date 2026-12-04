@@ -99,7 +99,9 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 | **Durability**       | Every pack, and then the manifest, is flushed to the disk before it is put in place, so a crash or power cut leaves either the previous backup or the new one, never a broken mix                                                               |
 | **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every chunk's SHA-256 is re-checked against the manifest                                                                          |
 
-Key material is wiped from memory after use, and chunk hashes are compared in constant time.
+The master key is derived into a stack buffer and wiped as soon as the sub-keys are expanded from it. The
+sub-keys are held in libsodium's guarded memory, can never be exported, and are wiped when the operation ends.
+Chunk hashes are compared in constant time.
 
 Backups are portable between operating systems: the manifest records paths with `/` separators and in Unicode
 composed form regardless of the platform that wrote it, so an archive created on Windows rebuilds the same

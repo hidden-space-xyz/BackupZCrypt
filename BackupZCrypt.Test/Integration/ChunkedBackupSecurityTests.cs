@@ -81,7 +81,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         var rootsDir = Path.Join(restoreArea.Path, "roots");
@@ -200,8 +200,11 @@ public sealed class ChunkedBackupSecurityTests
             Password
         );
 
-        var chunkEncryptionKey = ExpandSubKey(masterKey, "chunk-encryption"u8);
-        var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        var chunkEncryptionKeyBytes = ExpandSubKey(masterKey, "chunk-encryption"u8);
+        var manifestKeyBytes = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        using var chunkEncryptionKey = TestKeys.Import(preamble.Algorithm, chunkEncryptionKeyBytes);
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, manifestKeyBytes);
+        using var masterKeyAsKey = TestKeys.Import(preamble.Algorithm, masterKey);
 
         var chunkRef = manifest.Files[0].Chunks[0];
         var chunkHash = Convert.FromBase64String(chunkRef.Hash);
@@ -221,7 +224,7 @@ public sealed class ChunkedBackupSecurityTests
                 chunkHash
             );
 
-        var distinctSubKeys = new[] { masterKey, chunkEncryptionKey, manifestKey }
+        var distinctSubKeys = new[] { masterKey, chunkEncryptionKeyBytes, manifestKeyBytes }
             .Select(Convert.ToHexStringLower)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -231,7 +234,7 @@ public sealed class ChunkedBackupSecurityTests
             () => Assert.Equal(3, distinctSubKeys.Count),
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, manifestKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, chunkEncryptionKey)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble, masterKey))
+            () => Assert.Null(manifestService.DecryptChunkManifest(preamble, masterKeyAsKey))
         );
     }
 
@@ -352,7 +355,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = Assert.Single(manifest.Files);
         var chunk = Assert.Single(entry.Chunks);
 
@@ -518,7 +521,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        var manifestKey = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         Assert.Equal(5000L, entry.TotalSize);
@@ -640,16 +643,15 @@ public sealed class ChunkedBackupSecurityTests
             await manifestService.ReadChunkManifestPreambleAsync(backupRoot, CancellationToken.None)
             ?? throw new InvalidOperationException("The backup under test has no readable manifest preamble.");
 
-        var masterKey = provider
+        var masterKey = new byte[EncryptionConstants.KeySize / 8];
+        provider
             .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
             .Resolve(preamble.KeyDerivation)
-            .DeriveKey(password, preamble.MasterSalt, EncryptionConstants.KeySize);
+            .DeriveKey(password, preamble.MasterSalt, masterKey);
 
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var manifest =
-            manifestService.DecryptChunkManifest(
-                preamble,
-                ExpandSubKey(masterKey, "manifest-encryption"u8)
-            )
+            manifestService.DecryptChunkManifest(preamble, manifestKey)
             ?? throw new InvalidOperationException("The manifest under test did not decrypt with the derived key.");
 
         return (preamble, masterKey, manifest);
@@ -669,7 +671,7 @@ public sealed class ChunkedBackupSecurityTests
         IServiceProvider provider,
         string backupRoot,
         ManifestPreamble preamble,
-        byte[] manifestKey,
+        IEncryptionKey manifestKey,
         ChunkManifestData manifest
     )
     {

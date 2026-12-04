@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
@@ -209,7 +207,7 @@ public sealed class CrossPlatformManifestTests
     /// Reads and decrypts the manifest of an existing backup so a test can inspect the entry paths
     /// exactly as they were persisted.
     /// </summary>
-    /// <param name="provider">The provider holding the real manifest and key derivation services.</param>
+    /// <param name="provider">The provider holding the real manifest, key derivation, and encryption services.</param>
     /// <param name="backupRoot">The backup root whose manifest is read.</param>
     /// <returns>The decrypted manifest contents.</returns>
     private static async Task<ChunkManifestData> ReadManifestAsync(
@@ -219,18 +217,11 @@ public sealed class CrossPlatformManifestTests
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
         var preamble = await ReadPreambleAsync(manifestService, backupRoot);
-        var manifestKey = DeriveManifestKey(provider, preamble);
+        using var keys = DeriveKeys(provider, preamble);
 
-        try
-        {
-            var manifest = manifestService.DecryptChunkManifest(preamble, manifestKey);
-            Assert.NotNull(manifest);
-            return manifest;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(manifestKey);
-        }
+        var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        Assert.NotNull(manifest);
+        return manifest;
     }
 
     /// <summary>
@@ -243,7 +234,7 @@ public sealed class CrossPlatformManifestTests
     /// the notation of its paths, rather than a corrupt file the reader would reject for the wrong
     /// reason.
     /// </remarks>
-    /// <param name="provider">The provider holding the real manifest and key derivation services.</param>
+    /// <param name="provider">The provider holding the real manifest, key derivation, and encryption services.</param>
     /// <param name="backupRoot">The backup root whose manifest is rewritten.</param>
     /// <param name="rewritePath">Maps an existing entry path to the one that replaces it.</param>
     /// <returns>A task that completes once the rewritten manifest has been saved.</returns>
@@ -255,33 +246,26 @@ public sealed class CrossPlatformManifestTests
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
         var preamble = await ReadPreambleAsync(manifestService, backupRoot);
-        var manifestKey = DeriveManifestKey(provider, preamble);
+        using var keys = DeriveKeys(provider, preamble);
 
-        try
-        {
-            var manifest = manifestService.DecryptChunkManifest(preamble, manifestKey);
-            Assert.NotNull(manifest);
+        var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        Assert.NotNull(manifest);
 
-            var renamedFiles = manifest
-                .Files.Select(f => f with { OriginalPath = rewritePath(f.OriginalPath) })
-                .ToList();
+        var renamedFiles = manifest
+            .Files.Select(f => f with { OriginalPath = rewritePath(f.OriginalPath) })
+            .ToList();
 
-            var rewritten = manifest with { Files = renamedFiles };
+        var rewritten = manifest with { Files = renamedFiles };
 
-            var errors = await manifestService.SaveChunkManifestAsync(
-                rewritten,
-                backupRoot,
-                manifestKey,
-                preamble.Algorithm,
-                CancellationToken.None
-            );
+        var errors = await manifestService.SaveChunkManifestAsync(
+            rewritten,
+            backupRoot,
+            keys.ManifestEncryptionKey,
+            preamble.Algorithm,
+            CancellationToken.None
+        );
 
-            Assert.Empty(errors);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(manifestKey);
-        }
+        Assert.Empty(errors);
     }
 
     /// <summary>
@@ -305,20 +289,21 @@ public sealed class CrossPlatformManifestTests
     }
 
     /// <summary>
-    /// Derives the manifest encryption sub-key through <see cref="ArchiveKeys"/>, the key schedule
-    /// the backup engine uses, so a test can read or rewrite a real manifest without going through
-    /// the engine.
+    /// Derives the archive's keys through <see cref="ArchiveKeys"/>, the key schedule the backup
+    /// engine uses, so a test can read or rewrite a real manifest without going through the engine.
     /// </summary>
-    /// <param name="provider">The provider holding the real key derivation strategies.</param>
-    /// <param name="preamble">The preamble carrying the master salt and key derivation algorithm.</param>
-    /// <returns>A copy of the manifest encryption key; the caller wipes it.</returns>
-    private static byte[] DeriveManifestKey(ServiceProvider provider, ManifestPreamble preamble)
+    /// <param name="provider">The provider holding the real key derivation and encryption strategies.</param>
+    /// <param name="preamble">The preamble carrying the master salt and the algorithms.</param>
+    /// <returns>The archive's keys, owned and disposed of by the caller.</returns>
+    private static ArchiveKeys DeriveKeys(ServiceProvider provider, ManifestPreamble preamble)
     {
         var keyDerivation = provider
             .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
             .Resolve(preamble.KeyDerivation);
+        var encryption = provider
+            .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            .Resolve(preamble.Algorithm);
 
-        using var keys = ArchiveKeys.Derive(Password, preamble.MasterSalt, keyDerivation);
-        return (byte[])keys.ManifestEncryptionKey.Clone();
+        return ArchiveKeys.Derive(Password, preamble.MasterSalt, keyDerivation, encryption);
     }
 }

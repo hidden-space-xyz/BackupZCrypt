@@ -7,6 +7,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Test.Common;
 using BackupZCrypt.Test.Tools;
 
 using NSubstitute;
@@ -65,7 +66,8 @@ public sealed class ChunkSealerTests
         var key = CreateFixedKey(0x10);
         var chunk = OnDiskFormatFixtures.GoldenChunkContent;
         var chunkHash = SHA256.HashData(chunk);
-        ChunkSealer sealer = new(key, new Aegis256EncryptionStrategy(), null);
+        using var sealerKey = TestKeys.Import(EncryptionAlgorithm.Aegis256, key);
+        ChunkSealer sealer = new(sealerKey, new Aegis256EncryptionStrategy(), null);
 
         var stored = await sealer.SealAsync(chunk, chunkHash, CancellationToken.None);
 
@@ -94,7 +96,7 @@ public sealed class ChunkSealerTests
         IEncryptionAlgorithmStrategy encryption = algorithm is EncryptionAlgorithm.Aegis256
             ? new Aegis256EncryptionStrategy()
             : new XChaCha20Poly1305EncryptionStrategy();
-        ChunkSealer sealer = new(CreateRandomKey(), encryption, compressed ? new ZstdCompressionStrategy() : null);
+        ChunkSealer sealer = new(TestKeys.Random(algorithm), encryption, compressed ? new ZstdCompressionStrategy() : null);
         var overhead = ChunkCrypto.GetSealOverhead(algorithm);
 
         Assert.Multiple(
@@ -575,12 +577,12 @@ public sealed class ChunkSealerTests
     }
 
     /// <summary>
-    /// Creates a random key of the production key size.
+    /// Creates a random AEGIS-256 key of the production key size.
     /// </summary>
     /// <returns>The key.</returns>
-    private static byte[] CreateRandomKey()
+    private static IEncryptionKey CreateRandomKey()
     {
-        return RandomNumberGenerator.GetBytes(EncryptionConstants.KeySize / 8);
+        return TestKeys.Random(EncryptionAlgorithm.Aegis256);
     }
 
     /// <summary>
@@ -723,9 +725,15 @@ public sealed class ChunkSealerTests
         public EncryptionAlgorithm Id => this.inner.Id;
 
         /// <inheritdoc/>
+        public IEncryptionKey ExpandKey(ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> context)
+        {
+            return this.inner.ExpandKey(masterKey, context);
+        }
+
+        /// <inheritdoc/>
         public void EncryptChunk(
             ReadOnlySpan<byte> plaintext,
-            byte[] key,
+            IEncryptionKey key,
             ReadOnlySpan<byte> nonce,
             ReadOnlySpan<byte> associatedData,
             Span<byte> destination
@@ -740,7 +748,7 @@ public sealed class ChunkSealerTests
         /// <inheritdoc/>
         public byte[] DecryptChunk(
             ReadOnlySpan<byte> ciphertext,
-            byte[] key,
+            IEncryptionKey key,
             ReadOnlySpan<byte> nonce,
             ReadOnlySpan<byte> associatedData
         )

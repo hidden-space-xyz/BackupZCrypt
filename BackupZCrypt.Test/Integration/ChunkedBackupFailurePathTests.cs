@@ -211,7 +211,7 @@ public sealed class ChunkedBackupFailurePathTests
             .SaveChunkManifestAsync(
                 Arg.Any<ChunkManifestData>(),
                 Arg.Any<string>(),
-                Arg.Any<byte[]>(),
+                Arg.Any<IEncryptionKey>(),
                 Arg.Any<EncryptionAlgorithm>(),
                 Arg.Any<CancellationToken>()
             )

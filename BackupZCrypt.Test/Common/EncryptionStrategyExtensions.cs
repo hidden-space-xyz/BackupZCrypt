@@ -15,14 +15,14 @@ internal static class EncryptionStrategyExtensions
     /// </summary>
     /// <param name="cipher">The cipher to encrypt with.</param>
     /// <param name="plaintext">The data to encrypt.</param>
-    /// <param name="key">The symmetric encryption key.</param>
+    /// <param name="key">The symmetric encryption key, created by the cipher.</param>
     /// <param name="nonce">The nonce of the encryption.</param>
     /// <param name="associatedData">The additional authenticated data bound to the ciphertext.</param>
     /// <returns>The ciphertext with its appended authentication tag.</returns>
     public static byte[] EncryptToArray(
         this IEncryptionAlgorithmStrategy cipher,
         ReadOnlySpan<byte> plaintext,
-        byte[] key,
+        IEncryptionKey key,
         ReadOnlySpan<byte> nonce,
         ReadOnlySpan<byte> associatedData
     )

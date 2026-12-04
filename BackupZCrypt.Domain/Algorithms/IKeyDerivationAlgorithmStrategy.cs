@@ -6,12 +6,15 @@ namespace BackupZCrypt.Domain.Algorithms;
 public interface IKeyDerivationAlgorithmStrategy : IAlgorithmStrategy<KeyDerivationAlgorithm>
 {
     /// <summary>
-    /// Derives a key of the requested size from the given password and salt.
+    /// Derives a key from the given password and salt into a buffer the caller owns, so the key
+    /// lands in memory the caller controls and wipes instead of in a new array.
     /// </summary>
     /// <param name="password">The user-supplied password.</param>
     /// <param name="salt">The salt that makes the derivation unique.</param>
-    /// <param name="keySize">The desired key size in bits.</param>
-    /// <returns>The derived key, <paramref name="keySize"/> bits in length.</returns>
+    /// <param name="key">
+    /// The buffer that receives the derived key, exactly as long as the key to derive. It is zeroed
+    /// if derivation fails.
+    /// </param>
     /// <exception cref="System.Security.Cryptography.CryptographicException">Key derivation fails.</exception>
-    public byte[] DeriveKey(string password, byte[] salt, int keySize);
+    public void DeriveKey(string password, byte[] salt, Span<byte> key);
 }

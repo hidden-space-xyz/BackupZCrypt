@@ -21,11 +21,11 @@ namespace BackupZCrypt.Application.Engine;
 /// drift apart.
 /// </para>
 /// <para>
-/// The sealer holds the caller's key array rather than a copy of it, such as the one
+/// The sealer holds the caller's key rather than a copy of it, such as the one
 /// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the key nor survives its
-/// wiping: whoever owns the key still zeroes it. The decrypted chunk and the compressed copy of the
-/// chunk are zeroed on every path, as is the in-memory buffer compression wrote into whenever it
-/// exposes one; buffers a compression or decompression stream keeps internally are beyond its reach.
+/// disposal: whoever owns the key still disposes of it. The decrypted chunk and the compressed copy
+/// of the chunk are zeroed on every path, as is the in-memory buffer compression wrote into whenever
+/// it exposes one; buffers a compression or decompression stream keeps internally are beyond its reach.
 /// The plaintext, the chunk hash, and the stored bytes belong to the caller.
 /// </para>
 /// </remarks>
@@ -33,7 +33,7 @@ namespace BackupZCrypt.Application.Engine;
 /// <param name="encryptionStrategy">The cipher chunks are encrypted with.</param>
 /// <param name="compressionStrategy">The compression applied before encryption, or <see langword="null"/> to store chunks uncompressed.</param>
 internal sealed class ChunkSealer(
-    byte[] encryptionKey,
+    IEncryptionKey encryptionKey,
     IEncryptionAlgorithmStrategy encryptionStrategy,
     ICompressionStrategy? compressionStrategy
 )

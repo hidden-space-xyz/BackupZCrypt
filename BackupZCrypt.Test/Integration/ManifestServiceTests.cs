@@ -38,12 +38,6 @@ namespace BackupZCrypt.Test.Integration;
 public sealed class ManifestServiceTests
 {
     /// <summary>
-    /// The manifest key length in bytes, matching the production key size of
-    /// <see cref="EncryptionConstants.KeySize"/> bits.
-    /// </summary>
-    private const int KeyLength = EncryptionConstants.KeySize / 8;
-
-    /// <summary>
     /// The pack every sample chunk is recorded in.
     /// </summary>
     private const string PackName = "0123456789abcdef0123456789abcdef";
@@ -177,7 +171,7 @@ public sealed class ManifestServiceTests
     /// <returns>A preamble that declares AEGIS-256 plus Argon2id and carries the encrypted document.</returns>
     private static ManifestPreamble EncryptDocument(
         IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
-        byte[] key,
+        IEncryptionKey key,
         byte[] preambleSalt,
         string json
     )
@@ -212,7 +206,7 @@ public sealed class ManifestServiceTests
     private static async Task<JsonElement> ReadDocumentAsync(
         IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
         string backupRoot,
-        byte[] key
+        IEncryptionKey key
     )
     {
         var manifest = await File.ReadAllBytesAsync(
@@ -409,7 +403,7 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
 
         using var backup = new TempDir();
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
         var masterSalt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize));
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234567);
 
@@ -486,7 +480,7 @@ public sealed class ManifestServiceTests
         var encryptionStrategies = provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>();
 
         using var backup = new TempDir();
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc);
 
         ChunkManifestData manifest = new(
@@ -545,8 +539,8 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
 
         using var backup = new TempDir();
-        var firstKey = RandomNumberGenerator.GetBytes(KeyLength);
-        var secondKey = RandomNumberGenerator.GetBytes(KeyLength);
+        using var firstKey = TestKeys.Random(EncryptionAlgorithm.Aegis256);
+        using var secondKey = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         _ = await manifestService.SaveChunkManifestAsync(
             NewManifest(1),
@@ -588,7 +582,7 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
 
         using var backup = new TempDir();
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         _ = await manifestService.SaveChunkManifestAsync(
             NewManifest(2),
@@ -602,7 +596,7 @@ public sealed class ManifestServiceTests
         Assert.NotNull(stored);
 
         var preamble = stored!;
-        var wrongKey = RandomNumberGenerator.GetBytes(KeyLength);
+        using var wrongKey = TestKeys.Random(EncryptionAlgorithm.Aegis256);
         var alteredSalt = preamble.MasterSalt.ToArray();
         alteredSalt[0] ^= 0xFF;
 
@@ -625,7 +619,7 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
         var encryptionStrategies = provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>();
 
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
         var preambleSalt = RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize);
         var preamble = EncryptDocument(
             encryptionStrategies,
@@ -666,7 +660,7 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
         var encryptionStrategies = provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>();
 
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
         var preamble = EncryptDocument(
             encryptionStrategies,
             key,
@@ -754,7 +748,7 @@ public sealed class ManifestServiceTests
         Assert.Multiple(
             () => Assert.Null(missingPreamble),
             () => Assert.Empty(headerOnlyPreamble!.EncryptedPayload),
-            () => Assert.Null(manifestService.DecryptChunkManifest(headerOnlyPreamble!, new byte[KeyLength]))
+            () => Assert.Null(manifestService.DecryptChunkManifest(headerOnlyPreamble!, TestKeys.Random(EncryptionAlgorithm.Aegis256)))
         );
     }
 
@@ -781,7 +775,7 @@ public sealed class ManifestServiceTests
         var errors = await manifestService.SaveChunkManifestAsync(
             manifest,
             backup.Path,
-            new byte[KeyLength],
+            TestKeys.Random(EncryptionAlgorithm.Aegis256),
             algorithm,
             CancellationToken.None
         );
@@ -803,7 +797,7 @@ public sealed class ManifestServiceTests
         var manifestService = new ManifestService(realFileOperations, encryptionStrategies);
 
         using var backup = new TempDir();
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         _ = await manifestService.SaveChunkManifestAsync(
             NewManifest(2),
@@ -877,7 +871,7 @@ public sealed class ManifestServiceTests
         var errors = await failingService.SaveChunkManifestAsync(
             NewManifest(2),
             backup.Path,
-            RandomNumberGenerator.GetBytes(KeyLength),
+            TestKeys.Random(EncryptionAlgorithm.Aegis256),
             EncryptionAlgorithm.Aegis256,
             CancellationToken.None
         );
@@ -900,7 +894,7 @@ public sealed class ManifestServiceTests
         var manifestService = provider.GetRequiredService<IManifestService>();
 
         using var backup = new TempDir();
-        var key = RandomNumberGenerator.GetBytes(KeyLength);
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         _ = await manifestService.SaveChunkManifestAsync(
             NewManifest(1),

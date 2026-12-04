@@ -29,11 +29,6 @@ internal sealed class BackupBenchmarkService(
 ) : IBackupBenchmarkService
 {
     /// <summary>
-    /// The length in bytes of the throwaway keys used by the benchmark, converted from the configured key size in bits.
-    /// </summary>
-    private const int KeySizeBytes = EncryptionConstants.KeySize / 8;
-
-    /// <summary>
     /// The size of the synthetic sample buffer, large enough that a single pass yields several content-defined chunks.
     /// </summary>
     private const int SampleSizeBytes = 8 * 1024 * 1024;
@@ -123,15 +118,18 @@ internal sealed class BackupBenchmarkService(
 
         var sample = CreateSampleData(SampleSizeBytes);
         byte[]? salt = null;
-        byte[]? encryptionKey = null;
 
         try
         {
             salt = RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize);
-            encryptionKey = RandomNumberGenerator.GetBytes(KeySizeBytes);
 
-            var keyDerivationDuration = MeasureKeyDerivation(keyDerivationStrategy, salt);
-            ChunkSealer sealer = new(encryptionKey, encryptionStrategy, compressionStrategy);
+            using var keys = MeasureKeyDerivation(
+                keyDerivationStrategy,
+                encryptionStrategy,
+                salt,
+                out var keyDerivationDuration
+            );
+            ChunkSealer sealer = new(keys.ChunkEncryptionKey, encryptionStrategy, compressionStrategy);
 
             await WarmUpAsync(sample, sealer, cancellationToken).ConfigureAwait(false);
 
@@ -171,11 +169,6 @@ internal sealed class BackupBenchmarkService(
             if (salt is not null)
             {
                 CryptographicOperations.ZeroMemory(salt);
-            }
-
-            if (encryptionKey is not null)
-            {
-                CryptographicOperations.ZeroMemory(encryptionKey);
             }
         }
     }
@@ -231,21 +224,26 @@ internal sealed class BackupBenchmarkService(
     }
 
     /// <summary>
-    /// Times a single master-key derivation with the selected algorithm and zeroes the derived key.
+    /// Times a single derivation of the key schedule with the selected algorithms, as a backup
+    /// derives it before sealing its first chunk.
     /// </summary>
     /// <param name="keyDerivationStrategy">The key derivation strategy to exercise.</param>
+    /// <param name="encryptionStrategy">The cipher the sub-keys are created for.</param>
     /// <param name="salt">The random salt handed to the derivation.</param>
-    /// <returns>The elapsed time of the one-time key derivation.</returns>
-    private static TimeSpan MeasureKeyDerivation(
+    /// <param name="duration">The elapsed time of the one-time key derivation.</param>
+    /// <returns>The derived keys, owned and disposed of by the caller.</returns>
+    private static ArchiveKeys MeasureKeyDerivation(
         IKeyDerivationAlgorithmStrategy keyDerivationStrategy,
-        byte[] salt
+        IEncryptionAlgorithmStrategy encryptionStrategy,
+        byte[] salt,
+        out TimeSpan duration
     )
     {
         var stopwatch = Stopwatch.StartNew();
-        var key = keyDerivationStrategy.DeriveKey(SamplePassword, salt, EncryptionConstants.KeySize);
+        var keys = ArchiveKeys.Derive(SamplePassword, salt, keyDerivationStrategy, encryptionStrategy);
         stopwatch.Stop();
-        CryptographicOperations.ZeroMemory(key);
-        return stopwatch.Elapsed;
+        duration = stopwatch.Elapsed;
+        return keys;
     }
 
     /// <summary>

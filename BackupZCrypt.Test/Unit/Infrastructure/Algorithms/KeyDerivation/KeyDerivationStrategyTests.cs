@@ -25,9 +25,9 @@ public sealed class KeyDerivationStrategyTests
     private const string Password = "correct horse battery staple";
 
     /// <summary>
-    /// The requested key length in bits, taken from the production master-key size.
+    /// The requested key length in bytes, taken from the production master-key size.
     /// </summary>
-    private const int KeySizeBits = EncryptionConstants.KeySize;
+    private const int KeySizeBytes = EncryptionConstants.KeySize / 8;
 
     /// <summary>
     /// A fixed 16-byte salt matching <see cref="EncryptionConstants.SaltSize"/>, hard-coded so
@@ -73,40 +73,58 @@ public sealed class KeyDerivationStrategyTests
 
     [Theory]
     [MemberData(nameof(Kdfs))]
-    internal void DeriveKey_DeterministicCorrectLength_AndSensitiveToSaltAndPassword(
+    internal void DeriveKey_FillsTheKeyDeterministically_AndIsSensitiveToSaltAndPassword(
         KeyDerivationAlgorithm algorithm
     )
     {
         var kdf = KdfFor(algorithm);
 
-        var key = kdf.DeriveKey(Password, Salt, KeySizeBits);
+        var key = Derive(kdf, Password, Salt);
 
-        Assert.Equal(KeySizeBits / 8, key.Length);
+        Assert.Contains(key, static b => b != 0);
 
-        var keyAgain = kdf.DeriveKey(Password, Salt, KeySizeBits);
+        var keyAgain = Derive(kdf, Password, Salt);
         Assert.Equal(key, keyAgain);
 
         var otherSalt = (byte[])Salt.Clone();
         otherSalt[0] ^= 0xFF;
-        var keyOtherSalt = kdf.DeriveKey(Password, otherSalt, KeySizeBits);
+        var keyOtherSalt = Derive(kdf, Password, otherSalt);
         Assert.NotEqual(key, keyOtherSalt);
 
-        var keyOtherPassword = kdf.DeriveKey(Password + "!", Salt, KeySizeBits);
+        var keyOtherPassword = Derive(kdf, Password + "!", Salt);
         Assert.NotEqual(key, keyOtherPassword);
     }
 
     [Theory]
     [MemberData(nameof(Kdfs))]
-    internal void DeriveKey_WhenDerivationFails_ReportsACryptographicExceptionThatKeepsTheCause(
+    internal void DeriveKey_WhenDerivationFails_ReportsACryptographicExceptionThatKeepsTheCauseAndZeroesTheKey(
         KeyDerivationAlgorithm algorithm
     )
     {
         var kdf = KdfFor(algorithm);
+        var key = Enumerable.Repeat((byte)0xAB, KeySizeBytes).ToArray();
 
         var error = Assert.Throws<CryptographicException>(
-            () => kdf.DeriveKey(null!, Salt, KeySizeBits)
+            () => kdf.DeriveKey(null!, Salt, key)
         );
 
-        Assert.NotNull(error.InnerException);
+        Assert.Multiple(
+            () => Assert.NotNull(error.InnerException),
+            () => Assert.All(key, static b => Assert.Equal(0, b))
+        );
+    }
+
+    /// <summary>
+    /// Derives a key of the production master-key size into a new array.
+    /// </summary>
+    /// <param name="kdf">The strategy to derive with.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="salt">The salt.</param>
+    /// <returns>The derived key.</returns>
+    private static byte[] Derive(IKeyDerivationAlgorithmStrategy kdf, string password, byte[] salt)
+    {
+        var key = new byte[KeySizeBytes];
+        kdf.DeriveKey(password, salt, key);
+        return key;
     }
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
@@ -29,7 +30,7 @@ public sealed class ManifestCodecTests
     internal void Encrypt_ThenReadPreambleAndDecrypt_RoundTripsTheManifest(EncryptionAlgorithm algorithm)
     {
         var salt = SaltOf(7);
-        var key = KeyOf(9);
+        using var key = KeyOf(9, algorithm);
         var manifest = Manifest(salt, algorithm);
         var encryption = StrategyFor(algorithm);
 
@@ -173,7 +174,7 @@ public sealed class ManifestCodecTests
     internal void Decrypt_ManifestWhoseFormatVersionWasRewritten_FailsAuthentication()
     {
         var salt = SaltOf(3);
-        var key = KeyOf(4);
+        using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var file = ManifestCodec.Encrypt(Manifest(salt), salt, key, EncryptionAlgorithm.Aegis256, this.aegis);
         var nonceSize = EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256);
         var payloadStart = ManifestCodec.PreambleHeaderSize + nonceSize;
@@ -202,7 +203,7 @@ public sealed class ManifestCodecTests
     internal void Decrypt_PreambleNamingAnUnknownAlgorithm_ReturnsNull()
     {
         var salt = SaltOf(3);
-        var key = KeyOf(4);
+        using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var preamble = ManifestCodec.ReadPreamble(
             ManifestCodec.Encrypt(Manifest(salt), salt, key, EncryptionAlgorithm.Aegis256, this.aegis)
         )!;
@@ -221,7 +222,7 @@ public sealed class ManifestCodecTests
     internal void Decrypt_PreambleWhoseNonceIsNotTheSizeOfItsCipher_ReturnsNull()
     {
         var salt = SaltOf(3);
-        var key = KeyOf(4);
+        using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var preamble = ManifestCodec.ReadPreamble(
             ManifestCodec.Encrypt(Manifest(salt), salt, key, EncryptionAlgorithm.Aegis256, this.aegis)
         )!;
@@ -250,7 +251,7 @@ public sealed class ManifestCodecTests
             () => ManifestCodec.Encrypt(
                 Manifest(salt),
                 salt[..^1],
-                KeyOf(6),
+                KeyOf(6, EncryptionAlgorithm.Aegis256),
                 EncryptionAlgorithm.Aegis256,
                 this.aegis
             )
@@ -263,7 +264,13 @@ public sealed class ManifestCodecTests
         var salt = SaltOf(5);
 
         _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => ManifestCodec.Encrypt(Manifest(salt), salt, KeyOf(6), (EncryptionAlgorithm)99, this.aegis)
+            () => ManifestCodec.Encrypt(
+                Manifest(salt),
+                salt,
+                KeyOf(6, EncryptionAlgorithm.Aegis256),
+                (EncryptionAlgorithm)99,
+                this.aegis
+            )
         );
     }
 
@@ -340,12 +347,13 @@ public sealed class ManifestCodecTests
     }
 
     /// <summary>
-    /// Builds a deterministic 256-bit key.
+    /// Builds a deterministic 256-bit key of a cipher.
     /// </summary>
     /// <param name="seed">The byte every position of the key holds.</param>
-    /// <returns>A key of <see cref="EncryptionConstants.KeySize"/> bits.</returns>
-    private static byte[] KeyOf(byte seed)
+    /// <param name="algorithm">The cipher the key is for.</param>
+    /// <returns>A key of <see cref="EncryptionConstants.KeySize"/> bits, owned and disposed of by the caller.</returns>
+    private static IEncryptionKey KeyOf(byte seed, EncryptionAlgorithm algorithm)
     {
-        return Enumerable.Repeat(seed, EncryptionConstants.KeySize / 8).ToArray();
+        return TestKeys.Import(algorithm, Enumerable.Repeat(seed, EncryptionConstants.KeySize / 8).ToArray());
     }
 }

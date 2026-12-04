@@ -36,7 +36,7 @@ internal static class BackupArchive
     /// Decrypts a backup's manifest with its password, through the production manifest service and
     /// key schedule.
     /// </summary>
-    /// <param name="provider">The provider holding the real manifest service and key derivation strategies.</param>
+    /// <param name="provider">The provider holding the real manifest service and key derivation and encryption strategies.</param>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="password">The password the backup was created with.</param>
     /// <returns>The decrypted manifest.</returns>
@@ -55,7 +55,10 @@ internal static class BackupArchive
             preamble.MasterSalt,
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
-                .Resolve(preamble.KeyDerivation)
+                .Resolve(preamble.KeyDerivation),
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
         );
 
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);

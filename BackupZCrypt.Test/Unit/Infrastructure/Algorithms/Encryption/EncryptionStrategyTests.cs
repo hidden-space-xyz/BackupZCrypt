@@ -20,10 +20,10 @@ namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.Encryption;
 public sealed class EncryptionStrategyTests
 {
     /// <summary>
-    /// A fixed 32-byte key matching the production key size of <see cref="EncryptionConstants.KeySize"/>
-    /// bits, shared by every cipher under test.
+    /// The bytes of a fixed 32-byte key matching the production key size of
+    /// <see cref="EncryptionConstants.KeySize"/> bits, imported as a key of every cipher under test.
     /// </summary>
-    private static readonly byte[] Key =
+    private static readonly byte[] RawKey =
     [
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
         0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
@@ -99,6 +99,16 @@ public sealed class EncryptionStrategyTests
     }
 
     /// <summary>
+    /// Imports <see cref="RawKey"/> as a key of a cipher.
+    /// </summary>
+    /// <param name="algorithm">The cipher the key is for.</param>
+    /// <returns>The key, owned and disposed of by the caller.</returns>
+    private static IEncryptionKey KeyFor(EncryptionAlgorithm algorithm)
+    {
+        return TestKeys.Import(algorithm, RawKey);
+    }
+
+    /// <summary>
     /// Supplies every production AEAD cipher as a test case so all of them satisfy the same contract.
     /// </summary>
     /// <returns>One strategy instance per supported encryption algorithm.</returns>
@@ -147,7 +157,7 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
-        var key = Convert.FromHexString(keyHex);
+        using var key = TestKeys.Import(algorithm, Convert.FromHexString(keyHex));
         var nonce = Convert.FromHexString(nonceHex);
         var associatedData = Convert.FromHexString(associatedDataHex);
         var plaintext = Convert.FromHexString(plaintextHex);
@@ -170,9 +180,10 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var plaintext = RandomBytes(100, seed: 3);
 
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, NonceFor(algorithm), AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, NonceFor(algorithm), AssociatedData);
 
         Assert.Multiple(
             () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
@@ -186,9 +197,10 @@ public sealed class EncryptionStrategyTests
     internal void EncryptAndDecrypt_NonceOfAnyOtherSize_IsRefused(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
         var plaintext = RandomBytes(64, seed: 4);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
         byte[][] wrongNonces =
         [
             nonce[..^1],
@@ -201,10 +213,10 @@ public sealed class EncryptionStrategyTests
             wrongNonce =>
             {
                 _ = Assert.ThrowsAny<ArgumentException>(
-                    () => cipher.EncryptToArray(plaintext, Key, wrongNonce, AssociatedData)
+                    () => cipher.EncryptToArray(plaintext, key, wrongNonce, AssociatedData)
                 );
                 _ = Assert.ThrowsAny<ArgumentException>(
-                    () => cipher.DecryptChunk(ciphertext, Key, wrongNonce, AssociatedData)
+                    () => cipher.DecryptChunk(ciphertext, key, wrongNonce, AssociatedData)
                 );
             }
         );
@@ -215,14 +227,15 @@ public sealed class EncryptionStrategyTests
     internal void Roundtrip_RecoversPlaintext_AcrossSizes(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         int[] sizes = [0, 1, 1024, 64 * 1024];
 
         foreach (var plaintext in sizes.Select(size => RandomBytes(size, seed: 1000 + size)))
         {
-            var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
-            var decrypted = cipher.DecryptChunk(ciphertext, Key, nonce, AssociatedData);
+            var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+            var decrypted = cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData);
 
             Assert.Equal(plaintext, decrypted);
         }
@@ -233,10 +246,11 @@ public sealed class EncryptionStrategyTests
     internal void Ciphertext_AppendsTag_AndDiffersFromPlaintext(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
 
         var plaintext = RandomBytes(1024, seed: 7);
 
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, NonceFor(algorithm), AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, NonceFor(algorithm), AssociatedData);
 
         Assert.Equal(plaintext.Length + EncryptionConstants.GetTagSize(algorithm), ciphertext.Length);
 
@@ -249,16 +263,17 @@ public sealed class EncryptionStrategyTests
     internal void Encrypt_WritesTheCiphertextAndTagStraightIntoTheDestination(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(1024, seed: 8);
         var buffer = new byte[4 + plaintext.Length + EncryptionConstants.GetTagSize(algorithm) + 4];
         Array.Fill(buffer, (byte)0x5A);
 
-        cipher.EncryptChunk(plaintext, Key, nonce, AssociatedData, buffer.AsSpan(4, buffer.Length - 8));
+        cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, buffer.AsSpan(4, buffer.Length - 8));
 
         Assert.Multiple(
-            () => Assert.Equal(cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData), buffer[4..^4]),
+            () => Assert.Equal(cipher.EncryptToArray(plaintext, key, nonce, AssociatedData), buffer[4..^4]),
             () => Assert.All(buffer[..4], static b => Assert.Equal(0x5A, b)),
             () => Assert.All(buffer[^4..], static b => Assert.Equal(0x5A, b))
         );
@@ -271,6 +286,7 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(64, seed: 9);
@@ -282,13 +298,13 @@ public sealed class EncryptionStrategyTests
 
         Assert.Multiple(
             () => Assert.Throws<ArgumentException>(
-                () => cipher.EncryptChunk(plaintext, Key, nonce, AssociatedData, tooShort)
+                () => cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, tooShort)
             ),
             () => Assert.Throws<ArgumentException>(
-                () => cipher.EncryptChunk(plaintext, Key, nonce, AssociatedData, tooLong)
+                () => cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, tooLong)
             ),
             () => Assert.Throws<ArgumentException>(
-                () => cipher.EncryptChunk(plaintext, Key, nonce, AssociatedData, [])
+                () => cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, [])
             ),
             () => Assert.All(tooShort, static b => Assert.Equal(0x5A, b)),
             () => Assert.All(tooLong, static b => Assert.Equal(0x5A, b))
@@ -300,13 +316,14 @@ public sealed class EncryptionStrategyTests
     internal void Encrypt_Failing_ZeroesTheDestination(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
 
         var plaintext = RandomBytes(64, seed: 10);
         var destination = new byte[plaintext.Length + EncryptionConstants.GetTagSize(algorithm)];
         Array.Fill(destination, (byte)0x5A);
 
         _ = Assert.ThrowsAny<ArgumentException>(
-            () => cipher.EncryptChunk(plaintext, Key, [], AssociatedData, destination)
+            () => cipher.EncryptChunk(plaintext, key, [], AssociatedData, destination)
         );
 
         Assert.All(destination, static b => Assert.Equal(0, b));
@@ -317,13 +334,15 @@ public sealed class EncryptionStrategyTests
     internal void Decrypt_WithWrongKey_Throws(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(512, seed: 11);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
-        var wrongKey = (byte[])Key.Clone();
-        wrongKey[0] ^= 0xFF;
+        var wrongKeyBytes = (byte[])RawKey.Clone();
+        wrongKeyBytes[0] ^= 0xFF;
+        using var wrongKey = TestKeys.Import(algorithm, wrongKeyBytes);
 
         _ = Assert.ThrowsAny<CryptographicException>(
             () => cipher.DecryptChunk(ciphertext, wrongKey, nonce, AssociatedData)
@@ -332,14 +351,16 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
-    internal void EncryptAndDecrypt_WithAKeyOfAnUnsupportedSize_AreRefused(EncryptionAlgorithm algorithm)
+    internal void EncryptAndDecrypt_WithAKeyThisCipherDidNotCreate_AreRefused(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(64, seed: 13);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
-        byte[][] wrongKeys = [Key[..7], Key[..^1], [.. Key, 0x00]];
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+        using var otherCipherKey = KeyFor(RealCiphers().First(other => other.Id != algorithm).Id);
+        IEncryptionKey[] wrongKeys = [otherCipherKey, new RecordingEncryptionKey(algorithm)];
 
         Assert.All(
             wrongKeys,
@@ -357,13 +378,95 @@ public sealed class EncryptionStrategyTests
 
     [Theory]
     [MemberData(nameof(RealCipherCases))]
+    internal void EncryptAndDecrypt_WithADisposedKey_AreRefusedAndLeaveNothingBehind(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+        var key = KeyFor(algorithm);
+        var nonce = NonceFor(algorithm);
+
+        var plaintext = RandomBytes(64, seed: 16);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+        var destination = new byte[ciphertext.Length];
+        Array.Fill(destination, (byte)0x5A);
+        key.Dispose();
+
+        Assert.Multiple(
+            () => Assert.Throws<ObjectDisposedException>(
+                () => cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, destination)
+            ),
+            () => Assert.Throws<ObjectDisposedException>(
+                () => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData)
+            ),
+            () => Assert.All(destination, static b => Assert.Equal(0, b))
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
+    internal void ExpandKey_IsHkdfSha256ExpandOfTheMasterKeyUnderTheContext(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+        var masterKey = RandomBytes(EncryptionConstants.KeySize / 8, seed: 91);
+        var expected = new byte[EncryptionConstants.KeySize / 8];
+        HKDF.Expand(HashAlgorithmName.SHA256, masterKey, expected, "context"u8);
+        var nonce = NonceFor(algorithm);
+        var plaintext = RandomBytes(64, seed: 92);
+
+        using var expanded = cipher.ExpandKey(masterKey, "context"u8);
+        using var reference = TestKeys.Import(algorithm, expected);
+
+        Assert.Multiple(
+            () => Assert.Equal(algorithm, expanded.Algorithm),
+            () => Assert.Equal(
+                cipher.EncryptToArray(plaintext, reference, nonce, AssociatedData),
+                cipher.EncryptToArray(plaintext, expanded, nonce, AssociatedData)
+            )
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
+    internal void ExpandKey_OtherContextOrMasterKey_ExpandsAnotherKey(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+        var masterKey = RandomBytes(EncryptionConstants.KeySize / 8, seed: 93);
+        var otherMasterKey = (byte[])masterKey.Clone();
+        otherMasterKey[0] ^= 0xFF;
+        var nonce = NonceFor(algorithm);
+        var plaintext = RandomBytes(64, seed: 94);
+
+        using var key = cipher.ExpandKey(masterKey, "chunk-encryption"u8);
+        using var otherContextKey = cipher.ExpandKey(masterKey, "manifest-encryption"u8);
+        using var otherMasterKeyKey = cipher.ExpandKey(otherMasterKey, "chunk-encryption"u8);
+
+        Assert.Distinct(
+            new[] { key, otherContextKey, otherMasterKeyKey }.Select(k =>
+                Convert.ToHexString(cipher.EncryptToArray(plaintext, k, nonce, AssociatedData))
+            )
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
+    internal void ExpandKey_MasterKeyShorterThanTheHash_IsRefused(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+
+        _ = Assert.Throws<ArgumentException>(
+            () => cipher.ExpandKey(new byte[(EncryptionConstants.KeySize / 8) - 1], "context"u8)
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
     internal void EncryptAndDecrypt_WithANullKey_ThrowArgumentNullException(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(64, seed: 14);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         Assert.Multiple(
             () => Assert.Throws<ArgumentNullException>(
@@ -380,16 +483,17 @@ public sealed class EncryptionStrategyTests
     internal void Decrypt_WithWrongNonce_Throws(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(512, seed: 12);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         var wrongNonce = (byte[])nonce.Clone();
         wrongNonce[^1] ^= 0xFF;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, Key, wrongNonce, AssociatedData)
+            () => cipher.DecryptChunk(ciphertext, key, wrongNonce, AssociatedData)
         );
     }
 
@@ -398,16 +502,17 @@ public sealed class EncryptionStrategyTests
     internal void Decrypt_WithWrongAssociatedData_Throws(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(512, seed: 13);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         var wrongAad = (byte[])AssociatedData.Clone();
         wrongAad[0] ^= 0xFF;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, Key, nonce, wrongAad)
+            () => cipher.DecryptChunk(ciphertext, key, nonce, wrongAad)
         );
     }
 
@@ -416,15 +521,16 @@ public sealed class EncryptionStrategyTests
     internal void Decrypt_WithTamperedCiphertext_Throws(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(512, seed: 14);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         ciphertext[0] ^= 0x01;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, Key, nonce, AssociatedData)
+            () => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData)
         );
     }
 
@@ -435,15 +541,16 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(1024, seed: 15);
 
-        var first = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var first = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         var otherNonce = (byte[])nonce.Clone();
         otherNonce[^1] ^= 0xFF;
-        var second = cipher.EncryptToArray(plaintext, Key, otherNonce, AssociatedData);
+        var second = cipher.EncryptToArray(plaintext, key, otherNonce, AssociatedData);
 
         Assert.NotEqual(first, second);
     }
@@ -455,21 +562,22 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
         var tagSize = EncryptionConstants.GetTagSize(algorithm);
         int[] undersizedLengths = [0, 1, 8, tagSize - 1];
 
-        var tagOnly = cipher.EncryptToArray([], Key, nonce, AssociatedData);
+        var tagOnly = cipher.EncryptToArray([], key, nonce, AssociatedData);
 
         Assert.Multiple(
             () => Assert.All(
                 undersizedLengths,
                 length => Assert.ThrowsAny<CryptographicException>(
-                    () => cipher.DecryptChunk(new byte[length], Key, nonce, AssociatedData)
+                    () => cipher.DecryptChunk(new byte[length], key, nonce, AssociatedData)
                 )
             ),
             () => Assert.Equal(tagSize, tagOnly.Length),
-            () => Assert.Empty(cipher.DecryptChunk(tagOnly, Key, nonce, AssociatedData))
+            () => Assert.Empty(cipher.DecryptChunk(tagOnly, key, nonce, AssociatedData))
         );
     }
 
@@ -480,11 +588,12 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
         var tagSize = EncryptionConstants.GetTagSize(algorithm);
 
         var plaintext = RandomBytes(512, seed: 31);
-        var ciphertext = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         var lastTagByteFlipped = (byte[])ciphertext.Clone();
         lastTagByteFlipped[^1] ^= 0x01;
@@ -499,13 +608,13 @@ public sealed class EncryptionStrategyTests
 
         Assert.Multiple(
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(lastTagByteFlipped, Key, nonce, AssociatedData)
+                () => cipher.DecryptChunk(lastTagByteFlipped, key, nonce, AssociatedData)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(firstTagByteFlipped, Key, nonce, AssociatedData)
+                () => cipher.DecryptChunk(firstTagByteFlipped, key, nonce, AssociatedData)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(truncatedBody, Key, nonce, AssociatedData)
+                () => cipher.DecryptChunk(truncatedBody, key, nonce, AssociatedData)
             )
         );
     }
@@ -515,36 +624,10 @@ public sealed class EncryptionStrategyTests
     internal void Encrypt_EmptyNonce_ThrowsArgumentException(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
 
         _ = Assert.ThrowsAny<ArgumentException>(
-            () => cipher.EncryptToArray(RandomBytes(64, seed: 51), Key, [], AssociatedData)
-        );
-    }
-
-    [Theory]
-    [MemberData(nameof(RealCipherCases))]
-    internal void EncryptAndDecrypt_UndersizedKey_ThrowInsteadOfPaddingTheKey(
-        EncryptionAlgorithm algorithm
-    )
-    {
-        var cipher = CipherFor(algorithm);
-        var nonce = NonceFor(algorithm);
-
-        var undersizedKey = new byte[(EncryptionConstants.KeySize / 8) - 1];
-
-        Assert.Multiple(
-            () => Assert.ThrowsAny<Exception>(
-                () =>
-                    cipher.EncryptToArray(
-                        RandomBytes(64, seed: 61),
-                        undersizedKey,
-                        nonce,
-                        AssociatedData
-                    )
-            ),
-            () => Assert.ThrowsAny<Exception>(
-                () => cipher.DecryptChunk(new byte[80], undersizedKey, nonce, AssociatedData)
-            )
+            () => cipher.EncryptToArray(RandomBytes(64, seed: 51), key, [], AssociatedData)
         );
     }
 
@@ -555,12 +638,13 @@ public sealed class EncryptionStrategyTests
     )
     {
         var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
 
         var plaintext = RandomBytes(1024, seed: 71);
 
-        var first = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
-        var second = cipher.EncryptToArray(plaintext, Key, nonce, AssociatedData);
+        var first = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+        var second = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
 
         Assert.Equal(first, second);
     }
@@ -572,8 +656,10 @@ public sealed class EncryptionStrategyTests
 
         var ciphertexts = RealCiphers()
             .Select(cipher =>
-                Convert.ToHexString(cipher.EncryptToArray(plaintext, Key, NonceFor(cipher.Id), AssociatedData))
-            )
+            {
+                using var key = KeyFor(cipher.Id);
+                return Convert.ToHexString(cipher.EncryptToArray(plaintext, key, NonceFor(cipher.Id), AssociatedData));
+            })
             .ToArray();
 
         Assert.Distinct(ciphertexts);

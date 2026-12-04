@@ -9,9 +9,9 @@ namespace BackupZCrypt.Application.Engine;
 /// into its stored bytes and back.
 /// </summary>
 /// <remarks>
-/// The set holds the very key array <see cref="ArchiveKeys"/> owns rather than a copy of it, so it
-/// neither extends the lifetime of the key nor changes when it is wiped: the operation's
-/// <see cref="ArchiveKeys"/> is still the only owner and still zeroes it on dispose. It is only built
+/// The set holds the very key <see cref="ArchiveKeys"/> owns rather than a copy of it, so it
+/// neither extends the lifetime of the key nor outlives its disposal: the operation's
+/// <see cref="ArchiveKeys"/> is still the only owner and still wipes it on dispose. It is only built
 /// by <see cref="For"/>, so the sealer always comes from the archive's key schedule.
 /// </remarks>
 internal sealed class ChunkCipherSet
@@ -36,7 +36,7 @@ internal sealed class ChunkCipherSet
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="encryptionStrategy">The cipher the archive's chunks are encrypted with.</param>
     /// <param name="compressionStrategy">The compression applied before encryption, or <see langword="null"/> when disabled.</param>
-    /// <returns>The set sharing the caller's key array.</returns>
+    /// <returns>The set sharing the caller's key.</returns>
     public static ChunkCipherSet For(
         ArchiveKeys keys,
         IEncryptionAlgorithmStrategy encryptionStrategy,

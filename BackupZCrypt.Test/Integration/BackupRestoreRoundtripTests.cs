@@ -292,7 +292,10 @@ public sealed class BackupRestoreRoundtripTests
             preamble.MasterSalt,
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
-                .Resolve(preamble.KeyDerivation)
+                .Resolve(preamble.KeyDerivation),
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
         );
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
 

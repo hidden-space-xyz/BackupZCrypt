@@ -37,16 +37,14 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
     public KeyDerivationAlgorithm Id => KeyDerivationAlgorithm.Argon2id;
 
     /// <summary>
-    /// Derives a key of the requested size from a password and salt using Argon2id.
+    /// Derives a key from a password and salt using Argon2id, straight into the caller's buffer.
     /// </summary>
     /// <param name="password">The password to derive the key from.</param>
     /// <param name="salt">The salt that makes the derivation unique per backup.</param>
-    /// <param name="keySize">The desired key length in bits.</param>
-    /// <returns>The derived key, <paramref name="keySize"/> bits in length.</returns>
+    /// <param name="key">The buffer that receives the derived key, as long as the key to derive.</param>
     /// <exception cref="CryptographicException">Key derivation fails.</exception>
-    public byte[] DeriveKey(string password, byte[] salt, int keySize)
+    public void DeriveKey(string password, byte[] salt, Span<byte> key)
     {
-        var key = new byte[keySize / 8];
         byte[]? passwordBytes = null;
         var completed = false;
 
@@ -64,7 +62,6 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
                 )
                 .DeriveBytes(passwordBytes, salt, key);
             completed = true;
-            return key;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

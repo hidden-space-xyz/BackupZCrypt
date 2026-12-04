@@ -21,8 +21,9 @@ internal sealed class BackupOpener(
     /// <remarks>
     /// The password is normalized exactly as it was when the backup was created, so the same
     /// characters open it whichever Unicode form the keyboard, input method, or operating system
-    /// produced. The opened backup receives its own copy of the key schedule, so the keys derived
-    /// here are wiped on every path, including an exception, before the method returns.
+    /// produced. The key schedule derived here passes to the opened backup, which wipes it when
+    /// disposed of; on every other path, an exception included, it is wiped before the method
+    /// returns.
     /// </remarks>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="password">The password as the user typed it.</param>
@@ -65,14 +66,28 @@ internal sealed class BackupOpener(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var keys = cipherFactory.DeriveKeys(password, preamble.MasterSalt, preamble.KeyDerivation);
-        var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        var keys = cipherFactory.DeriveKeys(
+            password,
+            preamble.MasterSalt,
+            preamble.KeyDerivation,
+            preamble.Algorithm
+        );
+        ChunkManifestData? manifest = null;
 
-        if (manifest is null)
+        try
         {
-            return (null, new LocalizableMessage(wrongPasswordCode));
+            manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        }
+        finally
+        {
+            if (manifest is null)
+            {
+                keys.Dispose();
+            }
         }
 
-        return (new OpenedBackup(preamble, ArchiveKeys.FromMasterKey([.. keys.MasterKey]), manifest), null);
+        return manifest is null
+            ? (null, new LocalizableMessage(wrongPasswordCode))
+            : (new OpenedBackup(preamble, keys, manifest), null);
     }
 }
