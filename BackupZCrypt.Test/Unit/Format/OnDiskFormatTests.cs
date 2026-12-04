@@ -148,7 +148,7 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned38BytePlaintextLayout(
+    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned22BytePlaintextLayout(
         string fixtureName
     )
     {
@@ -168,18 +168,14 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
             () => Assert.Equal(1, ManifestCodec.FormatVersion),
-            () => Assert.Equal(38, ManifestCodec.PreambleHeaderSize)
+            () => Assert.Equal(22, ManifestCodec.PreambleHeaderSize)
         );
     }
 
     [Theory]
     [InlineData(
         KeyDerivationAlgorithm.Argon2id,
-        "1574da42c67f0e9384fce03787cbbbe7ea38b5a4192cfc397dbc38619a63a2a2"
-    )]
-    [InlineData(
-        KeyDerivationAlgorithm.Scrypt,
-        "4bb6d1232ec1e5d3f1730dbb4d8b0097ad3a8a2de53f96368a24c815ea482d9f"
+        "ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a"
     )]
     internal void DeriveKey_WithTheGoldenPasswordAndSalt_ReturnsThePinnedMasterKey(
         KeyDerivationAlgorithm algorithm,
@@ -200,13 +196,13 @@ public sealed class OnDiskFormatTests
     }
 
     [Theory]
-    [InlineData("chunk-encryption", "418a26fb465cbf86ffc06892cc711bb47254ef9d700a1e5d37edf7d56cafe242")]
-    [InlineData("chunk-naming", "8a6fa24afecdb892b6bd93a3cd68d089770523e49fab40ad2c5ff3b06047e321")]
+    [InlineData("chunk-encryption", "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3")]
+    [InlineData("chunk-naming", "eb52fe07dc93f9e671d1dde11a5bbfd6982d6508965fddbeb80aa7f31e5b3010")]
     [InlineData(
         "manifest-encryption",
-        "a075289491b1af0fd1fe53844c711a6aedd59d7932f846bc67d3d60ea843c7a5"
+        "8fabc80f713f55ab4e7e0ebd0f8b873462bc4b852e45f83ad62abe068b6a1af0"
     )]
-    internal void ExpandSubKey_FromThePinnedScryptMasterKey_ReturnsThePinnedSubKey(
+    internal void ExpandSubKey_FromThePinnedArgon2idMasterKey_ReturnsThePinnedSubKey(
         string label,
         string expectedHex
     )
@@ -214,7 +210,7 @@ public sealed class OnDiskFormatTests
         Assert.Contains(label, OnDiskFormatFixtures.SubKeyLabels);
 
         using var keys = ArchiveKeys.FromMasterKey(
-            Convert.FromHexString("4bb6d1232ec1e5d3f1730dbb4d8b0097ad3a8a2de53f96368a24c815ea482d9f")
+            Convert.FromHexString("ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a")
         );
 
         var subKey = label switch
@@ -258,7 +254,7 @@ public sealed class OnDiskFormatTests
         var fileName = ChunkCrypto.ComputeChunkFileName(namingKey, chunkHash);
 
         Assert.Equal(
-            "fd251588c6b9176a900e6c940836c4e58daf050da00b14d241c93222a6ce1231" + BackupConstants.AppFileExtension,
+            "c7347b7ec963aa4e48f443f6d1cb0ef2f6f9bad25c2cf87ef6febbbd03ededa0" + BackupConstants.AppFileExtension,
             fileName
         );
     }
@@ -268,7 +264,7 @@ public sealed class OnDiskFormatTests
     {
         Assert.Multiple(
             () => Assert.Equal(256, EncryptionConstants.KeySize),
-            () => Assert.Equal(32, EncryptionConstants.SaltSize),
+            () => Assert.Equal(16, EncryptionConstants.SaltSize),
             () => Assert.Equal(12, EncryptionConstants.NonceSize),
             () => Assert.Equal(128, EncryptionConstants.MacSize),
             () => Assert.Equal(16, EncryptionConstants.TagSize),

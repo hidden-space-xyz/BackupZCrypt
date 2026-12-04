@@ -15,7 +15,7 @@ public sealed class BackupCreationSettingsTests
     {
         BackupCreationSettings stored = new(
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
 
@@ -27,7 +27,7 @@ public sealed class BackupCreationSettingsTests
     {
         BackupCreationSettings stored = new(
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.Scrypt,
+            (KeyDerivationAlgorithm)77,
             CompressionMode.ZstdBest
         );
         var catalog = AlgorithmCatalogs.Offering(
@@ -61,14 +61,14 @@ public sealed class BackupCreationSettingsTests
     {
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.ChaCha20],
-            [KeyDerivationAlgorithm.Scrypt],
+            [(KeyDerivationAlgorithm)77],
             [CompressionMode.Zstd]
         );
 
         var restricted = BackupCreationSettings.DefaultValue.RestrictedTo(catalog);
 
         Assert.Equal(
-            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, KeyDerivationAlgorithm.Scrypt, CompressionMode.Zstd),
+            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, (KeyDerivationAlgorithm)77, CompressionMode.Zstd),
             restricted
         );
     }

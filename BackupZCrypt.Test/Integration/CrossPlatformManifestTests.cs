@@ -20,7 +20,7 @@ namespace BackupZCrypt.Test.Integration;
 /// rejected on every platform rather than only where <c>\</c> happens to be the host separator.
 /// </summary>
 /// <remarks>
-/// Every case uses scrypt and files of a few bytes, so the fixture costs one key derivation per
+/// Every case uses files of a few bytes, so the fixture costs one key derivation per
 /// backup operation and per manifest the test reads or rewrites itself, and nothing else.
 /// </remarks>
 public sealed class CrossPlatformManifestTests
@@ -155,7 +155,7 @@ public sealed class CrossPlatformManifestTests
     }
 
     /// <summary>
-    /// Backs up a source tree with AES plus scrypt, without compression and proceeding past
+    /// Backs up a source tree with AES plus Argon2id, without compression and proceeding past
     /// advisory warnings, and fails the test if creation did not succeed, so a later assertion
     /// never reports a missing archive as a portability defect.
     /// </summary>
@@ -176,7 +176,7 @@ public sealed class CrossPlatformManifestTests
                 Password,
                 Password,
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None,
                 ProceedOnWarnings: true
             )

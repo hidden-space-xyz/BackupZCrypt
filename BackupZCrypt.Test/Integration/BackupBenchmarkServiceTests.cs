@@ -24,7 +24,7 @@ public sealed class BackupBenchmarkServiceTests
     /// <param name="dataBytes">The amount of source data to estimate for, in bytes.</param>
     /// <param name="compression">The compression mode to measure.</param>
     /// <param name="encryption">The AEAD cipher to measure.</param>
-    /// <returns>The assembled request, always using scrypt key derivation.</returns>
+    /// <returns>The assembled request, always using Argon2id key derivation.</returns>
     private static BenchmarkRequest NewRequest(
         long dataBytes,
         CompressionMode compression = CompressionMode.None,
@@ -33,7 +33,7 @@ public sealed class BackupBenchmarkServiceTests
     {
         return new BenchmarkRequest(
             encryption,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             compression,
             dataBytes
         );

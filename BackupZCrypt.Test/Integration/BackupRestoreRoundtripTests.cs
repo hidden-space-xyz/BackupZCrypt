@@ -36,10 +36,9 @@ public sealed class BackupRestoreRoundtripTests
 
     /// <summary>
     /// Supplies the algorithm combinations exercised by the round-trip test: every cipher paired with
-    /// every compression mode under scrypt, the cheaper key derivation function, plus exactly one
-    /// Argon2id case so it derives a real master key without multiplying its cost across the whole
-    /// matrix. Enumerating the enum members rather than listing them means a newly added cipher or
-    /// compression mode is round-tripped automatically instead of silently escaping coverage.
+    /// every compression mode under Argon2id. Enumerating the enum members rather than listing them
+    /// means a newly added cipher or compression mode is round-tripped automatically instead of
+    /// silently escaping coverage.
     /// </summary>
     /// <returns>One case per encryption, compression, and key-derivation combination under test.</returns>
     public static TheoryData<EncryptionAlgorithm, CompressionMode, KeyDerivationAlgorithm> Configs()
@@ -50,15 +49,9 @@ public sealed class BackupRestoreRoundtripTests
         {
             foreach (var compression in Enum.GetValues<CompressionMode>())
             {
-                configs.Add(encryption, compression, KeyDerivationAlgorithm.Scrypt);
+                configs.Add(encryption, compression, KeyDerivationAlgorithm.Argon2id);
             }
         }
-
-        configs.Add(
-            EncryptionAlgorithm.Aes,
-            CompressionMode.Zstd,
-            KeyDerivationAlgorithm.Argon2id
-        );
 
         return configs;
     }
@@ -164,7 +157,7 @@ public sealed class BackupRestoreRoundtripTests
                 destination.Path,
                 EncryptionAlgorithm.Aes,
                 CompressionMode.None,
-                KeyDerivationAlgorithm.Scrypt
+                KeyDerivationAlgorithm.Argon2id
             ),
             cancellationToken: TestContext.Current.CancellationToken
         );
@@ -217,7 +210,7 @@ public sealed class BackupRestoreRoundtripTests
                 destination.Path,
                 EncryptionAlgorithm.Aes,
                 CompressionMode.None,
-                KeyDerivationAlgorithm.Scrypt
+                KeyDerivationAlgorithm.Argon2id
             ),
             cancellationToken: TestContext.Current.CancellationToken
         );

@@ -60,7 +60,7 @@ public sealed class BackupRequestTests
             Secret,
             "another-secret",
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
 
@@ -70,7 +70,7 @@ public sealed class BackupRequestTests
             () => Assert.DoesNotContain("another-secret", text, StringComparison.Ordinal),
             () => Assert.Contains("ConfirmPassword = ***", text, StringComparison.Ordinal),
             () => Assert.Contains("EncryptionAlgorithm = ChaCha20", text, StringComparison.Ordinal),
-            () => Assert.Contains("KeyDerivationAlgorithm = Scrypt", text, StringComparison.Ordinal),
+            () => Assert.Contains("KeyDerivationAlgorithm = Argon2id", text, StringComparison.Ordinal),
             () => Assert.Contains("Compression = ZstdBest", text, StringComparison.Ordinal)
         );
     }

@@ -38,7 +38,7 @@ a key that only your password can produce.**
 
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC)
 - **🔄 Two Encryption Algorithms** — AES-256 GCM and ChaCha20-Poly1305, both in authenticated encryption (AEAD) mode
-- **🔑 Two Key Derivation Algorithms** — Argon2id and Scrypt, both memory-hard
+- **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
 - **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source
 - **📊 Password Strength Guidance** — A built-in analyzer evaluates your password and warns you before using a weak one
@@ -91,11 +91,11 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 
 | Layer                | What BackupZCrypt does                                                                                                                                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Key derivation**   | Your password and a 32-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 2 lanes) or Scrypt (N = 2¹⁸, r = 8, p = 1)                                                                                             |
+| **Key derivation**   | Your password and a 16-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 1 lane)                                                                                                                                |
 | **Key separation**   | HKDF-SHA256 expands that master key into three purpose-bound sub-keys, so the key that names a chunk cannot decrypt it                                                                                                                           |
 | **Chunk encryption** | Each chunk is compressed, then sealed with the chosen AEAD cipher under a fresh random 96-bit nonce stored with it, bound to its content hash and carrying a 128-bit authentication tag                                                          |
 | **File names**       | Chunks are stored under `HMAC-SHA256(naming key, content hash)`, so the names in your backup folder reveal nothing about their contents                                                                                                          |
-| **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 38-byte header (signature, format version, cipher, key derivation function and salt) is readable, and that header is bound into the ciphertext so it cannot be swapped |
+| **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 22-byte header (signature, format version, cipher, key derivation function and salt) is readable, and that header is bound into the ciphertext so it cannot be swapped |
 | **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every restored file's SHA-256 is re-checked against the manifest                                                                   |
 
 Key material is wiped from memory after use, and file hashes are compared in constant time.

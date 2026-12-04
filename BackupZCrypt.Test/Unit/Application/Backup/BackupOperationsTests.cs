@@ -174,7 +174,7 @@ public sealed class BackupOperationsTests
                 password,
                 password,
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None,
                 proceedOnWarnings
             ),
@@ -886,7 +886,7 @@ public sealed class BackupOperationsTests
             Password,
             "A-Different-Confirmation-7",
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
 
@@ -899,7 +899,7 @@ public sealed class BackupOperationsTests
                 Password,
                 new ManifestHeader(
                     EncryptionAlgorithm.ChaCha20,
-                    KeyDerivationAlgorithm.Scrypt,
+                    KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.ZstdBest
                 ),
                 this.progress,

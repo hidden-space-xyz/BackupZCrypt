@@ -37,7 +37,7 @@ public sealed class SettingsViewModelTests
     {
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Aes],
-            [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
+            [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Zstd, CompressionMode.None]
         );
 
@@ -54,7 +54,7 @@ public sealed class SettingsViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_SelectTheDefaults()
     {
         StubStoredSettings(
-            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, KeyDerivationAlgorithm.Scrypt, CompressionMode.ZstdBest),
+            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, (KeyDerivationAlgorithm)77, CompressionMode.ZstdBest),
             LanguageSettings.DefaultValue
         );
         _ = this.settingsStore.GetFilePath<BackupCreationSettings>().Returns("settings-path.json");
@@ -133,7 +133,7 @@ public sealed class SettingsViewModelTests
         StubStoredSettings(
             new BackupCreationSettings(
                 EncryptionAlgorithm.ChaCha20,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.ZstdBest
             ),
             new LanguageSettings("es")
@@ -156,7 +156,7 @@ public sealed class SettingsViewModelTests
 
         Assert.Multiple(
             () => Assert.Equal(EncryptionAlgorithm.ChaCha20, loadedEncryption),
-            () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, loadedKeyDerivation),
+            () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, loadedKeyDerivation),
             () => Assert.Equal("es", loadedLanguage),
             () => Assert.True(unsavedWhileEdited),
             () => Assert.Equal(CompressionMode.ZstdBest, sut.SelectedCompression.Id),
@@ -208,7 +208,7 @@ public sealed class SettingsViewModelTests
         var sut = CreateSut();
         BackupCreationSettings stored = new(
             EncryptionAlgorithm.ChaCha20,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             CompressionMode.ZstdBest
         );
         StubStoredSettings(stored, new LanguageSettings("en"));
@@ -375,7 +375,7 @@ public sealed class SettingsViewModelTests
         StubStoredSettings(
             new BackupCreationSettings(
                 EncryptionAlgorithm.ChaCha20,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.ZstdBest
             ),
             LanguageSettings.DefaultValue
@@ -394,7 +394,7 @@ public sealed class SettingsViewModelTests
             () => Assert.Single(requests),
             () => Assert.Equal(expectedBytes, requests[0].DataBytes),
             () => Assert.Equal(EncryptionAlgorithm.ChaCha20, requests[0].EncryptionAlgorithm),
-            () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, requests[0].KeyDerivationAlgorithm),
+            () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
             () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
             () => Assert.True(sut.ShowBenchmarkResult),
             () => Assert.False(sut.HasBenchmarkError),

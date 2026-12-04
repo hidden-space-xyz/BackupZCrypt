@@ -33,7 +33,7 @@ public sealed class ManifestCodecTests
             () => Assert.Equal("BZC"u8.ToArray(), file[..3]),
             () => Assert.Equal(ManifestCodec.FormatVersion, file[3]),
             () => Assert.Equal((byte)EncryptionAlgorithm.Aes, file[4]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.Scrypt, file[5]),
+            () => Assert.Equal((byte)KeyDerivationAlgorithm.Argon2id, file[5]),
             () => Assert.Equal(salt, file[6..ManifestCodec.PreambleHeaderSize]),
             () => Assert.True(ManifestCodec.IsSupported(file)),
             () => Assert.Equal(manifest.Header, decrypted!.Header),
@@ -51,7 +51,7 @@ public sealed class ManifestCodecTests
     }
 
     [Theory]
-    [InlineData(99, (byte)KeyDerivationAlgorithm.Scrypt)]
+    [InlineData(99, (byte)KeyDerivationAlgorithm.Argon2id)]
     [InlineData((byte)EncryptionAlgorithm.Aes, 99)]
     internal void ReadPreamble_UnknownAlgorithmIdentifier_ReturnsNull(byte algorithm, byte keyDerivation)
     {
@@ -70,7 +70,7 @@ public sealed class ManifestCodecTests
     [InlineData(3, 2)]
     internal void ReadPreamble_SignatureOrFormatVersionOfAnotherFormat_ReturnsNull(int offset, byte value)
     {
-        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.Scrypt);
+        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.Argon2id);
         var intact = ManifestCodec.ReadPreamble(file);
         file[offset] = value;
 
@@ -86,7 +86,7 @@ public sealed class ManifestCodecTests
     {
         var file = new byte[ManifestCodec.MinimumManifestSize];
         file[0] = (byte)EncryptionAlgorithm.Aes;
-        file[1] = (byte)KeyDerivationAlgorithm.Scrypt;
+        file[1] = (byte)KeyDerivationAlgorithm.Argon2id;
 
         Assert.Multiple(
             () => Assert.False(ManifestCodec.IsSupported(file)),
@@ -97,7 +97,7 @@ public sealed class ManifestCodecTests
     [Fact]
     internal void IsSupported_FewerBytesThanIdentifyAManifest_IsFalse()
     {
-        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.Scrypt);
+        var file = SignedFile((byte)EncryptionAlgorithm.Aes, (byte)KeyDerivationAlgorithm.Argon2id);
 
         Assert.Multiple(
             () => Assert.True(ManifestCodec.IsSupported(file.AsSpan(0, ManifestCodec.IdentificationSize))),
@@ -196,7 +196,7 @@ public sealed class ManifestCodecTests
         var hash = Convert.ToBase64String(SHA256.HashData("a"u8));
 
         return new ChunkManifestData(
-            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Scrypt, CompressionMode.None),
+            new ManifestHeader(EncryptionAlgorithm.Aes, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
             Convert.ToBase64String(salt),
             [
                 new ChunkManifestFileEntry(

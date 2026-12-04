@@ -6,9 +6,9 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Encodes and decodes the manifest file of an archive. The file is a 38-byte unencrypted preamble
+/// Encodes and decodes the manifest file of an archive. The file is a 22-byte unencrypted preamble
 /// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
-/// and the 32-byte master salt) that also serves as the AEAD associated data, followed by the
+/// and the 16-byte master salt) that also serves as the AEAD associated data, followed by the
 /// 12-byte nonce and the AEAD-encrypted JSON document.
 /// </summary>
 /// <remarks>
@@ -32,7 +32,7 @@ public static class ManifestCodec
 
     /// <summary>
     /// The size in bytes of the unencrypted preamble header that opens a manifest: the signature,
-    /// the format version, one encryption algorithm byte, one key derivation byte, and the 32-byte
+    /// the format version, one encryption algorithm byte, one key derivation byte, and the 16-byte
     /// master salt.
     /// </summary>
     public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
@@ -202,13 +202,13 @@ public static class ManifestCodec
     /// been written.
     /// </remarks>
     /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
-    /// <param name="masterSalt">The decoded 32-byte master salt recorded in the preamble.</param>
+    /// <param name="masterSalt">The decoded 16-byte master salt recorded in the preamble.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
     /// <param name="algorithm">The encryption algorithm recorded in the preamble.</param>
     /// <param name="encryption">The strategy implementing <paramref name="algorithm"/>.</param>
     /// <returns>The complete manifest file.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 32 bytes long.</exception>
+    /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         byte[] masterSalt,
@@ -280,9 +280,9 @@ public static class ManifestCodec
     /// </summary>
     /// <param name="algorithm">The encryption algorithm the manifest is protected with.</param>
     /// <param name="keyDerivation">The key derivation algorithm used to derive the master key.</param>
-    /// <param name="masterSalt">The 32-byte master salt.</param>
+    /// <param name="masterSalt">The 16-byte master salt.</param>
     /// <returns>The assembled preamble header.</returns>
-    /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 32 bytes long.</exception>
+    /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
     private static byte[] BuildPreambleHeader(
         EncryptionAlgorithm algorithm,
         KeyDerivationAlgorithm keyDerivation,
@@ -292,7 +292,7 @@ public static class ManifestCodec
         if (masterSalt.Length != EncryptionConstants.SaltSize)
         {
             throw new ArgumentException(
-                "Manifest master salt must be exactly 32 bytes.",
+                "Manifest master salt must be exactly 16 bytes.",
                 nameof(masterSalt)
             );
         }

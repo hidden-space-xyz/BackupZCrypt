@@ -43,12 +43,12 @@ public sealed class ChunkedBackupInjectedFaultTests
     private const string Password = "Correct-Horse-Battery-Staple-42";
 
     /// <summary>
-    /// The algorithms every backup in this fixture is created with: AES with scrypt, the cheapest key
-    /// derivation the app offers, and no compression.
+    /// The algorithms every backup in this fixture is created with: AES with Argon2id and no
+    /// compression.
     /// </summary>
     private static readonly ManifestHeader Algorithms = new(
         EncryptionAlgorithm.Aes,
-        KeyDerivationAlgorithm.Scrypt,
+        KeyDerivationAlgorithm.Argon2id,
         CompressionMode.None
     );
 

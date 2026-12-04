@@ -41,15 +41,15 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
-    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus scrypt with no
+    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus Argon2id with no
     /// compression, and ChaCha20-Poly1305 plus Argon2id with Zstandard.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
         new(
-            "aes-scrypt-none",
+            "aes-argon2-none",
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             CompressionMode.None
         ),
         new(
@@ -79,25 +79,25 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
-    /// The fixed 32-byte salt the golden key-schedule vectors are derived with, so the expected keys
+    /// The fixed 16-byte salt the golden key-schedule vectors are derived with, so the expected keys
     /// pin the KDF parameters rather than merely the fact that a key was produced.
     /// </summary>
     public static byte[] GoldenSalt =>
-        [.. Enumerable.Range(0, 32).Select(static i => (byte)i)];
+        [.. Enumerable.Range(0, 16).Select(static i => (byte)i)];
 
     /// <summary>
-    /// The <c>chunk-naming</c> sub-key expanded from the scrypt master key derived over
+    /// The <c>chunk-naming</c> sub-key expanded from the Argon2id master key derived over
     /// <see cref="GoldenSalt"/>, used to pin the on-disk chunk file name.
     /// </summary>
     public const string GoldenChunkNamingKeyHex =
-        "8a6fa24afecdb892b6bd93a3cd68d089770523e49fab40ad2c5ff3b06047e321";
+        "eb52fe07dc93f9e671d1dde11a5bbfd6982d6508965fddbeb80aa7f31e5b3010";
 
     /// <summary>
     /// The <c>chunk-encryption</c> sub-key expanded from the same master key, which the golden stored
     /// chunk is sealed under.
     /// </summary>
     public const string GoldenChunkEncryptionKeyHex =
-        "418a26fb465cbf86ffc06892cc711bb47254ef9d700a1e5d37edf7d56cafe242";
+        "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3";
 
     /// <summary>
     /// The golden chunk as it is stored: <see cref="GoldenChunkNonce"/> followed by
@@ -106,7 +106,7 @@ public static class OnDiskFormatFixtures
     /// the stored chunk layout: where the nonce sits and what the associated data is.
     /// </summary>
     public const string GoldenStoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaab4b82707cf3832f870cb3c6e480b9016ad99d48c278bf44e99534a691c0fe5581d450586ec386807bf5";
+        "a0a1a2a3a4a5a6a7a8a9aaab206ac7d4295be13cde1556ee1504f6c5ea0d48a5fe7c283abf1b1fa345b67523a80d96baf901407a6e";
 
     /// <summary>
     /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.

@@ -39,13 +39,13 @@ public sealed class AlgorithmCatalogTests
     {
         AlgorithmCatalog catalog = new(
             Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20),
-            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
+            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast, CompressionMode.ZstdBest)
         );
 
         Assert.Multiple(
             () => Assert.Equal([EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20], catalog.EncryptionAlgorithms),
-            () => Assert.Equal([KeyDerivationAlgorithm.Scrypt], catalog.KeyDerivationAlgorithms),
+            () => Assert.Equal([KeyDerivationAlgorithm.Argon2id], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(
                     [CompressionMode.None, CompressionMode.ZstdFast, CompressionMode.ZstdBest],
@@ -59,7 +59,7 @@ public sealed class AlgorithmCatalogTests
     {
         AlgorithmCatalog catalog = new(
             Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes),
-            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
+            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.None, CompressionMode.Zstd)
         );
 
@@ -87,7 +87,7 @@ public sealed class AlgorithmCatalogTests
             () =>
                 new AlgorithmCatalog(
                     null!,
-                    Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
+                    Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
                     Registry<CompressionMode, ICompressionStrategy>()
                 )
         );

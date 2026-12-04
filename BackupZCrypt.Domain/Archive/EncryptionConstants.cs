@@ -12,9 +12,9 @@ public static class EncryptionConstants
     public const int KeySize = 256;
 
     /// <summary>
-    /// The salt size in bytes used for key derivation.
+    /// The salt size in bytes used for key derivation: the 128 bits RFC 9106 recommends for Argon2id.
     /// </summary>
-    public const int SaltSize = 32;
+    public const int SaltSize = 16;
 
     /// <summary>
     /// The AEAD nonce size in bytes.

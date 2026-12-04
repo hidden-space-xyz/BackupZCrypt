@@ -1,15 +1,16 @@
 using System.Security.Cryptography;
+using System.Text;
 
 using BackupZCrypt.Domain.Algorithms;
 
-using Org.BouncyCastle.Crypto.Generators;
-using Org.BouncyCastle.Crypto.Parameters;
+using Argon2Parameters = NSec.Cryptography.Argon2Parameters;
+using PasswordBasedKeyDerivationAlgorithm = NSec.Cryptography.PasswordBasedKeyDerivationAlgorithm;
 
 namespace BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Key-derivation strategy using the memory-hard Argon2id function (BouncyCastle), tuned with
-/// fixed memory, iteration, and parallelism cost parameters. The password character buffer is
+/// Key-derivation strategy using the memory-hard Argon2id function (libsodium, through NSec), tuned
+/// with fixed memory, iteration, and parallelism cost parameters. The UTF-8 password bytes are
 /// cleared in a <see langword="finally"/> block, and the derived key is cleared if derivation fails.
 /// </summary>
 internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStrategy
@@ -18,17 +19,17 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
     /// The Argon2id memory cost in kibibytes (262144 KiB, or 256 MiB). A large working set is what
     /// denies an attacker cheap massively parallel guessing on GPUs or custom hardware.
     /// </summary>
-    private const int MemoryCost = 262144;
+    private const long MemoryCost = 262144;
 
     /// <summary>
     /// The Argon2id time cost: the number of passes made over the memory block.
     /// </summary>
-    private const int Iterations = 4;
+    private const long Iterations = 4;
 
     /// <summary>
-    /// The number of Argon2id lanes computed in parallel.
+    /// The number of Argon2id lanes. libsodium computes a single lane and accepts no other value.
     /// </summary>
-    private const int Parallelism = 2;
+    private const int Parallelism = 1;
 
     /// <summary>
     /// Gets the algorithm identifier (<see cref="KeyDerivationAlgorithm.Argon2id"/>) used to select this strategy.
@@ -45,24 +46,23 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
     /// <exception cref="CryptographicException">Key derivation fails.</exception>
     public byte[] DeriveKey(string password, byte[] salt, int keySize)
     {
-        Argon2BytesGenerator argon2 = new();
-        argon2.Init(
-            new Argon2Parameters.Builder(Argon2Parameters.Argon2id)
-                .WithSalt(salt)
-                .WithMemoryAsKB(MemoryCost)
-                .WithIterations(Iterations)
-                .WithParallelism(Parallelism)
-                .Build()
-        );
-
         var key = new byte[keySize / 8];
-        char[] passwordChars = [];
+        byte[]? passwordBytes = null;
         var completed = false;
 
         try
         {
-            passwordChars = password.ToCharArray();
-            _ = argon2.GenerateBytes(passwordChars, key);
+            passwordBytes = Encoding.UTF8.GetBytes(password);
+            PasswordBasedKeyDerivationAlgorithm
+                .Argon2id(
+                    new Argon2Parameters
+                    {
+                        MemorySize = MemoryCost,
+                        NumberOfPasses = Iterations,
+                        DegreeOfParallelism = Parallelism,
+                    }
+                )
+                .DeriveBytes(passwordBytes, salt, key);
             completed = true;
             return key;
         }
@@ -77,7 +77,10 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
                 CryptographicOperations.ZeroMemory(key);
             }
 
-            Array.Clear(passwordChars, 0, passwordChars.Length);
+            if (passwordBytes is not null)
+            {
+                CryptographicOperations.ZeroMemory(passwordBytes);
+            }
         }
     }
 }

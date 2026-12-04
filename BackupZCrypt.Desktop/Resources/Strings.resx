@@ -408,15 +408,6 @@
   <data name="Argon2idSummary" xml:space="preserve">
     <value>Recommended (default). The best protection against attacks.</value>
   </data>
-  <data name="ScryptDisplayName" xml:space="preserve">
-    <value>Scrypt</value>
-  </data>
-  <data name="ScryptDescription" xml:space="preserve">
-    <value>The first key-derivation function designed to demand a lot of memory (2009), and still a solid choice: here it also uses 256 MB per attempt. Argon2id, which is newer, better withstands some advanced attacks. Choose it if you prefer an algorithm with a longer track record.</value>
-  </data>
-  <data name="ScryptSummary" xml:space="preserve">
-    <value>Also memory-hard. Older than Argon2id.</value>
-  </data>
   <data name="ZstdFastDisplayName" xml:space="preserve">
     <value>Zstandard (Fast)</value>
   </data>

@@ -64,7 +64,7 @@ public sealed class AboutViewModelTests
     {
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Aes],
-            [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
+            [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Zstd, CompressionMode.None]
         );
 

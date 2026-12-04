@@ -176,7 +176,7 @@ public sealed class BackupPreviewTests
     }
 
     /// <summary>
-    /// Creates an AES plus scrypt archive of a folder and fails the test if the run did not succeed.
+    /// Creates an AES plus Argon2id archive of a folder and fails the test if the run did not succeed.
     /// </summary>
     /// <param name="service">The engine to create the archive with.</param>
     /// <param name="sourcePath">The folder to back up.</param>
@@ -194,7 +194,7 @@ public sealed class BackupPreviewTests
             Password,
             new ManifestHeader(
                 EncryptionAlgorithm.Aes,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.None
             ),
             new RecordingProgress<BackupStatus>(),

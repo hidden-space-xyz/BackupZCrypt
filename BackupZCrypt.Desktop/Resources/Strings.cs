@@ -591,21 +591,6 @@ internal static class Strings
     public static string Argon2idSummary => Get();
 
     /// <summary>
-    /// Gets the scrypt display name.
-    /// </summary>
-    public static string ScryptDisplayName => Get();
-
-    /// <summary>
-    /// Gets the scrypt description.
-    /// </summary>
-    public static string ScryptDescription => Get();
-
-    /// <summary>
-    /// Gets the scrypt short summary.
-    /// </summary>
-    public static string ScryptSummary => Get();
-
-    /// <summary>
     /// Gets the Zstandard "fast" display name.
     /// </summary>
     public static string ZstdFastDisplayName => Get();

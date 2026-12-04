@@ -266,7 +266,7 @@ public sealed class BackupVerifyTests
     }
 
     /// <summary>
-    /// Builds an AES plus scrypt create request that proceeds past advisory warnings.
+    /// Builds an AES plus Argon2id create request that proceeds past advisory warnings.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
     /// <param name="destinationPath">The directory the backup is written to.</param>
@@ -280,7 +280,7 @@ public sealed class BackupVerifyTests
             Password,
             Password,
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             compression,
             ProceedOnWarnings: true
         );

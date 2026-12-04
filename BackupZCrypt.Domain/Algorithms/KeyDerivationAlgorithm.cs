@@ -9,9 +9,4 @@ public enum KeyDerivationAlgorithm
     /// Argon2id, a memory-hard function resistant to GPU and side-channel attacks.
     /// </summary>
     Argon2id = 0,
-
-    /// <summary>
-    /// Scrypt, a memory-hard sequential function.
-    /// </summary>
-    Scrypt = 2,
 }

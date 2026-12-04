@@ -124,7 +124,7 @@ public sealed class SettingsServiceTests
         _ = Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         await File.WriteAllTextAsync(
             filePath,
-            "{ \"EncryptionAlgorithm\": \"ChaCha20\", \"KeyDerivationAlgorithm\": \"Scrypt\", \"CompressionMode\": \"Zstd\" }",
+            "{ \"EncryptionAlgorithm\": \"ChaCha20\", \"KeyDerivationAlgorithm\": \"Argon2id\", \"CompressionMode\": \"Zstd\" }",
             new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
             TestContext.Current.CancellationToken
         );
@@ -136,7 +136,7 @@ public sealed class SettingsServiceTests
         Assert.Equal(
             new BackupCreationSettings(
                 EncryptionAlgorithm.ChaCha20,
-                KeyDerivationAlgorithm.Scrypt,
+                KeyDerivationAlgorithm.Argon2id,
                 CompressionMode.Zstd
             ),
             settings

@@ -23,8 +23,8 @@ namespace BackupZCrypt.Test.Integration;
 /// <para>
 /// Every case is built from a real backup and, where a hostile manifest is needed, rewritten through
 /// the production <see cref="IManifestService"/> so the AEAD stays valid and the engine rejects the
-/// entry on its own merits rather than on a broken signature. Scrypt and files of at most a few
-/// kilobytes keep the suite cheap on CI: the cases that share one expensive fixture are looped inside a
+/// entry on its own merits rather than on a broken signature. Files of at most a few kilobytes keep
+/// the suite cheap on CI: the cases that share one expensive fixture are looped inside a
 /// single test rather than repeated as separate cases, because each additional case would otherwise pay
 /// for another key derivation.
 /// </para>
@@ -42,7 +42,7 @@ namespace BackupZCrypt.Test.Integration;
 /// <para>
 /// The tamper cases address the manifest by its on-disk layout: bytes 0 to 2 are the <c>BZC</c>
 /// signature, byte 3 the format version, byte 4 the encryption algorithm, byte 5 the key derivation,
-/// bytes 6 to 37 the master salt, bytes 38 to 49 the nonce, and the ciphertext follows from byte 50.
+/// bytes 6 to 21 the master salt, bytes 22 to 33 the nonce, and the ciphertext follows from byte 34.
 /// Everything before the nonce is the unencrypted preamble that also serves as the AEAD associated
 /// data, so damaging any of it must make the backup refuse to open.
 /// </para>
@@ -257,7 +257,7 @@ public sealed class ChunkedBackupSecurityTests
             () => Assert.Equal("BZC"u8.ToArray(), pristine[..3]),
             () => Assert.Equal(ManifestCodec.FormatVersion, pristine[3]),
             () => Assert.Equal((byte)EncryptionAlgorithm.Aes, pristine[4]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.Scrypt, pristine[5])
+            () => Assert.Equal((byte)KeyDerivationAlgorithm.Argon2id, pristine[5])
         );
 
         (string Name, int Offset, byte Value, string CasePassword, MessageCode Expected)[] tamperCases =
@@ -285,8 +285,8 @@ public sealed class ChunkedBackupSecurityTests
                 MessageCode.ManifestUnsupported
             ),
             ("master salt bit-flipped", 9, (byte)(pristine[9] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("manifest nonce bit-flipped", 44, (byte)(pristine[44] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("ciphertext bit-flipped", 54, (byte)(pristine[54] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("manifest nonce bit-flipped", 28, (byte)(pristine[28] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("ciphertext bit-flipped", 38, (byte)(pristine[38] ^ 0xFF), Password, MessageCode.InvalidPassword),
             ("manifest intact but the password is wrong", -1, 0, OtherPassword, MessageCode.InvalidPassword),
         ];
 
@@ -501,7 +501,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     /// <summary>
-    /// Builds an AES plus scrypt create request that proceeds past advisory warnings, matching the
+    /// Builds an AES plus Argon2id create request that proceeds past advisory warnings, matching the
     /// cheapest key derivation the app offers so the suite stays affordable on CI.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
@@ -522,7 +522,7 @@ public sealed class ChunkedBackupSecurityTests
             password,
             password,
             EncryptionAlgorithm.Aes,
-            KeyDerivationAlgorithm.Scrypt,
+            KeyDerivationAlgorithm.Argon2id,
             compression,
             ProceedOnWarnings: true
         );

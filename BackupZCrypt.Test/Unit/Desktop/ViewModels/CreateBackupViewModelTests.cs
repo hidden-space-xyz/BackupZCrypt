@@ -121,7 +121,7 @@ public sealed class CreateBackupViewModelTests
                     password,
                     confirm,
                     EncryptionAlgorithm.Aes,
-                    KeyDerivationAlgorithm.Scrypt
+                    KeyDerivationAlgorithm.Argon2id
                 ),
                 TestContext.Current.CancellationToken
             );
@@ -256,7 +256,7 @@ public sealed class CreateBackupViewModelTests
             .Returns(
                 new BackupCreationSettings(
                     (EncryptionAlgorithm)99,
-                    KeyDerivationAlgorithm.Scrypt,
+                    KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.ZstdBest
                 )
             );
@@ -275,7 +275,7 @@ public sealed class CreateBackupViewModelTests
         Assert.Multiple(
             () => Assert.Single(requests),
             () => Assert.Equal(EncryptionAlgorithm.Aes, requests[0].EncryptionAlgorithm),
-            () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, requests[0].KeyDerivationAlgorithm),
+            () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
             () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
             () => Assert.Equal("good-password", requests[0].Password),
             () => Assert.Equal("good-password", requests[0].ConfirmPassword),
@@ -400,7 +400,7 @@ public sealed class CreateBackupViewModelTests
             .Returns(
                 new BackupCreationSettings(
                     EncryptionAlgorithm.ChaCha20,
-                    KeyDerivationAlgorithm.Scrypt,
+                    (KeyDerivationAlgorithm)77,
                     CompressionMode.Zstd
                 )
             );
@@ -423,7 +423,7 @@ public sealed class CreateBackupViewModelTests
             .Returns(
                 new BackupCreationSettings(
                     EncryptionAlgorithm.ChaCha20,
-                    KeyDerivationAlgorithm.Scrypt,
+                    KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.ZstdBest
                 )
             );
@@ -451,7 +451,7 @@ public sealed class CreateBackupViewModelTests
                 ),
             () =>
                 Assert.Equal(
-                    AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Scrypt),
+                    AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id),
                     sut.KeyDerivationName
                 ),
             () =>
@@ -481,7 +481,7 @@ public sealed class CreateBackupViewModelTests
             .Returns(
                 new BackupCreationSettings(
                     EncryptionAlgorithm.ChaCha20,
-                    KeyDerivationAlgorithm.Scrypt,
+                    KeyDerivationAlgorithm.Argon2id,
                     CompressionMode.Zstd
                 )
             );

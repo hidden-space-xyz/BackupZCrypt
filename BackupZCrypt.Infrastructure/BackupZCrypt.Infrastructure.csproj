@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="NSec.Cryptography" />
     <PackageReference Include="ZstdSharp.Port" />
   </ItemGroup>
 

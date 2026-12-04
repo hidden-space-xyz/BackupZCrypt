@@ -34,9 +34,8 @@ namespace BackupZCrypt.Test.Integration;
 /// <para>
 /// Deleting a file is preferred over permission or attribute tricks because read-only files, locked
 /// files, and directory permissions behave differently on Windows and Linux, and the assertions here
-/// must hold on both. Everything runs against the real crypto stack with scrypt (the cheapest key
-/// derivation the app offers) and files of a few dozen bytes, so a case costs one key derivation per
-/// backup operation and nothing else.
+/// must hold on both. Everything runs against the real crypto stack with files of a few dozen bytes,
+/// so a case costs one key derivation per backup operation and nothing else.
 /// </para>
 /// <para>
 /// Progress is pinned by invariant rather than by callback count: how many reports arrive and in what
@@ -86,13 +85,12 @@ public sealed class ChunkedBackupFailurePathTests
     private const string OtherPassword = "Wrong-Horse-Battery-Staple-99";
 
     /// <summary>
-    /// The algorithms every backup in this fixture is created with: AES with scrypt and no
-    /// compression. Scrypt is the cheapest key derivation the app offers, which keeps these fixtures
-    /// affordable.
+    /// The algorithms every backup in this fixture is created with: AES with Argon2id and no
+    /// compression.
     /// </summary>
     private static readonly ManifestHeader Algorithms = new(
         EncryptionAlgorithm.Aes,
-        KeyDerivationAlgorithm.Scrypt,
+        KeyDerivationAlgorithm.Argon2id,
         CompressionMode.None
     );
 
