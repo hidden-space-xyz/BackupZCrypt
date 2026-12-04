@@ -250,7 +250,7 @@
     <value>Compression</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protects the contents of your files. All five options use 256-bit keys and authenticated encryption, which also detects any tampering, and none has a known practical attack. The choice mainly affects speed.</value>
+    <value>Protects the contents of your files. Both options use 256-bit keys and authenticated encryption, which also detects any tampering, and neither has a known practical attack. The choice mainly affects speed.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
     <value>Turns your password into the encryption key. It is slow on purpose, so that every guess is costly for an attacker, but it runs only once per operation and adds a few seconds at most. Even so, what protects you most is a long, unique password.</value>
@@ -390,41 +390,14 @@
   <data name="AesSummary" xml:space="preserve">
     <value>Recommended (default). The fastest on almost any computer.</value>
   </data>
-  <data name="SerpentDisplayName" xml:space="preserve">
-    <value>Serpent-256 GCM</value>
-  </data>
-  <data name="SerpentDescription" xml:space="preserve">
-    <value>Runner-up in the competition that produced AES, designed with a deliberately generous security margin: it applies 32 rounds of encryption where AES applies 14. In exchange, it is the slowest option. Choose it if maximum caution matters more to you than speed.</value>
-  </data>
-  <data name="SerpentSummary" xml:space="preserve">
-    <value>Very conservative design. The slowest option.</value>
-  </data>
-  <data name="CamelliaDisplayName" xml:space="preserve">
-    <value>Camellia-256 GCM</value>
-  </data>
-  <data name="CamelliaDescription" xml:space="preserve">
-    <value>Developed in Japan by Mitsubishi Electric and NTT, with security comparable to AES. It is approved by ISO/IEC and was selected by the EU's NESSIE project and Japan's CRYPTREC. Choose it if you want a recognized standard that does not come from the United States. It runs purely in software here, which makes it much slower than AES.</value>
-  </data>
-  <data name="CamelliaSummary" xml:space="preserve">
-    <value>International standard from Japan. Slower.</value>
-  </data>
   <data name="ChaCha20DisplayName" xml:space="preserve">
     <value>ChaCha20-Poly1305</value>
   </data>
   <data name="ChaCha20Description" xml:space="preserve">
-    <value>A modern cipher designed to be fast without help from the hardware, used in TLS 1.3 and WireGuard. It is the fastest alternative to AES on this list and the best choice on older or low-power processors that lack AES instructions. On other computers, AES is usually somewhat faster.</value>
+    <value>A modern cipher designed to be fast without help from the hardware, used in TLS 1.3 and WireGuard. It is the best choice on older or low-power processors that lack AES instructions. On other computers, AES is usually somewhat faster.</value>
   </data>
   <data name="ChaCha20Summary" xml:space="preserve">
     <value>Modern and fast, even without AES acceleration.</value>
-  </data>
-  <data name="TwofishDisplayName" xml:space="preserve">
-    <value>Twofish-256 GCM</value>
-  </data>
-  <data name="TwofishDescription" xml:space="preserve">
-    <value>One of the five finalists of the competition that produced AES. Its internal design is very different from AES's, so it is a sensible choice if you prefer not to depend on AES. It runs purely in software here, which makes it much slower than AES or ChaCha20.</value>
-  </data>
-  <data name="TwofishSummary" xml:space="preserve">
-    <value>AES finalist with an independent design. Slower.</value>
   </data>
   <data name="Pbkdf2DisplayName" xml:space="preserve">
     <value>PBKDF2 (HMAC-SHA256)</value>

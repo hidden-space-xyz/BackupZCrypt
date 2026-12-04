@@ -1195,7 +1195,7 @@ public sealed class BackupRequestValidatorTests
             DestinationDir,
             "Str0ng-Passw0rd!",
             "Str0ng-Passw0rd!",
-            EncryptionAlgorithm.Serpent,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.PBKDF2
         );
 

@@ -24,10 +24,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             EncryptionAlgorithm.Aes => Strings.AesDisplayName,
-            EncryptionAlgorithm.Twofish => Strings.TwofishDisplayName,
-            EncryptionAlgorithm.Serpent => Strings.SerpentDisplayName,
             EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20DisplayName,
-            EncryptionAlgorithm.Camellia => Strings.CamelliaDisplayName,
             _ => string.Empty,
         };
     }
@@ -75,10 +72,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             EncryptionAlgorithm.Aes => Strings.AesSummary,
-            EncryptionAlgorithm.Twofish => Strings.TwofishSummary,
-            EncryptionAlgorithm.Serpent => Strings.SerpentSummary,
             EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20Summary,
-            EncryptionAlgorithm.Camellia => Strings.CamelliaSummary,
             _ => string.Empty,
         };
     }
@@ -126,10 +120,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             EncryptionAlgorithm.Aes => Strings.AesDescription,
-            EncryptionAlgorithm.Twofish => Strings.TwofishDescription,
-            EncryptionAlgorithm.Serpent => Strings.SerpentDescription,
             EncryptionAlgorithm.ChaCha20 => Strings.ChaCha20Description,
-            EncryptionAlgorithm.Camellia => Strings.CamelliaDescription,
             _ => string.Empty,
         };
     }

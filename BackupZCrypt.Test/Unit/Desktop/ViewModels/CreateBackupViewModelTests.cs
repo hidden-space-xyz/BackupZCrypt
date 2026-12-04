@@ -390,7 +390,7 @@ public sealed class CreateBackupViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_FallBackToTheDefaults()
     {
         this.algorithmCatalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20],
+            [EncryptionAlgorithm.Aes],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None, CompressionMode.Zstd]
         );
@@ -399,7 +399,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.Serpent,
+                    EncryptionAlgorithm.ChaCha20,
                     KeyDerivationAlgorithm.Scrypt,
                     CompressionMode.Zstd
                 )
@@ -422,7 +422,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.Serpent,
+                    EncryptionAlgorithm.ChaCha20,
                     KeyDerivationAlgorithm.Scrypt,
                     CompressionMode.ZstdBest
                 )
@@ -446,7 +446,7 @@ public sealed class CreateBackupViewModelTests
                 ),
             () =>
                 Assert.Equal(
-                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Serpent),
+                    AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.ChaCha20),
                     sut.EncryptionName
                 ),
             () =>
@@ -480,7 +480,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(
                 new BackupCreationSettings(
-                    EncryptionAlgorithm.Serpent,
+                    EncryptionAlgorithm.ChaCha20,
                     KeyDerivationAlgorithm.Scrypt,
                     CompressionMode.Zstd
                 )

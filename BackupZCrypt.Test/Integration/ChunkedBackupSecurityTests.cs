@@ -273,7 +273,7 @@ public sealed class ChunkedBackupSecurityTests
             (
                 "algorithm byte downgraded to another cipher",
                 4,
-                (byte)EncryptionAlgorithm.Twofish,
+                (byte)EncryptionAlgorithm.ChaCha20,
                 Password,
                 MessageCode.InvalidPassword
             ),

@@ -59,7 +59,7 @@ public sealed class BackupRequestTests
             "archive",
             Secret,
             "another-secret",
-            EncryptionAlgorithm.Serpent,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdBest
         );
@@ -69,7 +69,7 @@ public sealed class BackupRequestTests
         Assert.Multiple(
             () => Assert.DoesNotContain("another-secret", text, StringComparison.Ordinal),
             () => Assert.Contains("ConfirmPassword = ***", text, StringComparison.Ordinal),
-            () => Assert.Contains("EncryptionAlgorithm = Serpent", text, StringComparison.Ordinal),
+            () => Assert.Contains("EncryptionAlgorithm = ChaCha20", text, StringComparison.Ordinal),
             () => Assert.Contains("KeyDerivationAlgorithm = Scrypt", text, StringComparison.Ordinal),
             () => Assert.Contains("Compression = ZstdBest", text, StringComparison.Ordinal)
         );

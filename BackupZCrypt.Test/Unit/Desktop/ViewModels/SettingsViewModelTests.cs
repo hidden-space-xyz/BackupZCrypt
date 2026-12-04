@@ -36,7 +36,7 @@ public sealed class SettingsViewModelTests
     internal void Constructor_ListsTheOptionsInTheOrderTheCatalogGivesThem()
     {
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Serpent, EncryptionAlgorithm.Aes],
+            [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Aes],
             [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Zstd, CompressionMode.None]
         );
@@ -54,7 +54,7 @@ public sealed class SettingsViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_SelectTheDefaults()
     {
         StubStoredSettings(
-            new BackupCreationSettings(EncryptionAlgorithm.Serpent, KeyDerivationAlgorithm.Scrypt, CompressionMode.ZstdBest),
+            new BackupCreationSettings(EncryptionAlgorithm.ChaCha20, KeyDerivationAlgorithm.Scrypt, CompressionMode.ZstdBest),
             LanguageSettings.DefaultValue
         );
         _ = this.settingsStore.GetFilePath<BackupCreationSettings>().Returns("settings-path.json");
@@ -62,7 +62,7 @@ public sealed class SettingsViewModelTests
             this.settingsStore,
             this.benchmarkService,
             AlgorithmCatalogs.Offering(
-                [EncryptionAlgorithm.Aes, EncryptionAlgorithm.Twofish],
+                [EncryptionAlgorithm.Aes],
                 [KeyDerivationAlgorithm.Argon2id, KeyDerivationAlgorithm.PBKDF2],
                 [CompressionMode.None, CompressionMode.Zstd]
             )
@@ -132,7 +132,7 @@ public sealed class SettingsViewModelTests
         var sut = CreateSut();
         StubStoredSettings(
             new BackupCreationSettings(
-                EncryptionAlgorithm.Serpent,
+                EncryptionAlgorithm.ChaCha20,
                 KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.ZstdBest
             ),
@@ -155,7 +155,7 @@ public sealed class SettingsViewModelTests
         await sut.OnNavigatedToAsync();
 
         Assert.Multiple(
-            () => Assert.Equal(EncryptionAlgorithm.Serpent, loadedEncryption),
+            () => Assert.Equal(EncryptionAlgorithm.ChaCha20, loadedEncryption),
             () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, loadedKeyDerivation),
             () => Assert.Equal("es", loadedLanguage),
             () => Assert.True(unsavedWhileEdited),
@@ -186,7 +186,7 @@ public sealed class SettingsViewModelTests
         var savedNoticeAfterSave = sut.ShowSavedNotice;
 
         sut.SelectedEncryption = sut.EncryptionOptions.First(static option =>
-            option.Id is EncryptionAlgorithm.Serpent
+            option.Id is EncryptionAlgorithm.ChaCha20
         );
 
         Assert.Multiple(
@@ -207,7 +207,7 @@ public sealed class SettingsViewModelTests
     {
         var sut = CreateSut();
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.Serpent,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdBest
         );
@@ -374,7 +374,7 @@ public sealed class SettingsViewModelTests
         var sut = CreateSut();
         StubStoredSettings(
             new BackupCreationSettings(
-                EncryptionAlgorithm.Serpent,
+                EncryptionAlgorithm.ChaCha20,
                 KeyDerivationAlgorithm.Scrypt,
                 CompressionMode.ZstdBest
             ),
@@ -393,7 +393,7 @@ public sealed class SettingsViewModelTests
         Assert.Multiple(
             () => Assert.Single(requests),
             () => Assert.Equal(expectedBytes, requests[0].DataBytes),
-            () => Assert.Equal(EncryptionAlgorithm.Serpent, requests[0].EncryptionAlgorithm),
+            () => Assert.Equal(EncryptionAlgorithm.ChaCha20, requests[0].EncryptionAlgorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Scrypt, requests[0].KeyDerivationAlgorithm),
             () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
             () => Assert.True(sut.ShowBenchmarkResult),

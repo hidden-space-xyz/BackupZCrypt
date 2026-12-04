@@ -885,7 +885,7 @@ public sealed class BackupOperationsTests
             DestinationDir,
             Password,
             "A-Different-Confirmation-7",
-            EncryptionAlgorithm.Twofish,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdBest
         );
@@ -898,7 +898,7 @@ public sealed class BackupOperationsTests
                 DestinationDir,
                 Password,
                 new ManifestHeader(
-                    EncryptionAlgorithm.Twofish,
+                    EncryptionAlgorithm.ChaCha20,
                     KeyDerivationAlgorithm.Scrypt,
                     CompressionMode.ZstdBest
                 ),

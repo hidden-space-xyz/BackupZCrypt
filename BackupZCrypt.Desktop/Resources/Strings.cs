@@ -561,36 +561,6 @@ internal static class Strings
     public static string AesSummary => Get();
 
     /// <summary>
-    /// Gets the Serpent display name.
-    /// </summary>
-    public static string SerpentDisplayName => Get();
-
-    /// <summary>
-    /// Gets the Serpent description.
-    /// </summary>
-    public static string SerpentDescription => Get();
-
-    /// <summary>
-    /// Gets the Serpent short summary.
-    /// </summary>
-    public static string SerpentSummary => Get();
-
-    /// <summary>
-    /// Gets the Camellia display name.
-    /// </summary>
-    public static string CamelliaDisplayName => Get();
-
-    /// <summary>
-    /// Gets the Camellia description.
-    /// </summary>
-    public static string CamelliaDescription => Get();
-
-    /// <summary>
-    /// Gets the Camellia short summary.
-    /// </summary>
-    public static string CamelliaSummary => Get();
-
-    /// <summary>
     /// Gets the ChaCha20 display name.
     /// </summary>
     public static string ChaCha20DisplayName => Get();
@@ -604,21 +574,6 @@ internal static class Strings
     /// Gets the ChaCha20 short summary.
     /// </summary>
     public static string ChaCha20Summary => Get();
-
-    /// <summary>
-    /// Gets the Twofish display name.
-    /// </summary>
-    public static string TwofishDisplayName => Get();
-
-    /// <summary>
-    /// Gets the Twofish description.
-    /// </summary>
-    public static string TwofishDescription => Get();
-
-    /// <summary>
-    /// Gets the Twofish short summary.
-    /// </summary>
-    public static string TwofishSummary => Get();
 
     /// <summary>
     /// Gets the PBKDF2 display name.

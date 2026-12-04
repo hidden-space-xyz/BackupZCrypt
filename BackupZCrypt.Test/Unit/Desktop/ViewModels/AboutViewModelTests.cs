@@ -63,7 +63,7 @@ public sealed class AboutViewModelTests
     internal void Constructor_KeepsTheOrderTheCatalogGivesEachFamily()
     {
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Serpent, EncryptionAlgorithm.Aes],
+            [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Aes],
             [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Zstd, CompressionMode.None]
         );

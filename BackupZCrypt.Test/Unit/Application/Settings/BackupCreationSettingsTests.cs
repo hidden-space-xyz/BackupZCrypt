@@ -14,7 +14,7 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_EveryChoiceOffered_KeepsTheStoredChoices()
     {
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.Serpent,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdBest
         );
@@ -26,12 +26,12 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_ChoicesNotOffered_FallBackToTheBuiltInDefaultsOneByOne()
     {
         BackupCreationSettings stored = new(
-            EncryptionAlgorithm.Serpent,
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Scrypt,
             CompressionMode.ZstdBest
         );
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.Aes, EncryptionAlgorithm.Serpent],
+            [EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20],
             [KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None, CompressionMode.Zstd]
         );
@@ -40,7 +40,7 @@ public sealed class BackupCreationSettingsTests
 
         Assert.Equal(
             new BackupCreationSettings(
-                EncryptionAlgorithm.Serpent,
+                EncryptionAlgorithm.ChaCha20,
                 BackupCreationSettings.DefaultValue.KeyDerivationAlgorithm,
                 BackupCreationSettings.DefaultValue.CompressionMode
             ),
@@ -60,7 +60,7 @@ public sealed class BackupCreationSettingsTests
     internal void RestrictedTo_DefaultsNotOfferedEither_FallBackToTheFirstOfferedChoice()
     {
         var catalog = AlgorithmCatalogs.Offering(
-            [EncryptionAlgorithm.ChaCha20, EncryptionAlgorithm.Camellia],
+            [EncryptionAlgorithm.ChaCha20],
             [KeyDerivationAlgorithm.Scrypt],
             [CompressionMode.Zstd]
         );

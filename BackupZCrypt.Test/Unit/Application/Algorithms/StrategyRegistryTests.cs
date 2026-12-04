@@ -38,10 +38,10 @@ public sealed class StrategyRegistryTests
         );
 
         var exception = Assert.Throws<ArgumentOutOfRangeException>(
-            () => registry.Resolve(EncryptionAlgorithm.Serpent)
+            () => registry.Resolve(EncryptionAlgorithm.ChaCha20)
         );
 
-        Assert.Equal(EncryptionAlgorithm.Serpent, exception.ActualValue);
+        Assert.Equal(EncryptionAlgorithm.ChaCha20, exception.ActualValue);
     }
 
     [Fact]

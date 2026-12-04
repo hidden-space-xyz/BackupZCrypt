@@ -18,7 +18,7 @@ public sealed class OptionModelsTests
             () => Assert.Equal("Zstd", new CompressionOption(CompressionMode.Zstd, "Zstd", "d").ToString()),
             () => Assert.Equal("MB", new DataSizeUnitOption("MB", 1024 * 1024).ToString()),
             () => Assert.Equal("Español", new LanguageOption("es", "Español").ToString()),
-            () => Assert.Equal("Serpent", new AlgorithmInfo("Serpent", "s", "d").ToString())
+            () => Assert.Equal("ChaCha20", new AlgorithmInfo("ChaCha20", "s", "d").ToString())
         );
     }
 }

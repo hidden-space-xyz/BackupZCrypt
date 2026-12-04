@@ -41,8 +41,8 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
-    /// The algorithm combinations covered by a committed fixture archive: one platform-AEAD plus
-    /// PBKDF2 with no compression, and one BouncyCastle cipher plus Argon2id with Zstandard.
+    /// The algorithm combinations covered by a committed fixture archive: AES-GCM plus PBKDF2 with no
+    /// compression, and ChaCha20-Poly1305 plus Argon2id with Zstandard.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
@@ -53,8 +53,8 @@ public static class OnDiskFormatFixtures
             CompressionMode.None
         ),
         new(
-            "twofish-argon2-zstd",
-            EncryptionAlgorithm.Twofish,
+            "chacha20-argon2-zstd",
+            EncryptionAlgorithm.ChaCha20,
             KeyDerivationAlgorithm.Argon2id,
             CompressionMode.Zstd
         ),

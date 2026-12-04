@@ -11,10 +11,8 @@ namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.Encryption;
 /// Unit tests for the authenticated encryption strategies.
 /// </summary>
 /// <remarks>
-/// Nearly every case runs against all five production ciphers. The three BouncyCastle strategies are
-/// near-identical files that differ only in the engine their <c>CreateCipher</c> override creates, so
-/// a copy-paste leaving one strategy wrapping another's engine is the realistic defect this fixture is
-/// shaped to catch, alongside the tampering and length-guard contracts every cipher shares.
+/// Nearly every case runs against both production ciphers, so each of them satisfies the tampering and
+/// length-guard contracts they share.
 /// </remarks>
 public sealed class EncryptionStrategyTests
 {
@@ -90,9 +88,6 @@ public sealed class EncryptionStrategyTests
         [
             new AesEncryptionStrategy(),
             new ChaCha20EncryptionStrategy(),
-            new CamelliaEncryptionStrategy(),
-            new SerpentEncryptionStrategy(),
-            new TwofishEncryptionStrategy(),
         ];
     }
 

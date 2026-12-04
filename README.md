@@ -37,7 +37,7 @@ a key that only your password can produce.**
 ## ⭐ Features
 
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC)
-- **🔄 Multiple Encryption Algorithms** — AES-256 GCM, ChaCha20-Poly1305, Twofish-256 GCM, Serpent-256 GCM and Camellia-256 GCM, all in authenticated encryption (AEAD) mode
+- **🔄 Two Encryption Algorithms** — AES-256 GCM and ChaCha20-Poly1305, both in authenticated encryption (AEAD) mode
 - **🔑 Multiple Key Derivation Algorithms** — Argon2id, Scrypt and PBKDF2
 - **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source

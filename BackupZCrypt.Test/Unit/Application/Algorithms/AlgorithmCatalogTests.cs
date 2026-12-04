@@ -38,13 +38,13 @@ public sealed class AlgorithmCatalogTests
     internal void Catalog_OffersWhatTheRegistriesHoldWithNoCompressionInFront()
     {
         AlgorithmCatalog catalog = new(
-            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes, EncryptionAlgorithm.Serpent),
+            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20),
             Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Scrypt),
             Registry<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast, CompressionMode.ZstdBest)
         );
 
         Assert.Multiple(
-            () => Assert.Equal([EncryptionAlgorithm.Aes, EncryptionAlgorithm.Serpent], catalog.EncryptionAlgorithms),
+            () => Assert.Equal([EncryptionAlgorithm.Aes, EncryptionAlgorithm.ChaCha20], catalog.EncryptionAlgorithms),
             () => Assert.Equal([KeyDerivationAlgorithm.Scrypt], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(

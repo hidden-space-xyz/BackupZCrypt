@@ -250,7 +250,7 @@
     <value>Compresión</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protege el contenido de tus archivos. Las cinco opciones usan claves de 256 bits y cifrado autenticado, que además detecta cualquier manipulación, y ninguna tiene ataques prácticos conocidos. La elección influye sobre todo en la velocidad.</value>
+    <value>Protege el contenido de tus archivos. Las dos opciones usan claves de 256 bits y cifrado autenticado, que además detecta cualquier manipulación, y ninguna tiene ataques prácticos conocidos. La elección influye sobre todo en la velocidad.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
     <value>Convierte tu contraseña en la clave de cifrado. Es lenta a propósito, para que cada intento de adivinarla le resulte costoso a un atacante, pero solo se ejecuta una vez por operación y añade unos segundos como mucho. Aun así, lo que más te protege es una contraseña larga y única.</value>
@@ -390,41 +390,14 @@
   <data name="AesSummary" xml:space="preserve">
     <value>Recomendado (predeterminado). El más rápido en casi cualquier equipo.</value>
   </data>
-  <data name="SerpentDisplayName" xml:space="preserve">
-    <value>Serpent-256 GCM</value>
-  </data>
-  <data name="SerpentDescription" xml:space="preserve">
-    <value>Segundo clasificado en el concurso del que salió AES, diseñado con un margen de seguridad deliberadamente amplio: aplica 32 rondas de cifrado frente a las 14 de AES. A cambio, es la opción más lenta. Elígelo si la máxima prudencia te importa más que la velocidad.</value>
-  </data>
-  <data name="SerpentSummary" xml:space="preserve">
-    <value>Diseño muy conservador. La opción más lenta.</value>
-  </data>
-  <data name="CamelliaDisplayName" xml:space="preserve">
-    <value>Camellia-256 GCM</value>
-  </data>
-  <data name="CamelliaDescription" xml:space="preserve">
-    <value>Desarrollado en Japón por Mitsubishi Electric y NTT, con una seguridad comparable a la de AES. Está aprobado por ISO/IEC y fue seleccionado por el proyecto europeo NESSIE y por el CRYPTREC japonés. Elígelo si quieres un estándar reconocido que no proceda de Estados Unidos. Aquí funciona solo por software, por lo que es mucho más lento que AES.</value>
-  </data>
-  <data name="CamelliaSummary" xml:space="preserve">
-    <value>Estándar internacional de origen japonés. Más lento.</value>
-  </data>
   <data name="ChaCha20DisplayName" xml:space="preserve">
     <value>ChaCha20-Poly1305</value>
   </data>
   <data name="ChaCha20Description" xml:space="preserve">
-    <value>Un cifrado moderno diseñado para ser rápido sin ayuda del hardware, usado en TLS 1.3 y WireGuard. Es la alternativa a AES más rápida de la lista y la mejor opción en procesadores antiguos o de bajo consumo que no tienen instrucciones AES. En el resto de equipos, AES suele ser algo más rápido.</value>
+    <value>Un cifrado moderno diseñado para ser rápido sin ayuda del hardware, usado en TLS 1.3 y WireGuard. Es la mejor opción en procesadores antiguos o de bajo consumo que no tienen instrucciones AES. En el resto de equipos, AES suele ser algo más rápido.</value>
   </data>
   <data name="ChaCha20Summary" xml:space="preserve">
     <value>Moderno y rápido, incluso sin aceleración AES.</value>
-  </data>
-  <data name="TwofishDisplayName" xml:space="preserve">
-    <value>Twofish-256 GCM</value>
-  </data>
-  <data name="TwofishDescription" xml:space="preserve">
-    <value>Uno de los cinco finalistas del concurso del que salió AES. Su diseño interno es muy distinto del de AES, así que es una opción sensata si prefieres no depender de él. Aquí funciona solo por software, por lo que es mucho más lento que AES o ChaCha20.</value>
-  </data>
-  <data name="TwofishSummary" xml:space="preserve">
-    <value>Finalista de AES con un diseño independiente. Más lento.</value>
   </data>
   <data name="Pbkdf2DisplayName" xml:space="preserve">
     <value>PBKDF2 (HMAC-SHA256)</value>

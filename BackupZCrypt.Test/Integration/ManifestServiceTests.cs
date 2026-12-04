@@ -546,7 +546,7 @@ public sealed class ManifestServiceTests
         Assert.Multiple(
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, wrongKey)),
-            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { Algorithm = EncryptionAlgorithm.Twofish }, key)),
+            () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { Algorithm = EncryptionAlgorithm.ChaCha20 }, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { KeyDerivation = KeyDerivationAlgorithm.Scrypt }, key)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble with { MasterSalt = alteredSalt }, key)),
             () => Assert.Null(
