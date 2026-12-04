@@ -37,6 +37,45 @@ public sealed class ArchiveKeysTests
     }
 
     [Fact]
+    internal void KeyCheck_IsTheHkdfExpansionOfTheMasterKeyUnderItsOwnLabel()
+    {
+        var masterKey = RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8);
+        var expected = new byte[EncryptionConstants.KeyCheckSize];
+        HKDF.Expand(HashAlgorithmName.SHA256, masterKey, expected, "key-check"u8);
+
+        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), new RecordingKeyExpansionStrategy());
+
+        Assert.Equal(expected, sut.KeyCheck.ToArray());
+    }
+
+    [Fact]
+    internal void Matches_ComparesWithTheKeyCheckOfTheSameMasterKeyOnly()
+    {
+        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), new RecordingKeyExpansionStrategy());
+        using var other = ArchiveKeys.Derive("other", Salt, new RecordingKeyDerivationStrategy(), new RecordingKeyExpansionStrategy());
+        byte[] flipped = [.. sut.KeyCheck];
+        flipped[^1] ^= 0x01;
+
+        Assert.Multiple(
+            () => Assert.True(sut.Matches(sut.KeyCheck.ToArray())),
+            () => Assert.False(sut.Matches(other.KeyCheck.ToArray())),
+            () => Assert.False(sut.Matches(flipped)),
+            () => Assert.False(sut.Matches(sut.KeyCheck[..^1].ToArray())),
+            () => Assert.False(sut.Matches([]))
+        );
+    }
+
+    [Fact]
+    internal void FromMasterKey_MasterKeyTooShortToExpand_ThrowsBeforeExpandingAnySubKey()
+    {
+        RecordingKeyExpansionStrategy encryption = new();
+
+        _ = Assert.Throws<ArgumentException>(() => ArchiveKeys.FromMasterKey(new byte[16], encryption));
+
+        Assert.Empty(encryption.Expansions);
+    }
+
+    [Fact]
     internal void Derive_ComposedAndDecomposedPasswords_DeriveFromTheSameComposedForm()
     {
         RecordingKeyDerivationStrategy keyDerivation = new();

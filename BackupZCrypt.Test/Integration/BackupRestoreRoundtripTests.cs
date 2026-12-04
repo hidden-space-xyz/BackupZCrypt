@@ -105,8 +105,10 @@ public sealed class BackupRestoreRoundtripTests
         );
 
         var manifestPath = Path.Join(destination.Path, BackupConstants.ManifestFileName);
+        var mirrorPath = Path.Join(destination.Path, BackupConstants.ManifestMirrorFileName);
         Assert.Multiple(
             () => Assert.True(File.Exists(manifestPath), $"Manifest not written at '{manifestPath}'."),
+            () => Assert.True(File.Exists(mirrorPath), $"Manifest mirror not written at '{mirrorPath}'."),
             () => Assert.NotEmpty(createProgress.Reports),
             () => Assert.Single(BackupArchive.PackFiles(destination.Path))
         );
@@ -263,8 +265,9 @@ public sealed class BackupRestoreRoundtripTests
     }
 
     /// <summary>
-    /// Opens the archive's manifest with the fixture password and asserts that its preamble and its
-    /// encrypted header record exactly the algorithms the request chose.
+    /// Opens the archive's manifest and its mirror with the fixture password and asserts that their
+    /// preambles and their encrypted headers record exactly the algorithms the request chose, and that
+    /// the mirror holds the same manifest under a nonce of its own.
     /// </summary>
     /// <remarks>
     /// A restore reads its algorithms back from the same manifest, so a round trip alone would pass
@@ -281,11 +284,13 @@ public sealed class BackupRestoreRoundtripTests
     )
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
-        var preamble = await manifestService.ReadChunkManifestPreambleAsync(
+        var preambles = await manifestService.ReadChunkManifestPreamblesAsync(
             backupRoot,
             TestContext.Current.CancellationToken
         );
-        Assert.NotNull(preamble);
+        Assert.Equal(2, preambles.Count);
+        var preamble = preambles[0];
+        var mirrorPreamble = preambles[1];
 
         using var keys = ArchiveKeys.Derive(
             Password,
@@ -298,15 +303,21 @@ public sealed class BackupRestoreRoundtripTests
                 .Resolve(preamble.Algorithm)
         );
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        var mirror = manifestService.DecryptChunkManifest(mirrorPreamble, keys.ManifestEncryptionKey);
 
         Assert.Multiple(
             () => Assert.Equal(expected.EncryptionAlgorithm, preamble.Algorithm),
             () => Assert.Equal(expected.KeyDerivationAlgorithm, preamble.KeyDerivation),
+            () => Assert.True(keys.Matches(preamble.KeyCheck)),
             () => Assert.Equal(expected, manifest?.Header),
             () => Assert.Equal(
                 ExpectedChunks,
                 manifest?.Files.SelectMany(static file => file.Chunks).Select(static chunk => chunk.Hash).Distinct().Count()
-            )
+            ),
+            () => Assert.Equal(preamble.MasterSalt, mirrorPreamble.MasterSalt),
+            () => Assert.Equal(preamble.KeyCheck, mirrorPreamble.KeyCheck),
+            () => Assert.NotEqual(preamble.Nonce, mirrorPreamble.Nonce),
+            () => Assert.Equivalent(manifest, mirror, strict: true)
         );
     }
 

@@ -31,6 +31,12 @@ public static class BackupConstants
     public const string ManifestFileName = "manifest" + AppFileExtension;
 
     /// <summary>
+    /// The file name of the mirror of the manifest: the same manifest encrypted again under its own
+    /// nonce, written after the manifest so a backup still opens when one of the two is damaged.
+    /// </summary>
+    public const string ManifestMirrorFileName = "manifest-mirror" + AppFileExtension;
+
+    /// <summary>
     /// The name of the directory that holds the pack files the encrypted chunks are stored in.
     /// </summary>
     public const string ChunksDirectoryName = "chunks";

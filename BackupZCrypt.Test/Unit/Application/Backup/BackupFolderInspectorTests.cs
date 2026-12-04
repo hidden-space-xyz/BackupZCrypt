@@ -52,14 +52,27 @@ public sealed class BackupFolderInspectorTests
         this.Entries(
             Folder,
             BackupConstants.ManifestFileName,
+            BackupConstants.ManifestMirrorFileName,
             BackupConstants.ChunksDirectoryName,
             BackupConstants.LockFileName,
             temporary
         );
         this.MarkFile(BackupConstants.ManifestFileName);
+        this.MarkFile(BackupConstants.ManifestMirrorFileName);
         this.MarkFile(BackupConstants.LockFileName);
         this.MarkFile(temporary);
         this.ChunksDirectory(PackFileName, PackFileName + BackupConstants.QuarantineExtension, BackupLayout.NewTemporaryFileName());
+
+        Assert.True(this.files.ContainsOnlyBackupFiles(Folder, out var containsManifest));
+        Assert.True(containsManifest);
+    }
+
+    [Fact]
+    internal void MirrorWithoutTheManifest_StillReportsAManifest()
+    {
+        this.Entries(Folder, BackupConstants.ManifestMirrorFileName, BackupConstants.ChunksDirectoryName);
+        this.MarkFile(BackupConstants.ManifestMirrorFileName);
+        this.ChunksDirectory(PackFileName);
 
         Assert.True(this.files.ContainsOnlyBackupFiles(Folder, out var containsManifest));
         Assert.True(containsManifest);
@@ -87,6 +100,7 @@ public sealed class BackupFolderInspectorTests
 
     [Theory]
     [InlineData(BackupConstants.ManifestFileName)]
+    [InlineData(BackupConstants.ManifestMirrorFileName)]
     [InlineData(BackupConstants.LockFileName)]
     internal void BackupFileNameThatIsAFolder_IsUserData(string name)
     {

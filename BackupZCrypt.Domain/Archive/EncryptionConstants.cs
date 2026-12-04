@@ -20,6 +20,12 @@ public static class EncryptionConstants
     public const int SaltSize = 16;
 
     /// <summary>
+    /// The size in bytes of the key check value a manifest records: a full SHA-256 output of
+    /// HKDF-Expand, so it commits the manifest to exactly one master key.
+    /// </summary>
+    public const int KeyCheckSize = 32;
+
+    /// <summary>
     /// Gets the size in bytes of the nonce a cipher seals under, which every stored chunk and the
     /// manifest keep in front of their ciphertext.
     /// </summary>

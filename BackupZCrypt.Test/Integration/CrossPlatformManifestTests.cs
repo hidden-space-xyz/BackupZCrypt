@@ -226,13 +226,13 @@ public sealed class CrossPlatformManifestTests
 
     /// <summary>
     /// Rewrites every manifest entry path through <paramref name="rewritePath"/> and saves the
-    /// manifest again through the real service.
+    /// manifest and its mirror again through the real service.
     /// </summary>
     /// <remarks>
-    /// Going through <see cref="IManifestService.SaveChunkManifestAsync"/> keeps the authentication
-    /// tag and the echoed master salt valid, so the result is a genuine archive that only differs in
-    /// the notation of its paths, rather than a corrupt file the reader would reject for the wrong
-    /// reason.
+    /// Going through <see cref="IManifestService.SaveChunkManifestAsync"/> and
+    /// <see cref="IManifestService.SaveChunkManifestMirrorAsync"/> keeps the authentication tag and
+    /// the echoed master salt valid, so the result is a genuine archive that only differs in the
+    /// notation of its paths, rather than a corrupt file the reader would reject for the wrong reason.
     /// </remarks>
     /// <param name="provider">The provider holding the real manifest, key derivation, and encryption services.</param>
     /// <param name="backupRoot">The backup root whose manifest is rewritten.</param>
@@ -260,16 +260,26 @@ public sealed class CrossPlatformManifestTests
         var errors = await manifestService.SaveChunkManifestAsync(
             rewritten,
             backupRoot,
-            keys.ManifestEncryptionKey,
+            keys,
+            preamble.Algorithm,
+            CancellationToken.None
+        );
+        var mirrorErrors = await manifestService.SaveChunkManifestMirrorAsync(
+            rewritten,
+            backupRoot,
+            keys,
             preamble.Algorithm,
             CancellationToken.None
         );
 
-        Assert.Empty(errors);
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Empty(mirrorErrors)
+        );
     }
 
     /// <summary>
-    /// Reads the unencrypted manifest preamble and fails the test if the backup has none.
+    /// Reads the unencrypted preamble of the manifest and fails the test if the backup has none.
     /// </summary>
     /// <param name="manifestService">The service that parses the preamble.</param>
     /// <param name="backupRoot">The backup root whose manifest is read.</param>
@@ -279,13 +289,13 @@ public sealed class CrossPlatformManifestTests
         string backupRoot
     )
     {
-        var preamble = await manifestService.ReadChunkManifestPreambleAsync(
+        var preambles = await manifestService.ReadChunkManifestPreamblesAsync(
             backupRoot,
             CancellationToken.None
         );
 
-        Assert.NotNull(preamble);
-        return preamble;
+        Assert.NotEmpty(preambles);
+        return preambles[0];
     }
 
     /// <summary>

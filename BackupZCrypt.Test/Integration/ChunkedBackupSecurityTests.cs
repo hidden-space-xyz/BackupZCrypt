@@ -81,7 +81,6 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         var rootsDir = Path.Join(restoreArea.Path, "roots");
@@ -114,7 +113,7 @@ public sealed class ChunkedBackupSecurityTests
         {
             var caseRoot = Path.Join(rootsDir, name);
             var crafted = manifest with { Files = [entry with { OriginalPath = entryPath }] };
-            await SaveManifestAsync(provider, destination.Path, preamble, manifestKey, crafted);
+            await SaveManifestAsync(provider, destination.Path, preamble, masterKey, crafted);
 
             var result = await operations.RestoreAsync(
                 NewRestoreRequest(destination.Path, caseRoot),
@@ -224,14 +223,16 @@ public sealed class ChunkedBackupSecurityTests
                 chunkHash
             );
 
-        var distinctSubKeys = new[] { masterKey, chunkEncryptionKeyBytes, manifestKeyBytes }
+        var keyCheck = ExpandSubKey(masterKey, "key-check"u8);
+        var distinctSubKeys = new[] { masterKey, chunkEncryptionKeyBytes, manifestKeyBytes, keyCheck }
             .Select(Convert.ToHexStringLower)
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Multiple(
             () => Assert.Equal(0, chunkRef.Offset),
             () => Assert.Equal("sub-key separation probe"u8.ToArray(), decryptedChunk),
-            () => Assert.Equal(3, distinctSubKeys.Count),
+            () => Assert.Equal(keyCheck, preamble.KeyCheck),
+            () => Assert.Equal(4, distinctSubKeys.Count),
             () => Assert.NotNull(manifestService.DecryptChunkManifest(preamble, manifestKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, chunkEncryptionKey)),
             () => Assert.Null(manifestService.DecryptChunkManifest(preamble, masterKeyAsKey))
@@ -239,7 +240,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     [Fact]
-    internal async Task RestoreAsync_ManifestPreambleOrPasswordTampered_FailsClosedAndRestoresNothing()
+    internal async Task RestoreAsync_ManifestAndMirrorPreambleOrPasswordTampered_FailsClosedAndRestoresNothing()
     {
         await using var provider = TestHost.CreateProvider();
         var operations = provider.GetRequiredService<IBackupOperations>();
@@ -252,65 +253,76 @@ public sealed class ChunkedBackupSecurityTests
         _ = source.WriteText("b.txt", "preamble tamper probe beta");
         await CreateBackupAsync(operations, source.Path, destination.Path, CompressionMode.None);
 
-        var manifestPath = Path.Join(destination.Path, BackupConstants.ManifestFileName);
-        var pristine = await File.ReadAllBytesAsync(manifestPath, TestContext.Current.CancellationToken);
-        var ciphertextOffset = ManifestCodec.PreambleHeaderSize + EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256) + 4;
+        string[] copies =
+        [
+            Path.Join(destination.Path, BackupConstants.ManifestFileName),
+            Path.Join(destination.Path, BackupConstants.ManifestMirrorFileName),
+        ];
+        var pristine = new byte[copies.Length][];
+        for (var copy = 0; copy < copies.Length; copy++)
+        {
+            pristine[copy] = await File.ReadAllBytesAsync(copies[copy], TestContext.Current.CancellationToken);
+        }
 
-        Assert.Multiple(
-            () => Assert.True(pristine.Length > ciphertextOffset, "The manifest is too short to tamper with."),
-            () => Assert.Equal("BZC"u8.ToArray(), pristine[..3]),
-            () => Assert.Equal(ManifestCodec.FormatVersion, pristine[3]),
-            () => Assert.Equal((byte)EncryptionAlgorithm.Aegis256, pristine[4]),
-            () => Assert.Equal((byte)KeyDerivationAlgorithm.Argon2id, pristine[5])
+        var nonceOffset = ManifestCodec.PreambleHeaderSize;
+        var ciphertextOffset = nonceOffset + EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256) + 4;
+
+        Assert.All(
+            pristine,
+            manifest => Assert.Multiple(
+                () => Assert.True(manifest.Length > ciphertextOffset, "The manifest is too short to tamper with."),
+                () => Assert.Equal("BZC"u8.ToArray(), manifest[..3]),
+                () => Assert.Equal(ManifestCodec.FormatVersion, manifest[3]),
+                () => Assert.Equal((byte)EncryptionAlgorithm.Aegis256, manifest[4]),
+                () => Assert.Equal((byte)KeyDerivationAlgorithm.Argon2id, manifest[5])
+            )
         );
 
-        (string Name, int Offset, byte Value, string CasePassword, MessageCode Expected)[] tamperCases =
+        (string Name, int Offset, Func<byte, byte> Tamper, string CasePassword, MessageCode Expected)[] tamperCases =
         [
-            ("signature overwritten", 0, (byte)'X', Password, MessageCode.ManifestUnsupported),
+            ("signature overwritten", 0, static _ => (byte)'X', Password, MessageCode.ManifestUnsupported),
             (
                 "format version set to another version",
                 3,
-                (byte)(ManifestCodec.FormatVersion + 1),
+                static _ => (byte)(ManifestCodec.FormatVersion + 1),
                 Password,
                 MessageCode.ManifestUnsupported
             ),
             (
                 "algorithm byte downgraded to another cipher",
                 4,
-                (byte)EncryptionAlgorithm.XChaCha20Poly1305,
+                static _ => (byte)EncryptionAlgorithm.XChaCha20Poly1305,
                 Password,
-                MessageCode.InvalidPassword
+                MessageCode.ManifestDamaged
             ),
             (
                 "key derivation byte set to an undefined value",
                 5,
-                0x7F,
+                static _ => 0x7F,
                 Password,
                 MessageCode.ManifestUnsupported
             ),
-            ("master salt bit-flipped", 9, (byte)(pristine[9] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("manifest nonce bit-flipped", 28, (byte)(pristine[28] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            (
-                "ciphertext bit-flipped",
-                ciphertextOffset,
-                (byte)(pristine[ciphertextOffset] ^ 0xFF),
-                Password,
-                MessageCode.InvalidPassword
-            ),
-            ("manifest intact but the password is wrong", -1, 0, OtherPassword, MessageCode.InvalidPassword),
+            ("master salt bit-flipped", 9, static b => (byte)(b ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("key check value bit-flipped", 30, static b => (byte)(b ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("manifest nonce bit-flipped", nonceOffset + 2, static b => (byte)(b ^ 0xFF), Password, MessageCode.ManifestDamaged),
+            ("ciphertext bit-flipped", ciphertextOffset, static b => (byte)(b ^ 0xFF), Password, MessageCode.ManifestDamaged),
+            ("manifest intact but the password is wrong", -1, static b => b, OtherPassword, MessageCode.InvalidPassword),
         ];
 
         var caseIndex = 0;
 
-        foreach (var (name, offset, value, casePassword, expected) in tamperCases)
+        foreach (var (name, offset, tamper, casePassword, expected) in tamperCases)
         {
-            var tampered = pristine.ToArray();
-            if (offset >= 0)
+            for (var copy = 0; copy < copies.Length; copy++)
             {
-                tampered[offset] = value;
-            }
+                var tampered = pristine[copy].ToArray();
+                if (offset >= 0)
+                {
+                    tampered[offset] = tamper(tampered[offset]);
+                }
 
-            await File.WriteAllBytesAsync(manifestPath, tampered, TestContext.Current.CancellationToken);
+                await File.WriteAllBytesAsync(copies[copy], tampered, TestContext.Current.CancellationToken);
+            }
 
             var caseRoot = Path.Join(
                 restoreArea.Path,
@@ -328,9 +340,74 @@ public sealed class ChunkedBackupSecurityTests
                     result.IsSuccess && result.Value.Completion!.IsSuccess,
                     $"Restore succeeded even though the {name}."
                 ),
-                () => Assert.Contains(expected, CollectCodes(result)),
+                () => Assert.Equal([expected], CollectCodes(result)),
                 () => Assert.Empty(FilesUnder(caseRoot))
             );
+        }
+    }
+
+    [Fact]
+    internal async Task RestoreAsync_OnlyTheManifestDamagedOrMissing_RestoresFromTheMirror()
+    {
+        await using var provider = TestHost.CreateProvider();
+        var operations = provider.GetRequiredService<IBackupOperations>();
+
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        using var restoreArea = new TempDir();
+
+        _ = source.WriteText("a.txt", "mirror recovery probe");
+        await CreateBackupAsync(operations, source.Path, destination.Path, CompressionMode.None);
+
+        var manifestPath = Path.Join(destination.Path, BackupConstants.ManifestFileName);
+        var pristine = await File.ReadAllBytesAsync(manifestPath, TestContext.Current.CancellationToken);
+
+        (string Name, Func<byte[], byte[]?> Damage)[] damageCases =
+        [
+            ("signature overwritten", static manifest => [(byte)'X', .. manifest[1..]]),
+            ("master salt bit-flipped", static manifest => Flip(manifest, 9)),
+            ("key check value bit-flipped", static manifest => Flip(manifest, 30)),
+            ("nonce bit-flipped", static manifest => Flip(manifest, ManifestCodec.PreambleHeaderSize)),
+            ("last byte of the tag bit-flipped", static manifest => Flip(manifest, manifest.Length - 1)),
+            ("truncated to its preamble", static manifest => manifest[..ManifestCodec.PreambleHeaderSize]),
+            ("deleted", static _ => null),
+        ];
+
+        for (var index = 0; index < damageCases.Length; index++)
+        {
+            var (name, damage) = damageCases[index];
+            if (damage(pristine) is { } damaged)
+            {
+                await File.WriteAllBytesAsync(manifestPath, damaged, TestContext.Current.CancellationToken);
+            }
+            else
+            {
+                File.Delete(manifestPath);
+            }
+
+            var caseRoot = Path.Join(restoreArea.Path, index.ToString(CultureInfo.InvariantCulture));
+            var result = await operations.RestoreAsync(
+                NewRestoreRequest(destination.Path, caseRoot),
+                cancellationToken: TestContext.Current.CancellationToken
+            );
+
+            Assert.Multiple(
+                () => Assert.True(
+                    result.IsSuccess && result.Value.Completion!.IsSuccess,
+                    $"Restore failed although only the manifest was {name}."
+                ),
+                () => Assert.Equal(
+                    "mirror recovery probe",
+                    File.ReadAllText(Path.Join(caseRoot, "a.txt"))
+                )
+            );
+        }
+
+        static byte[] Flip(byte[] manifest, int offset)
+        {
+            var flipped = manifest.ToArray();
+            flipped[offset] ^= 0xFF;
+            return flipped;
         }
     }
 
@@ -355,7 +432,6 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = Assert.Single(manifest.Files);
         var chunk = Assert.Single(entry.Chunks);
 
@@ -386,35 +462,6 @@ public sealed class ChunkedBackupSecurityTests
             (
                 "negative file size",
                 manifest with { Files = [entry with { TotalSize = -1 }] }
-            ),
-            (
-                "invalid chunk hash length",
-                manifest with
-                {
-                    Files =
-                    [
-                        entry with
-                        {
-                            Chunks =
-                            [
-                                chunk with
-                                {
-                                    Hash = Convert.ToBase64String(new byte[SHA256.HashSizeInBytes - 1]),
-                                },
-                            ],
-                        },
-                    ],
-                }
-            ),
-            (
-                "pack name that steers outside the chunks directory",
-                manifest with
-                {
-                    Files =
-                    [
-                        entry with { Chunks = [chunk with { Pack = "../../" + chunk.Pack[6..] }] },
-                    ],
-                }
             ),
             (
                 "chunk past the end of the largest pack",
@@ -466,22 +513,12 @@ public sealed class ChunkedBackupSecurityTests
                 "chunk sizes do not add up",
                 manifest with { Files = [entry with { TotalSize = entry.TotalSize + 1 }] }
             ),
-            (
-                "invalid chunk hash",
-                manifest with
-                {
-                    Files =
-                    [
-                        entry with { Chunks = [chunk with { Hash = "not-base64" }] },
-                    ],
-                }
-            ),
         ];
 
         for (var index = 0; index < craftedCases.Length; index++)
         {
             var (name, crafted) = craftedCases[index];
-            await SaveManifestAsync(provider, destination.Path, preamble, manifestKey, crafted);
+            await SaveManifestAsync(provider, destination.Path, preamble, masterKey, crafted);
 
             var caseRoot = Path.Join(
                 restoreArea.Path,
@@ -504,6 +541,66 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     [Fact]
+    internal async Task SaveChunkManifestAsync_ChunkHashOrPackTheFormatCannotHold_IsRefusedAndTheBackupStillRestores()
+    {
+        await using var provider = TestHost.CreateProvider();
+        var operations = provider.GetRequiredService<IBackupOperations>();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        using var restored = new TempDir();
+
+        _ = source.WriteText("only.txt", "unrepresentable metadata probe");
+        await CreateBackupAsync(operations, source.Path, destination.Path, CompressionMode.None);
+
+        var (preamble, masterKey, manifest) = await OpenManifestAsync(provider, destination.Path, Password);
+        var entry = Assert.Single(manifest.Files);
+        var chunk = Assert.Single(entry.Chunks);
+        var manifestPath = Path.Join(destination.Path, BackupConstants.ManifestFileName);
+        var pristine = await File.ReadAllBytesAsync(manifestPath, TestContext.Current.CancellationToken);
+        using var keys = ArchiveKeys.FromMasterKey(
+            masterKey,
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
+        );
+
+        ChunkManifestChunkRef[] unrepresentable =
+        [
+            chunk with { Hash = Convert.ToBase64String(new byte[SHA256.HashSizeInBytes - 1]) },
+            chunk with { Hash = "not-base64" },
+            chunk with { Hash = " " + chunk.Hash },
+            chunk with { Pack = "../../" + chunk.Pack[6..] },
+            chunk with { Pack = chunk.Pack.ToUpperInvariant() },
+        ];
+
+        foreach (var crafted in unrepresentable)
+        {
+            var errors = await manifestService.SaveChunkManifestAsync(
+                manifest with { Files = [entry with { Chunks = [crafted] }] },
+                destination.Path,
+                keys,
+                preamble.Algorithm,
+                CancellationToken.None
+            );
+
+            Assert.Equal([MessageCode.ManifestWriteFailedFormat], errors.Select(static error => error.Code));
+        }
+
+        var result = await operations.RestoreAsync(
+            NewRestoreRequest(destination.Path, restored.Path),
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal(pristine, File.ReadAllBytes(manifestPath)),
+            () => Assert.True(result.IsSuccess && result.Value.Completion!.IsSuccess, "The untouched backup no longer restores."),
+            () => Assert.Equal("unrepresentable metadata probe", File.ReadAllText(Path.Join(restored.Path, "only.txt")))
+        );
+    }
+
+    [Fact]
     internal async Task RestoreAsync_ManifestUnderDeclaresFileSize_IsRejectedBeforeWriting()
     {
         await using var provider = TestHost.CreateProvider();
@@ -521,13 +618,12 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         Assert.Equal(5000L, entry.TotalSize);
 
         var understated = manifest with { Files = [entry with { TotalSize = 1L }] };
-        await SaveManifestAsync(provider, destination.Path, preamble, manifestKey, understated);
+        await SaveManifestAsync(provider, destination.Path, preamble, masterKey, understated);
 
         var result = await operations.RestoreAsync(
             NewRestoreRequest(destination.Path, restored.Path),
@@ -639,9 +735,10 @@ public sealed class ChunkedBackupSecurityTests
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
 
-        var preamble =
-            await manifestService.ReadChunkManifestPreambleAsync(backupRoot, CancellationToken.None)
-            ?? throw new InvalidOperationException("The backup under test has no readable manifest preamble.");
+        var preambles = await manifestService.ReadChunkManifestPreamblesAsync(backupRoot, CancellationToken.None);
+        var preamble = preambles.Count > 0
+            ? preambles[0]
+            : throw new InvalidOperationException("The backup under test has no readable manifest preamble.");
 
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         provider
@@ -658,34 +755,51 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     /// <summary>
-    /// Re-encrypts and writes a mutated manifest through the production manifest service, so the crafted
-    /// document carries a valid authentication tag and the engine must reject it on its contents alone.
+    /// Re-encrypts and writes a mutated manifest and its mirror through the production manifest
+    /// service, so the crafted document carries a valid authentication tag and the engine must reject it
+    /// on its contents alone.
     /// </summary>
-    /// <param name="provider">The provider holding the real manifest service.</param>
+    /// <param name="provider">The provider holding the real manifest service and encryption strategies.</param>
     /// <param name="backupRoot">The backup root directory the manifest is written into.</param>
     /// <param name="preamble">The preamble the backup was written with, supplying the algorithm.</param>
-    /// <param name="manifestKey">The manifest encryption sub-key.</param>
+    /// <param name="masterKey">The master key the archive's keys are expanded from.</param>
     /// <param name="manifest">The mutated manifest to persist.</param>
     /// <returns>A task that completes once the manifest has been rewritten.</returns>
     private static async Task SaveManifestAsync(
         IServiceProvider provider,
         string backupRoot,
         ManifestPreamble preamble,
-        IEncryptionKey manifestKey,
+        byte[] masterKey,
         ChunkManifestData manifest
     )
     {
-        var errors = await provider
-            .GetRequiredService<IManifestService>()
-            .SaveChunkManifestAsync(
-                manifest,
-                backupRoot,
-                manifestKey,
-                preamble.Algorithm,
-                CancellationToken.None
-            );
+        var manifestService = provider.GetRequiredService<IManifestService>();
+        using var keys = ArchiveKeys.FromMasterKey(
+            masterKey,
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
+        );
 
-        Assert.Empty(errors);
+        var errors = await manifestService.SaveChunkManifestAsync(
+            manifest,
+            backupRoot,
+            keys,
+            preamble.Algorithm,
+            CancellationToken.None
+        );
+        var mirrorErrors = await manifestService.SaveChunkManifestMirrorAsync(
+            manifest,
+            backupRoot,
+            keys,
+            preamble.Algorithm,
+            CancellationToken.None
+        );
+
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Empty(mirrorErrors)
+        );
     }
 
     /// <summary>

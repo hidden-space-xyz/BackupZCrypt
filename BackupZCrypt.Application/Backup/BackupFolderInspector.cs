@@ -10,12 +10,13 @@ namespace BackupZCrypt.Application.Backup;
 internal static class BackupFolderInspector
 {
     /// <summary>
-    /// Determines whether a folder holds nothing but a backup written by this program: its manifest,
-    /// its chunks directory with pack files only, its lock file, and leftover temporary files.
+    /// Determines whether a folder holds nothing but a backup written by this program: its manifest
+    /// and the mirror of it, its chunks directory with pack files only, its lock file, and leftover
+    /// temporary files.
     /// </summary>
     /// <param name="fileOperationsService">The service used to list the folder.</param>
     /// <param name="directoryPath">The folder to inspect.</param>
-    /// <param name="containsManifest">Receives whether the folder holds a manifest.</param>
+    /// <param name="containsManifest">Receives whether the folder holds a manifest or its mirror.</param>
     /// <returns><see langword="true"/> when every entry belongs to a backup.</returns>
     internal static bool ContainsOnlyBackupFiles(
         this IFileOperationsService fileOperationsService,
@@ -31,7 +32,8 @@ internal static class BackupFolderInspector
         {
             var fullPath = Path.Join(directoryPath, name);
 
-            if (string.Equals(name, BackupConstants.ManifestFileName, StringComparison.OrdinalIgnoreCase)
+            if ((string.Equals(name, BackupConstants.ManifestFileName, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, BackupConstants.ManifestMirrorFileName, StringComparison.OrdinalIgnoreCase))
                 && fileOperationsService.FileExists(fullPath))
             {
                 containsManifest = true;

@@ -161,8 +161,8 @@ public enum MessageCode
     BackupDestinationMustExist = 33,
 
     /// <summary>
-    /// Authenticated decryption of the manifest failed, so either the password is incorrect or the
-    /// manifest has been corrupted or tampered with.
+    /// The password is incorrect: the key check value it derives matches neither the manifest nor its
+    /// mirror.
     /// </summary>
     InvalidPassword = 34,
 
@@ -227,9 +227,8 @@ public enum MessageCode
     IntegrityErrorFormat = 54,
 
     /// <summary>
-    /// The backup could not be opened for verification because the password is wrong or the manifest
-    /// is damaged. Phrased for the verify flow, where asking the user to check file integrity would
-    /// be circular.
+    /// The backup could not be opened for verification because the password is wrong. Phrased for the
+    /// verify flow, where asking the user to check file integrity would be circular.
     /// </summary>
     VerifyInvalidPassword = 55,
 
@@ -279,7 +278,8 @@ public enum MessageCode
     PathInvalidCharactersFormat = 63,
 
     /// <summary>
-    /// The manifest exists but is truncated or malformed.
+    /// Neither the manifest nor its mirror can be opened: they are missing, truncated, or malformed,
+    /// or the password matches them but their contents fail authentication.
     /// </summary>
     ManifestDamaged = 66,
 
@@ -444,4 +444,10 @@ public enum MessageCode
     /// The backup's lock file is a symbolic link or junction, so the create or update did not open it.
     /// </summary>
     BackupLockIsLink = 96,
+
+    /// <summary>
+    /// The backup was saved, but the mirror of its manifest could not be written; formatted with the
+    /// system's description of the failure.
+    /// </summary>
+    ManifestMirrorWriteFailedFormat = 97,
 }

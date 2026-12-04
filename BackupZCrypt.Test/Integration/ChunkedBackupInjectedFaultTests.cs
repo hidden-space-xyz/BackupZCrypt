@@ -29,7 +29,8 @@ namespace BackupZCrypt.Test.Integration;
 /// the user is left with, not only the reported counts.
 /// </para>
 /// <para>
-/// A manifest is edited through <see cref="IManifestService.SaveChunkManifestAsync"/> with the keys
+/// A manifest is edited through <see cref="IManifestService.SaveChunkManifestAsync"/> and its mirror
+/// through <see cref="IManifestService.SaveChunkManifestMirrorAsync"/>, with the keys
 /// derived from the archive's own password, so the edited archive still authenticates and is refused
 /// or accepted for the reason under test rather than for a broken tag.
 /// </para>
@@ -78,8 +79,8 @@ public sealed class ChunkedBackupInjectedFaultTests
     {
         var manifestService = Substitute.For<IManifestService>();
         _ = manifestService
-            .ReadChunkManifestPreambleAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ManifestPreamble?>(null));
+            .ReadChunkManifestPreamblesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ManifestPreamble>>([]));
         _ = manifestService.InspectManifestAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(kind);
 
         await using var provider = TestHost.CreateProvider(services => services.AddSingleton(manifestService));
@@ -470,6 +471,95 @@ public sealed class ChunkedBackupInjectedFaultTests
         );
     }
 
+    [Fact]
+    internal async Task Create_MirrorCannotBeSaved_PublishesTheBackupAndWarns()
+    {
+        using var source = new TempDir();
+        using var archive = new TempDir();
+
+        _ = source.WriteText("a.txt", "content backed up without a mirror");
+
+        await using var provider = TestHost.CreateProvider(services =>
+            services.AddSingleton<IManifestService>(sp =>
+                new UnsavableManifestService(ActivatorUtilities.CreateInstance<ManifestService>(sp), savesManifest: true)
+            )
+        );
+
+        var result = await provider
+            .GetRequiredService<IChunkedBackupService>()
+            .CreateAsync(
+                source.Path,
+                archive.Path,
+                Password,
+                Algorithms,
+                new RecordingProgress<BackupStatus>(),
+                TestContext.Current.CancellationToken
+            );
+
+        Assert.Multiple(
+            () => Assert.True(result.IsSuccess && result.Value.IsSuccess, "A backup whose manifest was saved was not reported."),
+            () => Assert.Equal(
+                [MessageCode.ManifestMirrorWriteFailedFormat],
+                result.Value.Warnings.Select(static warning => warning.Code)
+            ),
+            () => Assert.True(File.Exists(Path.Join(archive.Path, BackupConstants.ManifestFileName))),
+            () => Assert.False(File.Exists(Path.Join(archive.Path, BackupConstants.ManifestMirrorFileName)))
+        );
+    }
+
+    [Fact]
+    internal async Task Update_MirrorCannotBeSaved_WarnsAndKeepsEveryPackThePreviousMirrorNames()
+    {
+        using var source = new TempDir();
+        using var archive = new TempDir();
+        using var restored = new TempDir();
+
+        _ = source.WriteText("a.txt", "the archived content");
+
+        await using (var plain = TestHost.CreateProvider())
+        {
+            await CreateBackupAsync(plain.GetRequiredService<IChunkedBackupService>(), source.Path, archive.Path);
+        }
+
+        var packsBefore = BackupArchive.PackFiles(archive.Path);
+        _ = source.WriteText("a.txt", "a revision that leaves the archived chunk without a reference");
+
+        await using var provider = TestHost.CreateProvider(services =>
+            services.AddSingleton<IManifestService>(sp =>
+                new UnsavableManifestService(ActivatorUtilities.CreateInstance<ManifestService>(sp), savesManifest: true)
+            )
+        );
+        var service = provider.GetRequiredService<IChunkedBackupService>();
+
+        var result = await service.UpdateAsync(
+            source.Path,
+            archive.Path,
+            Password,
+            new RecordingProgress<BackupStatus>(),
+            TestContext.Current.CancellationToken
+        );
+
+        File.Delete(Path.Join(archive.Path, BackupConstants.ManifestFileName));
+        var restore = await service.RestoreAsync(
+            archive.Path,
+            restored.Path,
+            Password,
+            new RecordingProgress<BackupStatus>(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Multiple(
+            () => Assert.True(result.IsSuccess && result.Value.IsSuccess, "An update whose manifest was saved was not reported."),
+            () => Assert.Equal(
+                [MessageCode.ManifestMirrorWriteFailedFormat],
+                result.Value.Warnings.Select(static warning => warning.Code)
+            ),
+            () => Assert.All(packsBefore, static pack => Assert.True(File.Exists(pack), $"{pack} was pruned.")),
+            () => Assert.True(restore.IsSuccess && restore.Value.IsSuccess, "The previous mirror no longer restores."),
+            () => Assert.Equal("the archived content", File.ReadAllText(Path.Join(restored.Path, "a.txt")))
+        );
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -838,7 +928,8 @@ public sealed class ChunkedBackupInjectedFaultTests
 
     /// <summary>
     /// Decrypts the manifest of a backup, passes it through <paramref name="rewrite"/>, and saves the
-    /// result with the archive's own keys, so the edited manifest still authenticates.
+    /// result as the manifest and its mirror with the archive's own keys, so the edited manifest still
+    /// authenticates.
     /// </summary>
     /// <param name="provider">The provider holding the real manifest service and key derivation and encryption strategies.</param>
     /// <param name="backupRoot">The backup whose manifest is edited.</param>
@@ -851,8 +942,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     )
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
-        var preamble = await manifestService.ReadChunkManifestPreambleAsync(backupRoot, CancellationToken.None);
-        Assert.NotNull(preamble);
+        var preamble = (await manifestService.ReadChunkManifestPreamblesAsync(backupRoot, CancellationToken.None))[0];
 
         using var keys = ArchiveKeys.Derive(
             Password,
@@ -868,15 +958,26 @@ public sealed class ChunkedBackupInjectedFaultTests
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
         Assert.NotNull(manifest);
 
+        var rewritten = rewrite(manifest);
         var errors = await manifestService.SaveChunkManifestAsync(
-            rewrite(manifest),
+            rewritten,
             backupRoot,
-            keys.ManifestEncryptionKey,
+            keys,
+            preamble.Algorithm,
+            CancellationToken.None
+        );
+        var mirrorErrors = await manifestService.SaveChunkManifestMirrorAsync(
+            rewritten,
+            backupRoot,
+            keys,
             preamble.Algorithm,
             CancellationToken.None
         );
 
-        Assert.Empty(errors);
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Empty(mirrorErrors)
+        );
     }
 
     /// <summary>
@@ -984,10 +1085,14 @@ public sealed class ChunkedBackupInjectedFaultTests
     }
 
     /// <summary>
-    /// The real manifest service, except that saving a manifest always fails.
+    /// The real manifest service, except that saving fails: the manifest itself, or only its mirror.
     /// </summary>
-    /// <param name="inner">The production service every read is forwarded to.</param>
-    private sealed class UnsavableManifestService(IManifestService inner) : IManifestService
+    /// <param name="inner">The production service every read, and every save that succeeds, is forwarded to.</param>
+    /// <param name="savesManifest">
+    /// <see langword="true"/> to save the manifest and fail only the mirror; <see langword="false"/>
+    /// to fail the manifest.
+    /// </param>
+    private sealed class UnsavableManifestService(IManifestService inner, bool savesManifest = false) : IManifestService
     {
         /// <inheritdoc/>
         public Task<ManifestKind> DetectManifestKindAsync(string backupPath, CancellationToken cancellationToken = default)
@@ -1002,12 +1107,12 @@ public sealed class ChunkedBackupInjectedFaultTests
         }
 
         /// <inheritdoc/>
-        public Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
+        public Task<IReadOnlyList<ManifestPreamble>> ReadChunkManifestPreamblesAsync(
             string sourceRoot,
             CancellationToken cancellationToken
         )
         {
-            return inner.ReadChunkManifestPreambleAsync(sourceRoot, cancellationToken);
+            return inner.ReadChunkManifestPreamblesAsync(sourceRoot, cancellationToken);
         }
 
         /// <inheritdoc/>
@@ -1020,13 +1125,29 @@ public sealed class ChunkedBackupInjectedFaultTests
         public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
             ChunkManifestData manifestData,
             string destinationRoot,
-            IEncryptionKey encryptionKey,
+            ArchiveKeys keys,
+            EncryptionAlgorithm algorithm,
+            CancellationToken cancellationToken
+        )
+        {
+            return savesManifest
+                ? inner.SaveChunkManifestAsync(manifestData, destinationRoot, keys, algorithm, cancellationToken)
+                : Task.FromResult<IReadOnlyList<LocalizableMessage>>(
+                    [new LocalizableMessage(MessageCode.ManifestWriteFailedFormat, "injected failure")]
+                );
+        }
+
+        /// <inheritdoc/>
+        public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestMirrorAsync(
+            ChunkManifestData manifestData,
+            string destinationRoot,
+            ArchiveKeys keys,
             EncryptionAlgorithm algorithm,
             CancellationToken cancellationToken
         )
         {
             return Task.FromResult<IReadOnlyList<LocalizableMessage>>(
-                [new LocalizableMessage(MessageCode.ManifestWriteFailedFormat, "injected failure")]
+                [new LocalizableMessage(MessageCode.ManifestMirrorWriteFailedFormat, "injected failure")]
             );
         }
     }

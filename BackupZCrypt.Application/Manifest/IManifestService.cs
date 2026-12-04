@@ -7,6 +7,12 @@ namespace BackupZCrypt.Application.Manifest;
 /// <summary>
 /// Reads, writes, and decrypts backup manifests, which store the metadata required to restore a backup.
 /// </summary>
+/// <remarks>
+/// A backup holds its manifest twice: <see cref="BackupConstants.ManifestFileName"/> and its mirror,
+/// <see cref="BackupConstants.ManifestMirrorFileName"/>, each encrypted under its own nonce. The
+/// manifest is what publishes a backup; the mirror is written after it and read only when the
+/// manifest cannot be.
+/// </remarks>
 internal interface IManifestService
 {
     /// <summary>
@@ -21,23 +27,29 @@ internal interface IManifestService
     );
 
     /// <summary>
-    /// Inspects the manifest of an existing backup folder without decrypting it.
+    /// Inspects the manifest and the mirror of an existing backup folder without decrypting them.
     /// </summary>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>Whether the manifest is missing, damaged, unsupported, or ready to be opened.</returns>
+    /// <returns>
+    /// Whether the more usable of the two is missing, damaged, unsupported, or ready to be opened.
+    /// </returns>
     public Task<ManifestKind> InspectManifestAsync(
         string backupRoot,
         CancellationToken cancellationToken = default
     );
 
     /// <summary>
-    /// Reads the unencrypted preamble of a chunked manifest, exposing the parameters needed to derive keys.
+    /// Reads the unencrypted preambles of the manifest and of its mirror, exposing the parameters
+    /// needed to derive keys.
     /// </summary>
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The parsed preamble, or <see langword="null"/> if the manifest is missing or malformed.</returns>
-    public Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
+    /// <returns>
+    /// The preamble of the manifest and then that of the mirror, leaving out either when it is
+    /// missing or malformed.
+    /// </returns>
+    public Task<IReadOnlyList<ManifestPreamble>> ReadChunkManifestPreamblesAsync(
         string sourceRoot,
         CancellationToken cancellationToken
     );
@@ -51,18 +63,39 @@ internal interface IManifestService
     public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, IEncryptionKey encryptionKey);
 
     /// <summary>
-    /// Encrypts and writes a chunked manifest atomically to the destination root.
+    /// Encrypts and writes the manifest atomically to the destination root, which publishes the backup.
     /// </summary>
-    /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
+    /// <param name="manifestData">The manifest contents to encode and encrypt.</param>
     /// <param name="destinationRoot">The backup root directory the manifest is written into.</param>
-    /// <param name="encryptionKey">The derived manifest encryption key.</param>
+    /// <param name="keys">The archive's keys, whose manifest sub-key and key check value the manifest is written with.</param>
     /// <param name="algorithm">The encryption algorithm used to protect the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>Localizable errors if the write failed; empty on success.</returns>
     public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
         ChunkManifestData manifestData,
         string destinationRoot,
-        IEncryptionKey encryptionKey,
+        ArchiveKeys keys,
+        EncryptionAlgorithm algorithm,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Encrypts and writes the mirror of a manifest atomically to the destination root, once the
+    /// manifest itself has been saved.
+    /// </summary>
+    /// <param name="manifestData">The manifest contents the manifest was saved with.</param>
+    /// <param name="destinationRoot">The backup root directory the mirror is written into.</param>
+    /// <param name="keys">The archive's keys, whose manifest sub-key and key check value the mirror is written with.</param>
+    /// <param name="algorithm">The encryption algorithm used to protect the mirror.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// Localizable errors if the write failed, after the previous mirror has been removed where it
+    /// could be; empty on success.
+    /// </returns>
+    public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestMirrorAsync(
+        ChunkManifestData manifestData,
+        string destinationRoot,
+        ArchiveKeys keys,
         EncryptionAlgorithm algorithm,
         CancellationToken cancellationToken
     );

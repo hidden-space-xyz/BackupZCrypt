@@ -39,9 +39,11 @@ internal sealed class BackupWriter(
     /// <remarks>
     /// An existing backup in the destination is replaced without ever being removed first: the new
     /// chunks are written to new packs under fresh random names, the manifest is swapped atomically
-    /// only once every pack is on disk, and only then are the previous backup's packs pruned. A run
-    /// that fails or is cancelled before that point deletes the packs it wrote and leaves the
-    /// previous backup exactly as it was.
+    /// only once every pack is on disk, its mirror is written after it, and only then are the previous
+    /// backup's packs pruned. A run that fails or is cancelled before the manifest is swapped deletes
+    /// the packs it wrote and leaves the previous backup exactly as it was. A mirror that cannot be
+    /// written is reported with the result and the previous packs are kept, so no mirror left behind
+    /// names a pack that is gone.
     /// </remarks>
     /// <param name="sourcePath">The directory to back up.</param>
     /// <param name="destinationPath">The directory where the chunks directory and manifest are written.</param>
@@ -155,7 +157,7 @@ internal sealed class BackupWriter(
                 .SaveChunkManifestAsync(
                     manifestData,
                     destinationPath,
-                    keys.ManifestEncryptionKey,
+                    keys,
                     algorithms.EncryptionAlgorithm,
                     cancellationToken
                 )
@@ -168,13 +170,26 @@ internal sealed class BackupWriter(
 
             committed = true;
 
-            _ = await chunkStore.TryPruneBackupAsync(
+            var mirrorErrors = await manifestService
+                .SaveChunkManifestMirrorAsync(
+                    manifestData,
                     destinationPath,
-                    chunksDir,
-                    manifestData.Files.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
+                    keys,
+                    algorithms.EncryptionAlgorithm,
                     CancellationToken.None
                 )
                 .ConfigureAwait(false);
+
+            if (mirrorErrors.Count is 0)
+            {
+                _ = await chunkStore.TryPruneBackupAsync(
+                        destinationPath,
+                        chunksDir,
+                        manifestData.Files.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
+                        CancellationToken.None
+                    )
+                    .ConfigureAwait(false);
+            }
 
             stopwatch.Stop();
 
@@ -185,7 +200,7 @@ internal sealed class BackupWriter(
                     run.Entries.Count,
                     workItems.Count + snapshot.Collisions.Count + snapshot.UnsupportedNames.Count,
                     errors,
-                    snapshot.LinksWarning is { } linksWarning ? [linksWarning] : null
+                    snapshot.LinksWarning is { } linksWarning ? [linksWarning, .. mirrorErrors] : mirrorErrors
                 )
             );
         }
@@ -205,9 +220,9 @@ internal sealed class BackupWriter(
 
     /// <summary>
     /// Updates an existing chunked backup by re-chunking only the files that are new or whose size or
-    /// modification time changed, rewriting the manifest, and pruning packs no longer referenced once
-    /// the manifest is saved. The encryption, key derivation, and compression settings are taken from
-    /// the existing backup.
+    /// modification time changed, rewriting the manifest and its mirror, and pruning packs no longer
+    /// referenced once both are saved. The encryption, key derivation, and compression settings are
+    /// taken from the existing backup.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -402,7 +417,7 @@ internal sealed class BackupWriter(
                 .SaveChunkManifestAsync(
                     newManifest,
                     destinationPath,
-                    keys.ManifestEncryptionKey,
+                    keys,
                     backup.Preamble.Algorithm,
                     cancellationToken
                 )
@@ -417,13 +432,26 @@ internal sealed class BackupWriter(
 
             committed = true;
 
-            _ = await chunkStore.TryPruneBackupAsync(
+            var mirrorErrors = await manifestService
+                .SaveChunkManifestMirrorAsync(
+                    newManifest,
                     destinationPath,
-                    chunksDir,
-                    entries.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
+                    keys,
+                    backup.Preamble.Algorithm,
                     CancellationToken.None
                 )
                 .ConfigureAwait(false);
+
+            if (mirrorErrors.Count is 0)
+            {
+                _ = await chunkStore.TryPruneBackupAsync(
+                        destinationPath,
+                        chunksDir,
+                        entries.SelectMany(static f => f.Chunks).Select(static c => c.Pack),
+                        CancellationToken.None
+                    )
+                    .ConfigureAwait(false);
+            }
 
             stopwatch.Stop();
 
@@ -434,7 +462,7 @@ internal sealed class BackupWriter(
                     run.Entries.Count,
                     plan.WorkItems.Count + snapshot.Collisions.Count + snapshot.UnsupportedNames.Count,
                     errors,
-                    snapshot.LinksWarning is { } linksWarning ? [linksWarning] : null,
+                    snapshot.LinksWarning is { } linksWarning ? [linksWarning, .. mirrorErrors] : mirrorErrors,
                     new UpdateSummary(plan.CarriedOver.Count, plan.RemovedCount)
                 )
             );

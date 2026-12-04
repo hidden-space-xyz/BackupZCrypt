@@ -3,8 +3,8 @@ using System.Numerics;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// The length a pack file is padded to before it is written, so the size of a pack reveals only
-/// roughly how much it holds.
+/// The length a pack file, and the plaintext of a manifest, is padded to before it is written, so the
+/// size of a pack or a manifest reveals only roughly how much it holds.
 /// </summary>
 /// <remarks>
 /// The rule is Padmé, from Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and

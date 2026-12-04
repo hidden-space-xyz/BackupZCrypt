@@ -47,8 +47,7 @@ internal static class BackupArchive
     )
     {
         var manifestService = provider.GetRequiredService<IManifestService>();
-        var preamble = await manifestService.ReadChunkManifestPreambleAsync(backupRoot, CancellationToken.None);
-        Assert.NotNull(preamble);
+        var preamble = (await manifestService.ReadChunkManifestPreamblesAsync(backupRoot, CancellationToken.None))[0];
 
         using var keys = ArchiveKeys.Derive(
             password,

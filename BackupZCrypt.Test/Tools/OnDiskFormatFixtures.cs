@@ -30,12 +30,13 @@ public sealed record class OnDiskFormatFixture(
 public static class OnDiskFormatFixtures
 {
     /// <summary>
-    /// The HKDF context labels that bind each sub-key to a single purpose, in the order the archive
-    /// key schedule derives them. These strings are part of the on-disk format: changing one makes every
-    /// existing archive undecryptable.
+    /// The HKDF context labels the archive key schedule expands from the master key, in the order it
+    /// expands them: the key check value the manifest records, and each purpose-bound sub-key. These
+    /// strings are part of the on-disk format: changing one makes every existing archive undecryptable.
     /// </summary>
     public static readonly string[] SubKeyLabels =
     [
+        "key-check",
         "chunk-encryption",
         "manifest-encryption",
     ];

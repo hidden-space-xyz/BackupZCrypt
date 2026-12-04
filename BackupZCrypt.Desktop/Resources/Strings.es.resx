@@ -535,7 +535,7 @@
     <value>La carpeta de la copia no existe.</value>
   </data>
   <data name="InvalidPassword" xml:space="preserve">
-    <value>La contraseña es incorrecta o el manifiesto de la copia está dañado.</value>
+    <value>La contraseña es incorrecta.</value>
   </data>
   <data name="UnexpectedErrorFormat" xml:space="preserve">
     <value>Se produjo un error inesperado: {0}</value>
@@ -640,7 +640,7 @@
     <value>Fallo de integridad en {0}: {1}</value>
   </data>
   <data name="VerifyInvalidPassword" xml:space="preserve">
-    <value>No se pudo abrir la copia: la contraseña es incorrecta o el manifiesto está dañado.</value>
+    <value>No se pudo abrir la copia: la contraseña es incorrecta.</value>
   </data>
   <data name="VerifySuccessTitle" xml:space="preserve">
     <value>La copia está intacta</value>
@@ -718,7 +718,7 @@
     <value>La ruta contiene caracteres no permitidos: {0}</value>
   </data>
   <data name="ManifestDamaged" xml:space="preserve">
-    <value>El manifiesto de la copia (manifest.bzc) está dañado o incompleto.</value>
+    <value>El manifiesto de la copia (manifest.bzc) y su réplica (manifest-mirror.bzc) están dañados o incompletos.</value>
   </data>
   <data name="ManifestUnsupported" xml:space="preserve">
     <value>Esta copia está escrita en un formato o con un algoritmo que esta versión de BackupZCrypt no admite.</value>
@@ -806,5 +806,8 @@
   </data>
   <data name="BackupLockIsLink" xml:space="preserve">
     <value>El archivo de bloqueo (backup.lock) de la carpeta de la copia es un enlace (enlace simbólico o unión), así que no se ha abierto y no se ha modificado nada. Borra el enlace y vuelve a intentarlo.</value>
+  </data>
+  <data name="ManifestMirrorWriteFailedFormat" xml:space="preserve">
+    <value>La copia se ha guardado, pero no se pudo escribir la réplica de su manifiesto (manifest-mirror.bzc): {0}</value>
   </data>
 </root>

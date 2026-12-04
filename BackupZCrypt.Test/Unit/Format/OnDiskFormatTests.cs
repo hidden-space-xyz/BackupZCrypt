@@ -26,8 +26,9 @@ namespace BackupZCrypt.Test.Unit.Format;
 /// <para>
 /// Two guards are combined. The <b>fixture archives</b> under <c>TestData/OnDiskFormatArchives</c> were
 /// written by an earlier build and are committed as binary; restoring them exercises the whole
-/// format end to end, so a change to the manifest JSON keys, the preamble layout, the HKDF labels,
-/// the pack layout, the stored chunk layout, or the compress-then-encrypt order breaks them. The
+/// format end to end, so a change to the manifest document layout or its padding, the preamble
+/// layout, the key check value, the manifest mirror, the HKDF labels, the pack layout, the stored
+/// chunk layout, or the compress-then-encrypt order breaks them. The
 /// <b>golden vectors</b> pin the key schedule arithmetically, so a changed KDF parameter is caught
 /// with a readable diff instead of an opaque "could not decrypt".
 /// </para>
@@ -64,60 +65,29 @@ public sealed class OnDiskFormatTests
     {
         var fixture = FixtureNamed(fixtureName);
 
+        await AssertRestoresTheSourceTreeAsync(RequireFixture(fixture), fixture.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    internal async Task Restore_CommittedFixtureMirrorAlone_RebuildsTheOriginalTreeByteForByte(
+        string fixtureName
+    )
+    {
+        var fixture = FixtureNamed(fixtureName);
         var archive = RequireFixture(fixture);
+        using var copy = new TempDir();
 
-        await using var provider = TestHost.CreateProvider();
-        using var restored = new TempDir();
-
-        var result = await provider
-            .GetRequiredService<IBackupOperations>()
-            .RestoreAsync(
-                new RestoreBackupRequest(archive, restored.Path, Password, ProceedOnWarnings: true),
-                new RecordingProgress<BackupStatus>(),
-                CancellationToken.None
-            );
-
-        Assert.True(
-            result.IsSuccess && result.Value.Completion!.IsSuccess,
-            $"The committed '{fixture.Name}' archive no longer restores. The on-disk format changed; "
-                + "every archive a user already wrote is unreadable by this build."
-        );
-
-        var restoredContents = new List<(string RelativePath, string Expected, string? Actual)>();
-
-        foreach (var (relativePath, expected) in OnDiskFormatFixtures.SourceTree)
+        foreach (var file in Directory.GetFiles(archive, "*", SearchOption.AllDirectories))
         {
-            var restoredFile = Path.Join(
-                restored.Path,
-                relativePath.Replace('/', Path.DirectorySeparatorChar)
-            );
-            var actual = File.Exists(restoredFile)
-                ? await File.ReadAllTextAsync(
-                    restoredFile,
-                    Encoding.UTF8,
-                    TestContext.Current.CancellationToken
-                )
-                : null;
-
-            restoredContents.Add((relativePath, expected, actual));
+            var target = Path.Join(copy.Path, Path.GetRelativePath(archive, file));
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
         }
 
-        Assert.Multiple(
-            () =>
-                Assert.All(
-                    restoredContents,
-                    entry =>
-                    {
-                        Assert.NotNull(entry.Actual);
-                        Assert.Equal(entry.Expected, entry.Actual);
-                    }
-                ),
-            () =>
-                Assert.Equal(
-                    OnDiskFormatFixtures.SourceTree.Length,
-                    Directory.GetFiles(restored.Path, "*", SearchOption.AllDirectories).Length
-                )
-        );
+        File.Delete(Path.Join(copy.Path, BackupConstants.ManifestFileName));
+
+        await AssertRestoresTheSourceTreeAsync(copy.Path, fixture.Name + " mirror");
     }
 
     [Theory]
@@ -148,14 +118,16 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned22BytePlaintextLayout(
+    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned54BytePlaintextLayout(
         string fixtureName
     )
     {
         var fixture = FixtureNamed(fixtureName);
+        var archive = RequireFixture(fixture);
 
-        var manifest = Path.Join(RequireFixture(fixture), "manifest.bzc");
-        var raw = File.ReadAllBytes(manifest);
+        var raw = File.ReadAllBytes(Path.Join(archive, BackupConstants.ManifestFileName));
+        var mirror = File.ReadAllBytes(Path.Join(archive, BackupConstants.ManifestMirrorFileName));
+        var nonceSize = EncryptionConstants.GetNonceSize(fixture.Encryption);
 
         Assert.Multiple(
             () =>
@@ -164,11 +136,16 @@ public sealed class OnDiskFormatTests
                     "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
-            () => Assert.Equal(2, raw[3]),
+            () => Assert.Equal(3, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
-            () => Assert.Equal(2, ManifestCodec.FormatVersion),
-            () => Assert.Equal(22, ManifestCodec.PreambleHeaderSize)
+            () => Assert.Equal(3, ManifestCodec.FormatVersion),
+            () => Assert.Equal(54, ManifestCodec.PreambleHeaderSize),
+            () => Assert.Equal("manifest.bzc", BackupConstants.ManifestFileName),
+            () => Assert.Equal("manifest-mirror.bzc", BackupConstants.ManifestMirrorFileName),
+            () => Assert.Equal(raw[..54], mirror[..54]),
+            () => Assert.Equal(raw.Length, mirror.Length),
+            () => Assert.NotEqual(raw[54..(54 + nonceSize)], mirror[54..(54 + nonceSize)])
         );
     }
 
@@ -230,6 +207,33 @@ public sealed class OnDiskFormatTests
                 };
 
                 Assert.Equal(SealProbe(encryption, pinned), SealProbe(encryption, subKey));
+            }
+        );
+    }
+
+    [Fact]
+    internal void KeyCheck_FromThePinnedArgon2idMasterKey_IsThePinnedValue()
+    {
+        Assert.Equal("key-check", OnDiskFormatFixtures.SubKeyLabels[0]);
+
+        using var provider = TestHost.CreateProvider();
+        var encryptionStrategies = provider.GetRequiredService<
+            IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
+        >();
+
+        Assert.All(
+            Enum.GetValues<EncryptionAlgorithm>(),
+            algorithm =>
+            {
+                using var keys = ArchiveKeys.FromMasterKey(
+                    Convert.FromHexString("ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a"),
+                    encryptionStrategies.Resolve(algorithm)
+                );
+
+                Assert.Equal(
+                    "df26084a321c8d3a1f6860b8c6e1855676e3bf122eecb4af52a97c0ad546ffc8",
+                    Convert.ToHexStringLower(keys.KeyCheck)
+                );
             }
         );
     }
@@ -306,7 +310,8 @@ public sealed class OnDiskFormatTests
     {
         Assert.Multiple(
             () => Assert.Equal(256, EncryptionConstants.KeySize),
-            () => Assert.Equal(16, EncryptionConstants.SaltSize)
+            () => Assert.Equal(16, EncryptionConstants.SaltSize),
+            () => Assert.Equal(32, EncryptionConstants.KeyCheckSize)
         );
     }
 
@@ -325,7 +330,69 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
             () => Assert.Equal(tagSize, EncryptionConstants.GetTagSize(algorithm)),
             () => Assert.Equal(nonceSize + tagSize, ChunkCrypto.GetSealOverhead(algorithm)),
-            () => Assert.Equal(22 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
+            () => Assert.Equal(54 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
+        );
+    }
+
+    /// <summary>
+    /// Restores an archive and asserts that it rebuilds the fixture source tree byte for byte.
+    /// </summary>
+    /// <param name="archive">The archive folder to restore.</param>
+    /// <param name="description">What the archive is, for the failure message.</param>
+    /// <returns>A task that completes once the restored tree has been checked.</returns>
+    private static async Task AssertRestoresTheSourceTreeAsync(string archive, string description)
+    {
+        await using var provider = TestHost.CreateProvider();
+        using var restored = new TempDir();
+
+        var result = await provider
+            .GetRequiredService<IBackupOperations>()
+            .RestoreAsync(
+                new RestoreBackupRequest(archive, restored.Path, Password, ProceedOnWarnings: true),
+                new RecordingProgress<BackupStatus>(),
+                CancellationToken.None
+            );
+
+        Assert.True(
+            result.IsSuccess && result.Value.Completion!.IsSuccess,
+            $"The committed '{description}' archive no longer restores. The on-disk format changed; "
+                + "every archive a user already wrote is unreadable by this build."
+        );
+
+        var restoredContents = new List<(string RelativePath, string Expected, string? Actual)>();
+
+        foreach (var (relativePath, expected) in OnDiskFormatFixtures.SourceTree)
+        {
+            var restoredFile = Path.Join(
+                restored.Path,
+                relativePath.Replace('/', Path.DirectorySeparatorChar)
+            );
+            var actual = File.Exists(restoredFile)
+                ? await File.ReadAllTextAsync(
+                    restoredFile,
+                    Encoding.UTF8,
+                    TestContext.Current.CancellationToken
+                )
+                : null;
+
+            restoredContents.Add((relativePath, expected, actual));
+        }
+
+        Assert.Multiple(
+            () =>
+                Assert.All(
+                    restoredContents,
+                    entry =>
+                    {
+                        Assert.NotNull(entry.Actual);
+                        Assert.Equal(entry.Expected, entry.Actual);
+                    }
+                ),
+            () =>
+                Assert.Equal(
+                    OnDiskFormatFixtures.SourceTree.Length,
+                    Directory.GetFiles(restored.Path, "*", SearchOption.AllDirectories).Length
+                )
         );
     }
 
