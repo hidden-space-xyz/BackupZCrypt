@@ -255,8 +255,9 @@ internal sealed partial class PasswordService : IPasswordService
     }
 
     /// <summary>
-    /// Generates a random password of the given length using rejection sampling over the selected
-    /// character classes to avoid modulo bias.
+    /// Generates a random password of the given length, drawing every character uniformly and
+    /// independently from the selected character classes with the platform's cryptographic random
+    /// number generator.
     /// </summary>
     /// <param name="length">The number of characters to generate; must be positive.</param>
     /// <param name="options">The flags selecting which character classes to include and exclusions to apply.</param>
@@ -285,54 +286,7 @@ internal sealed partial class PasswordService : IPasswordService
             );
         }
 
-        StringBuilder password = new(length);
-
-        var charCount = availableChars.Length;
-        var maxValidByte = 256 - (256 % charCount);
-        var randomBytes = new byte[Math.Max(length * 2, 64)];
-        var bufferIndex = randomBytes.Length;
-
-        try
-        {
-            for (var i = 0; i < length;)
-            {
-                if (bufferIndex >= randomBytes.Length)
-                {
-                    RandomNumberGenerator.Fill(randomBytes);
-                    bufferIndex = 0;
-                }
-
-                var value = randomBytes[bufferIndex++];
-
-                if (value >= maxValidByte)
-                {
-                    continue;
-                }
-
-                var candidate = availableChars[value % charCount];
-
-                if (
-                    charCount > 2
-                    && password.Length >= 2
-                    && (
-                        (password[^1] == candidate && password[^2] == candidate)
-                        || FormsLinearRun(password[^2], password[^1], candidate)
-                    )
-                )
-                {
-                    continue;
-                }
-
-                _ = password.Append(candidate);
-                i++;
-            }
-
-            return password.ToString();
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(randomBytes);
-        }
+        return RandomNumberGenerator.GetString(availableChars, length);
     }
 
     /// <summary>
@@ -711,41 +665,6 @@ internal sealed partial class PasswordService : IPasswordService
         }
 
         return tips;
-    }
-
-    /// <summary>
-    /// Determines whether three characters follow one of the known linear sequences, forwards or
-    /// backwards, ignoring letter case. The generator rejects such a character so the passwords it
-    /// produces are never flagged by the analysis that judges them.
-    /// </summary>
-    /// <param name="first">The first character.</param>
-    /// <param name="second">The second character.</param>
-    /// <param name="third">The third character.</param>
-    /// <returns><see langword="true"/> when the three characters are consecutive in a sequence.</returns>
-    private static bool FormsLinearRun(char first, char second, char third)
-    {
-        var a = char.ToLowerInvariant(first);
-        var b = char.ToLowerInvariant(second);
-        var c = char.ToLowerInvariant(third);
-
-        foreach (var sequence in LinearSequences)
-        {
-            var index = sequence.IndexOf(b, StringComparison.Ordinal);
-            if (index < 1 || index > sequence.Length - 2)
-            {
-                continue;
-            }
-
-            if (
-                (sequence[index - 1] == a && sequence[index + 1] == c)
-                || (sequence[index + 1] == a && sequence[index - 1] == c)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>

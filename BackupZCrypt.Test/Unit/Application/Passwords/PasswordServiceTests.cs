@@ -417,26 +417,4 @@ public sealed class PasswordServiceTests
     {
         Assert.DoesNotContain(MessageCode.TipAddSymbols, this.sut.AnalyzePasswordStrength(password).Tips);
     }
-
-    [Fact]
-    internal void GeneratePassword_ManyPasswords_NeverRepeatACharacterThreeTimesOrFollowASequence()
-    {
-        const PasswordGenerationOptions Everything =
-            PasswordGenerationOptions.IncludeUppercase
-            | PasswordGenerationOptions.IncludeLowercase
-            | PasswordGenerationOptions.IncludeNumbers
-            | PasswordGenerationOptions.IncludeSpecialCharacters;
-
-        var flagged = Enumerable
-            .Range(0, 300)
-            .Select(_ => this.sut.GeneratePassword(50, Everything))
-            .Where(password =>
-            {
-                var tips = this.sut.AnalyzePasswordStrength(password).Tips;
-                return tips.Contains(MessageCode.TipReduceRepeats) || tips.Contains(MessageCode.TipAvoidSequences);
-            })
-            .ToList();
-
-        Assert.Empty(flagged);
-    }
 }
