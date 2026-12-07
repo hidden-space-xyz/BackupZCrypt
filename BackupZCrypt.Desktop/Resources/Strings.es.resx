@@ -565,7 +565,7 @@
     <value>¡Buen trabajo!</value>
   </data>
   <data name="TipIncreaseLength" xml:space="preserve">
-    <value>Hazla más larga (12 caracteres o más)</value>
+    <value>Hazla más larga (14 caracteres o más)</value>
   </data>
   <data name="TipAddUppercase" xml:space="preserve">
     <value>Añade letras mayúsculas</value>

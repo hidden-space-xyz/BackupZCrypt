@@ -76,6 +76,7 @@ public sealed class FeatureDependencyTests
         [
             "Application.Algorithms",
             "Application.FileSystem",
+            "Application.Passwords",
             "Application.Settings",
             "Domain.Algorithms",
             "Domain.Archive",

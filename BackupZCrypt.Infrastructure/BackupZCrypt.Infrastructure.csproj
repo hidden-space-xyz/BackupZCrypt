@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="NSec.Cryptography" />
     <PackageReference Include="ZstdSharp.Port" />
+    <PackageReference Include="zxcvbn-core" />
   </ItemGroup>
 
   <ItemGroup>

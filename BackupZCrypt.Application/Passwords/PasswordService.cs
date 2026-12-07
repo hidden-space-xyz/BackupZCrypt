@@ -1,91 +1,75 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 
 using BackupZCrypt.Application.Common;
 
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Estimates password strength from character-pool entropy with penalties for repetition,
-/// sequences, common substrings, and years, and generates random passwords from selectable
-/// character classes using a cryptographic RNG.
+/// Rates password strength from the number of guesses an attacker would need, as priced by a
+/// pattern-aware <see cref="IPasswordGuessEstimator"/>, and generates random passwords from
+/// selectable character classes using a cryptographic RNG.
 /// </summary>
-internal sealed partial class PasswordService : IPasswordService
+/// <remarks>
+/// The ratings are set for the threat an archive faces: an offline attack on a stolen copy that
+/// nothing throttles but the key derivation, and that can run for as long as the attacker likes.
+/// An attacker testing a million guesses a second, a large GPU farm against a memory-hard
+/// derivation, needs about three years for 10^14 guesses and three centuries for 10^16; anything
+/// below 10^10 falls within hours.
+/// </remarks>
+/// <param name="guessEstimator">Estimates how many guesses a password would take to find.</param>
+internal sealed class PasswordService(IPasswordGuessEstimator guessEstimator) : IPasswordService
 {
-    /// <summary>
-    /// The effective entropy, in bits, that is treated as a perfect password; anything at or above it scores
-    /// the maximum. Roughly the strength of an 18-character mixed-class password.
-    /// </summary>
-    private const double MaxEntropyBits = 120.0;
-
     /// <summary>
     /// The upper bound of the strength score scale reported to the user.
     /// </summary>
     private const double MaxScore = 100.0;
 
     /// <summary>
-    /// The number of distinct character classes a password must use before it can earn the bonus points.
+    /// The estimated guesses, as a base-10 logarithm, at which the score reaches its maximum.
     /// </summary>
-    private const int MinCategoriesForBonus = 4;
+    private const double PerfectGuessesLog10 = 20.0;
 
     /// <summary>
-    /// The password length required before the bonus points can be earned.
+    /// The fewest estimated guesses, as a base-10 logarithm, rated <see cref="PasswordStrength.Strong"/>:
+    /// out of reach for centuries.
     /// </summary>
-    private const int MinLengthForBonus = 16;
+    private const double StrongGuessesLog10 = 16.0;
 
     /// <summary>
-    /// The effective entropy, in bits, required before the bonus points can be earned.
+    /// The fewest estimated guesses, as a base-10 logarithm, rated <see cref="PasswordStrength.Good"/>:
+    /// years of work for a large attacker. Every weaker rating draws a warning before a backup is created.
     /// </summary>
-    private const double MinEntropyForBonus = 90.0;
+    private const double GoodGuessesLog10 = 14.0;
 
     /// <summary>
-    /// The points added to the score when a password satisfies the length, variety, and entropy conditions
-    /// together, rewarding passwords that are strong on every axis at once.
+    /// The fewest estimated guesses, as a base-10 logarithm, rated <see cref="PasswordStrength.Fair"/>:
+    /// beyond a quick offline attack, though not beyond a determined one.
     /// </summary>
-    private const double BonusPoints = 5.0;
+    private const double FairGuessesLog10 = 10.0;
 
     /// <summary>
-    /// The number of symbols one letter case contributes to the assumed search alphabet.
+    /// The fewest estimated guesses, as a base-10 logarithm, rated <see cref="PasswordStrength.Weak"/>;
+    /// anything fewer could be guessed even online and is <see cref="PasswordStrength.VeryWeak"/>.
     /// </summary>
-    private const int LetterPoolSize = 26;
+    private const double WeakGuessesLog10 = 6.0;
 
     /// <summary>
-    /// The number of symbols the decimal digits contribute to the assumed search alphabet.
+    /// The length below which a password is advised to grow: the shortest random password that reaches
+    /// <see cref="GoodGuessesLog10"/> on its length alone.
     /// </summary>
-    private const int DigitPoolSize = 10;
+    private const int RecommendedLength = 14;
 
     /// <summary>
-    /// The number of symbols the printable punctuation set contributes to the assumed search alphabet.
+    /// The length below which a password drawn from fewer than <see cref="MinCategoriesForVariety"/>
+    /// character classes is advised to use more of them.
     /// </summary>
-    private const int SpecialCharPoolSize = 32;
+    private const int VarietyLength = 16;
 
     /// <summary>
-    /// The number of symbols credited when any non-ASCII character is present, kept deliberately conservative
-    /// because the real Unicode alphabet an attacker would search is unknowable.
+    /// The number of character classes a password shorter than <see cref="VarietyLength"/> should use.
     /// </summary>
-    private const int UnicodePoolSize = 50;
-
-    /// <summary>
-    /// The lowest score rated as <see cref="PasswordStrength.Strong"/>.
-    /// </summary>
-    private const double StrongThreshold = 85.0;
-
-    /// <summary>
-    /// The lowest score rated as <see cref="PasswordStrength.Good"/>.
-    /// </summary>
-    private const double GoodThreshold = 65.0;
-
-    /// <summary>
-    /// The lowest score rated as <see cref="PasswordStrength.Fair"/>.
-    /// </summary>
-    private const double FairThreshold = 45.0;
-
-    /// <summary>
-    /// The lowest score rated as <see cref="PasswordStrength.Weak"/>; anything below is
-    /// <see cref="PasswordStrength.VeryWeak"/>.
-    /// </summary>
-    private const double WeakThreshold = 25.0;
+    private const int MinCategoriesForVariety = 4;
 
     /// <summary>
     /// The uppercase letters the generator draws from.
@@ -114,142 +98,45 @@ internal sealed partial class PasswordService : IPasswordService
     private const string SimilarChars = "il1Lo0O";
 
     /// <summary>
-    /// The shortest repeat of earlier text that the repetition analysis treats as adding no new
-    /// information beyond a reference to it.
+    /// The pattern tips, in the order they are shown: what makes a password guessable comes before
+    /// advice on its length and character classes.
     /// </summary>
-    private const int MinimumRepeatLength = 3;
-
-    /// <summary>
-    /// How far back the repetition analysis looks for an earlier occurrence, and the longest repeat
-    /// it measures, which keeps the analysis linear in practice for passwords of any accepted length.
-    /// </summary>
-    private const int RepeatWindow = 256;
-
-    /// <summary>
-    /// The number of characters the repetition analysis must remove before it suggests reducing
-    /// repeats, so a single short coincidence in a long random password does not trigger the tip.
-    /// </summary>
-    private const int RepeatTipMinimumSavedCharacters = 3;
-
-    /// <summary>
-    /// The match timeout applied to every regex in this class.
-    /// </summary>
-    /// <remarks>
-    /// None of these patterns can backtrack catastrophically and every input is a length-bounded
-    /// password, so the timeout is never expected to elapse. It is set anyway because these patterns
-    /// are the only ones in the solution that run over attacker-supplied text, and an unbounded match
-    /// is the shape of a denial-of-service bug even when today's pattern happens to be linear.
-    /// </remarks>
-    private const int RegexTimeoutMilliseconds = 1000;
-
-    /// <summary>
-    /// The well-known words and keyboard runs that each cost a fixed entropy penalty when found in a password.
-    /// </summary>
-    private static readonly string[] CommonSubstrings =
+    private static readonly (PasswordPatterns Patterns, MessageCode Tip)[] PatternTips =
     [
-        "password",
-        "passw",
-        "qwerty",
-        "admin",
-        "user",
-        "login",
-        "test",
-        "guest",
-        "root",
-        "abc",
-        "qwe",
-        "letmein",
-        "welcome",
-        "iloveyou",
-        "monkey",
-        "dragon",
-        "master",
-        "secret",
-        "summer",
-        "winter",
-        "football",
-        "princess",
-        "sunshine",
-        "contrasena",
-        "clave",
+        (PasswordPatterns.CommonWord, MessageCode.TipAvoidCommonWords),
+        (PasswordPatterns.Sequence | PasswordPatterns.KeyboardPattern, MessageCode.TipAvoidSequences),
+        (PasswordPatterns.Repetition, MessageCode.TipReduceRepeats),
+        (PasswordPatterns.Date, MessageCode.TipAvoidYears),
     ];
 
     /// <summary>
-    /// The alphabet, keyboard rows, and digit run that passwords are scanned against, in both directions, to
-    /// find predictable ascending or descending runs.
-    /// </summary>
-    private static readonly string[] LinearSequences =
-    [
-        "abcdefghijklmnopqrstuvwxyz",
-        "qwertyuiop",
-        "asdfghjkl",
-        "zxcvbnm",
-        "0123456789",
-    ];
-
-    /// <summary>
-    /// The leetspeak substitutions folded back to the letters they imitate, so that disguised common words such
-    /// as <c>p@ssw0rd</c> are still penalized.
-    /// </summary>
-    private static readonly Dictionary<char, char> LeetMap = new()
-    {
-        ['0'] = 'o',
-        ['1'] = 'l',
-        ['3'] = 'e',
-        ['4'] = 'a',
-        ['5'] = 's',
-        ['7'] = 't',
-        ['8'] = 'b',
-        ['9'] = 'g',
-        ['@'] = 'a',
-        ['$'] = 's',
-        ['!'] = 'i',
-    };
-
-    /// <summary>
-    /// Evaluates a password's effective entropy and maps it to a strength rating, score, and improvement tips.
+    /// Rates a password by the guesses an attacker would need to find it, with tips for a password
+    /// short of <see cref="PasswordStrength.Strong"/>.
     /// </summary>
     /// <param name="password">The password to analyze; leading and trailing whitespace is ignored.</param>
-    /// <returns>An analysis containing the strength rating, score, entropy, and localizable tips.</returns>
+    /// <returns>
+    /// The strength rating, a score from 0 to 100, the estimated guesses expressed as bits of entropy,
+    /// and localizable tips.
+    /// </returns>
     public PasswordStrengthAnalysis AnalyzePasswordStrength(string password)
     {
-        if (string.IsNullOrEmpty(password))
+        if (string.IsNullOrWhiteSpace(password))
         {
             return new PasswordStrengthAnalysis(PasswordStrength.VeryWeak, 0, 0, []);
         }
 
         var trimmed = password.Trim();
-        var poolSize = EstimatePoolSize(trimmed, out var compositionFlags);
-        var effectiveLength = EffectiveLength(trimmed);
-        var baseEntropy = poolSize > 1 ? effectiveLength * Math.Log2(poolSize) : 0;
-        double penaltyBits = 0;
-
-        penaltyBits += SequencePenalty(trimmed);
-        penaltyBits += PatternPenalty(trimmed);
-        penaltyBits += YearPenalty(trimmed);
-        penaltyBits += HomogeneousClassPenalty(compositionFlags, trimmed);
-
-        var entropy = Math.Max(0, baseEntropy - penaltyBits);
-        var rawScore = entropy / MaxEntropyBits * MaxScore;
-        var score = Math.Max(0, Math.Min(MaxScore, rawScore));
-
-        if (
-            score < MaxScore
-            && compositionFlags.CategoryCount >= MinCategoriesForBonus
-            && trimmed.Length >= MinLengthForBonus
-            && entropy >= MinEntropyForBonus
-        )
-        {
-            score = Math.Min(MaxScore, score + BonusPoints);
-        }
-
-        var strength = GetStrengthFromScore(score);
-        var tips = BuildTips(compositionFlags, trimmed, effectiveLength);
+        var estimate = guessEstimator.Estimate(trimmed);
+        var guessesLog10 = Math.Max(0, estimate.GuessesLog10);
+        var strength = GetStrength(guessesLog10);
+        var score = Math.Min(MaxScore, guessesLog10 / PerfectGuessesLog10 * MaxScore);
+        IReadOnlyList<MessageCode> tips =
+            strength is PasswordStrength.Strong ? [] : BuildTips(trimmed, estimate.Patterns);
 
         return new PasswordStrengthAnalysis(
             strength,
             Math.Round(score, 2, MidpointRounding.ToEven),
-            entropy,
+            guessesLog10 * Math.Log2(10),
             tips
         );
     }
@@ -331,189 +218,36 @@ internal sealed partial class PasswordService : IPasswordService
     }
 
     /// <summary>
-    /// Sums the alphabet an attacker would have to search, adding one pool per character class the password
-    /// actually uses, and reports which classes were found.
+    /// Maps the estimated guesses onto the coarse strength rating shown to the user.
     /// </summary>
-    /// <param name="password">The password to inspect.</param>
-    /// <param name="flags">Receives the character classes detected in the password.</param>
-    /// <returns>The estimated size of the search alphabet, in symbols.</returns>
-    private static int EstimatePoolSize(string password, out PasswordComposition flags)
+    /// <param name="guessesLog10">The estimated guesses, as a base-10 logarithm.</param>
+    /// <returns>The rating the estimate falls into.</returns>
+    private static PasswordStrength GetStrength(double guessesLog10)
     {
-        var hasUpper = UpperCaseRegex.IsMatch(password);
-        var hasLower = LowerCaseRegex.IsMatch(password);
-        var hasDigit = NumberRegex.IsMatch(password);
-        var hasSpecial = SpecialCharRegex.IsMatch(password);
-        var hasOther = password.Any(c => c > 127);
-
-        var size = 0;
-
-        if (hasLower)
+        return guessesLog10 switch
         {
-            size += LetterPoolSize;
-        }
-
-        if (hasUpper)
-        {
-            size += LetterPoolSize;
-        }
-
-        if (hasDigit)
-        {
-            size += DigitPoolSize;
-        }
-
-        if (hasSpecial)
-        {
-            size += SpecialCharPoolSize;
-        }
-
-        if (hasOther)
-        {
-            size += UnicodePoolSize;
-        }
-
-        flags = new PasswordComposition(hasUpper, hasLower, hasDigit, hasSpecial, hasOther);
-
-        return size;
+            >= StrongGuessesLog10 => PasswordStrength.Strong,
+            >= GoodGuessesLog10 => PasswordStrength.Good,
+            >= FairGuessesLog10 => PasswordStrength.Fair,
+            >= WeakGuessesLog10 => PasswordStrength.Weak,
+            _ => PasswordStrength.VeryWeak,
+        };
     }
 
     /// <summary>
-    /// Counts the characters of a password that carry new information: every stretch of at least
-    /// <see cref="MinimumRepeatLength"/> characters that repeats earlier text — a run such as
-    /// <c>aaaa</c> or a cycle such as <c>Aa1!Aa1!</c> — counts as a single character, the way a
-    /// compressor would encode it as one back-reference.
-    /// </summary>
-    /// <remarks>
-    /// Counting every character at the full alphabet size would rate thirty repeated letters, or one
-    /// four-character block typed five times, as strong; an attacker's tools try exactly those
-    /// patterns first. The search only looks back <see cref="RepeatWindow"/> characters and measures
-    /// repeats up to that length, which bounds the work for the longest accepted password.
-    /// </remarks>
-    /// <param name="password">The password to inspect.</param>
-    /// <returns>The number of characters left once repeats are counted as one.</returns>
-    private static int EffectiveLength(string password)
-    {
-        var tokens = 0;
-        var position = 0;
-
-        while (position < password.Length)
-        {
-            var longest = 0;
-            var windowStart = Math.Max(0, position - RepeatWindow);
-
-            for (var start = windowStart; start < position; start++)
-            {
-                var length = 0;
-
-                while (
-                    length < RepeatWindow
-                    && position + length < password.Length
-                    && password[start + length] == password[position + length]
-                )
-                {
-                    length++;
-                }
-
-                longest = Math.Max(longest, length);
-            }
-
-            tokens++;
-            position += longest >= MinimumRepeatLength ? longest : 1;
-        }
-
-        return tokens;
-    }
-
-    /// <summary>
-    /// Computes the entropy penalty for runs drawn from the known linear sequences, scanning each sequence both
-    /// forwards and reversed.
+    /// Reports which character classes a password uses.
     /// </summary>
     /// <param name="password">The password to inspect.</param>
-    /// <returns>The penalty in bits.</returns>
-    private static double SequencePenalty(string password)
+    /// <returns>The character classes present in the password.</returns>
+    private static PasswordComposition Compose(string password)
     {
-        double penalty = 0;
-        var lower = password.ToLowerInvariant();
-
-        foreach (var seq in LinearSequences)
-        {
-            penalty += SequenceScan(lower, seq);
-            string rev = new([.. seq.Reverse()]);
-            penalty += SequenceScan(lower, rev);
-        }
-
-        return penalty;
-    }
-
-    /// <summary>
-    /// Charges 2 bits for every character beyond the second of each stretch of at least three
-    /// characters that follows the given sequence from any point in it, so <c>123</c> and
-    /// <c>cde</c> count as well as <c>012</c> and <c>abc</c>.
-    /// </summary>
-    /// <param name="passwordLower">The password lowercased for comparison.</param>
-    /// <param name="sequence">The sequence to match against.</param>
-    /// <returns>The penalty in bits.</returns>
-    private static double SequenceScan(string passwordLower, string sequence)
-    {
-        double penalty = 0;
-        var i = 0;
-
-        while (i <= passwordLower.Length - 3)
-        {
-            var start = sequence.IndexOf(passwordLower[i], StringComparison.Ordinal);
-            var len = 0;
-
-            if (start >= 0)
-            {
-                while (
-                    i + len < passwordLower.Length
-                    && start + len < sequence.Length
-                    && passwordLower[i + len] == sequence[start + len]
-                )
-                {
-                    len++;
-                }
-            }
-
-            if (len >= 3)
-            {
-                penalty += (len - 2) * 2.0;
-                i += len;
-            }
-            else
-            {
-                i++;
-            }
-        }
-
-        return penalty;
-    }
-
-    /// <summary>
-    /// Charges 6 bits for each common substring found in the password, counting it once literally and again
-    /// after leetspeak normalization so a substitution cipher does not hide it.
-    /// </summary>
-    /// <param name="password">The password to inspect.</param>
-    /// <returns>The penalty in bits.</returns>
-    private static double PatternPenalty(string password)
-    {
-        var lower = password.ToLowerInvariant();
-
-        double penalty = CommonSubstrings.Where(lower.Contains).Sum(_ => 6);
-        var canon = NormalizeLeet(lower);
-        penalty += CommonSubstrings.Where(canon.Contains).Sum(_ => 6);
-
-        return penalty;
-    }
-
-    /// <summary>
-    /// Charges 4 bits for every four-digit year the password contains.
-    /// </summary>
-    /// <param name="password">The password to inspect.</param>
-    /// <returns>The penalty in bits.</returns>
-    private static double YearPenalty(string password)
-    {
-        return CountYears(password) * 4.0;
+        return new PasswordComposition(
+            password.Any(char.IsAsciiLetterUpper),
+            password.Any(char.IsAsciiLetterLower),
+            password.Any(char.IsAsciiDigit),
+            password.Any(static c => c is >= ' ' and <= '~' && !char.IsAsciiLetterOrDigit(c)),
+            password.Any(static c => !char.IsAscii(c))
+        );
     }
 
     /// <summary>
@@ -548,178 +282,56 @@ internal sealed partial class PasswordService : IPasswordService
     }
 
     /// <summary>
-    /// Penalizes passwords drawn from too few character classes: a single-class password loses 2 bits per
-    /// character, up to 20 bits, and a two-class password shorter than ten characters loses a flat 10 bits.
-    /// </summary>
-    /// <param name="flags">The character classes detected in the password.</param>
-    /// <param name="password">The password to inspect.</param>
-    /// <returns>The penalty in bits.</returns>
-    private static double HomogeneousClassPenalty(PasswordComposition flags, string password)
-    {
-        return flags.CategoryCount switch
-        {
-            <= 1 => Math.Min(20, password.Length * 2),
-            2 when password.Length < 10 => 10,
-            _ => 0,
-        };
-    }
-
-    /// <summary>
-    /// Replaces leetspeak characters with the letters they imitate, leaving every other character untouched.
-    /// </summary>
-    /// <param name="input">The lowercased password to normalize.</param>
-    /// <returns>The normalized text.</returns>
-    private static string NormalizeLeet(string input)
-    {
-        StringBuilder sb = new(input.Length);
-
-        foreach (var c in input)
-        {
-            _ = sb.Append(LeetMap.TryGetValue(c, out var mapped) ? mapped : c);
-        }
-
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Maps a numeric score onto the coarse strength rating shown to the user.
-    /// </summary>
-    /// <param name="score">The computed strength score.</param>
-    /// <returns>The rating the score falls into.</returns>
-    private static PasswordStrength GetStrengthFromScore(double score)
-    {
-        return score switch
-        {
-            >= StrongThreshold => PasswordStrength.Strong,
-            >= GoodThreshold => PasswordStrength.Good,
-            >= FairThreshold => PasswordStrength.Fair,
-            >= WeakThreshold => PasswordStrength.Weak,
-            _ => PasswordStrength.VeryWeak,
-        };
-    }
-
-    /// <summary>
     /// Selects the message codes for the improvement advice that applies to this password, which the Desktop
     /// layer resolves into translated text.
     /// </summary>
-    /// <param name="flags">The character classes detected in the password.</param>
     /// <param name="password">The password the advice is about.</param>
-    /// <param name="effectiveLength">The number of characters left once repeats are counted as one.</param>
+    /// <param name="patterns">The predictable patterns the guess estimate found.</param>
     /// <returns>The applicable tips, in the order they are shown.</returns>
-    private static List<MessageCode> BuildTips(
-        PasswordComposition flags,
-        string password,
-        int effectiveLength
-    )
+    private static List<MessageCode> BuildTips(string password, PasswordPatterns patterns)
     {
-        List<MessageCode> tips = [];
+        if (CountYears(password) > 0)
+        {
+            patterns |= PasswordPatterns.Date;
+        }
 
-        if (password.Length < 12)
+        List<MessageCode> tips =
+        [
+            .. PatternTips.Where(entry => (patterns & entry.Patterns) != 0).Select(static entry => entry.Tip),
+        ];
+
+        if (password.Length < RecommendedLength)
         {
             tips.Add(MessageCode.TipIncreaseLength);
         }
 
-        if (!flags.HasUpper)
+        var composition = Compose(password);
+
+        if (!composition.HasUpper)
         {
             tips.Add(MessageCode.TipAddUppercase);
         }
 
-        if (!flags.HasLower)
+        if (!composition.HasLower)
         {
             tips.Add(MessageCode.TipAddLowercase);
         }
 
-        if (!flags.HasDigit)
+        if (!composition.HasDigit)
         {
             tips.Add(MessageCode.TipAddDigits);
         }
 
-        if (!flags.HasSpecial)
+        if (!composition.HasSpecial)
         {
             tips.Add(MessageCode.TipAddSymbols);
         }
 
-        if (flags.CategoryCount < 4 && password.Length < 16)
+        if (composition.CategoryCount < MinCategoriesForVariety && password.Length < VarietyLength)
         {
             tips.Add(MessageCode.TipMoreVariety);
         }
 
-        if (SequencePenalty(password) > 0)
-        {
-            tips.Add(MessageCode.TipAvoidSequences);
-        }
-
-        if (HasRepeats(password, effectiveLength))
-        {
-            tips.Add(MessageCode.TipReduceRepeats);
-        }
-
-        if (PatternPenalty(password) > 0)
-        {
-            tips.Add(MessageCode.TipAvoidCommonWords);
-        }
-
-        if (CountYears(password) > 0)
-        {
-            tips.Add(MessageCode.TipAvoidYears);
-        }
-
         return tips;
     }
-
-    /// <summary>
-    /// Determines whether repetition weakens the password: a run of three identical characters, or
-    /// repeated stretches that together account for at least
-    /// <see cref="RepeatTipMinimumSavedCharacters"/> characters. A single doubled letter is ordinary
-    /// in words and random passwords alike and does not count.
-    /// </summary>
-    /// <param name="password">The password to inspect.</param>
-    /// <param name="effectiveLength">The number of characters left once repeats are counted as one.</param>
-    /// <returns><see langword="true"/> if the password relies on repetition.</returns>
-    private static bool HasRepeats(string password, int effectiveLength)
-    {
-        if (password.Length - effectiveLength >= RepeatTipMinimumSavedCharacters)
-        {
-            return true;
-        }
-
-        for (var i = 2; i < password.Length; i++)
-        {
-            if (password[i] == password[i - 1] && password[i] == password[i - 2])
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Gets the source-generated regex that detects an ASCII uppercase letter.
-    /// </summary>
-    /// <value>The generated regex.</value>
-    [GeneratedRegex("[A-Z]", RegexOptions.None, RegexTimeoutMilliseconds)]
-    private static partial Regex UpperCaseRegex { get; }
-
-    /// <summary>
-    /// Gets the source-generated regex that detects an ASCII lowercase letter.
-    /// </summary>
-    /// <value>The generated regex.</value>
-    [GeneratedRegex("[a-z]", RegexOptions.None, RegexTimeoutMilliseconds)]
-    private static partial Regex LowerCaseRegex { get; }
-
-    /// <summary>
-    /// Gets the source-generated regex that detects a decimal digit.
-    /// </summary>
-    /// <value>The generated regex.</value>
-    [GeneratedRegex("[0-9]", RegexOptions.None, RegexTimeoutMilliseconds)]
-    private static partial Regex NumberRegex { get; }
-
-    /// <summary>
-    /// Gets the source-generated regex that detects any printable ASCII character that is neither a
-    /// letter nor a digit, including the space, the backtick, and the tilde.
-    /// </summary>
-    /// <value>The generated regex.</value>
-    [GeneratedRegex(@"[\x20-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]", RegexOptions.None, RegexTimeoutMilliseconds)]
-    private static partial Regex SpecialCharRegex { get; }
 }

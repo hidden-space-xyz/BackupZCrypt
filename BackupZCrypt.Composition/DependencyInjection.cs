@@ -12,6 +12,7 @@ using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
 using BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 using BackupZCrypt.Infrastructure.FileSystem;
+using BackupZCrypt.Infrastructure.Passwords;
 using BackupZCrypt.Infrastructure.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -25,8 +26,8 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Registers every service the application is built from: the strategy registry, the
-    /// encryption / key-derivation / compression / chunking strategies, the file-system and settings
-    /// adapters, the backup engine, and the use-case services a front end calls with the validators
+    /// encryption / key-derivation / compression / chunking strategies, the file-system, settings, and
+    /// password-estimation adapters, the backup engine, and the use-case services a front end calls with the validators
     /// behind them.
     /// </summary>
     /// <remarks>
@@ -77,6 +78,7 @@ public static class DependencyInjection
         _ = services.AddSingleton<IFileLockService, FileLockService>();
         _ = services.AddSingleton<ISystemStorageService, SystemStorageService>();
         _ = services.AddSingleton<ISettingsService, SettingsService>();
+        _ = services.AddSingleton<IPasswordGuessEstimator, ZxcvbnPasswordGuessEstimator>();
 
         _ = services.AddSingleton<ArchiveCipherFactory>();
         _ = services.AddSingleton<ChunkStore>();
