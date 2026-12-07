@@ -27,7 +27,7 @@ public static class DependencyInjection
     /// <summary>
     /// Registers every service the application is built from: the strategy registry, the
     /// encryption / key-derivation / compression / chunking strategies, the file-system, settings, and
-    /// password-estimation adapters, the backup engine, and the use-case services a front end calls with the validators
+    /// password adapters, the backup engine, and the use-case services a front end calls with the validators
     /// behind them.
     /// </summary>
     /// <remarks>
@@ -78,7 +78,8 @@ public static class DependencyInjection
         _ = services.AddSingleton<IFileLockService, FileLockService>();
         _ = services.AddSingleton<ISystemStorageService, SystemStorageService>();
         _ = services.AddSingleton<ISettingsService, SettingsService>();
-        _ = services.AddSingleton<IPasswordStrengthEstimator, ZxcvbnPasswordStrengthEstimator>();
+        _ = services.AddSingleton<IPasswordStrengthEstimator, PassiumPasswordStrengthEstimator>();
+        _ = services.AddSingleton<IPasswordGenerator, PassiumPasswordGenerator>();
 
         _ = services.AddSingleton<ArchiveCipherFactory>();
         _ = services.AddSingleton<ChunkStore>();

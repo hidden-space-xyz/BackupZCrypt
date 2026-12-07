@@ -1,7 +1,7 @@
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Rates the strength of a password from weakest to strongest, matching zxcvbn's 0 to 4 score.
+/// Rates the strength of a password from weakest to strongest, on zxcvbn's 0 to 4 scale.
 /// </summary>
 public enum PasswordStrength
 {

@@ -30,9 +30,4 @@ public enum PasswordGenerationOptions
     /// Allow special (symbol) characters in the generated password.
     /// </summary>
     IncludeSpecialCharacters = 1 << 3,
-
-    /// <summary>
-    /// Omit visually ambiguous characters to reduce transcription errors.
-    /// </summary>
-    ExcludeSimilarCharacters = 1 << 4,
 }

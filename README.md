@@ -40,8 +40,8 @@ a key that only your password can produce.**
 - **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
 - **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
 - **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
-- **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source
-- **📊 Password Strength Meter** — A colour meter rates your password as you type with zxcvbn, using the English or Spanish dictionaries of the interface language, and warns you before using a weak one
+- **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
+- **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium, keeping the lower of its zxcvbn and Markov model estimates, and warns you before using a weak one
 - **🛡️ Integrity Verification** — Check that a backup is complete and undamaged without restoring it
 - **⏱️ Backup Time Estimator** — Benchmarks the selected algorithms on your own hardware
 - **🌐 Portable Archives** — A backup written on one operating system restores identically on the other two
@@ -126,6 +126,17 @@ nothing to opt out of.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later
+- A GitHub [personal access token (classic)](https://github.com/settings/tokens) with the `read:packages` scope:
+  [Passium](https://github.com/hidden-space-xyz/Passium) is restored from the GitHub Packages NuGet feed, which asks
+  for credentials even for public packages
+
+Store the token once in your user-level NuGet configuration, never in the repository's `nuget.config`
+(`%APPDATA%\NuGet\NuGet.Config` on Windows, `~/.nuget/NuGet/NuGet.Config` on Linux and macOS, where
+`--store-password-in-clear-text` is also required because NuGet encrypts passwords only on Windows):
+
+```bash
+dotnet nuget add source https://nuget.pkg.github.com/hidden-space-xyz/index.json --name github --username <github-user> --password <token> --configfile <user-level NuGet.Config>
+```
 
 ### Build and run
 

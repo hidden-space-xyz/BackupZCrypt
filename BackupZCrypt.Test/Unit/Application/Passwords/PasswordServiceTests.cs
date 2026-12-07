@@ -8,30 +8,19 @@ namespace BackupZCrypt.Test.Unit.Application.Passwords;
 /// Unit tests for the password service's strength rating and password generation.
 /// </summary>
 /// <remarks>
-/// The strength estimator is substituted; what zxcvbn rates real passwords is covered by the
-/// estimator's own tests and by the integration tests.
+/// The strength estimator and the generator are substituted; what Passium makes of real passwords is
+/// covered by the adapters' own tests and by the integration tests.
 /// </remarks>
 public sealed class PasswordServiceTests
 {
     /// <summary>
-    /// The number of characters the composition test asks for. It is large enough that a missing class
-    /// means the class is genuinely absent from the pool rather than unlucky: the scarcest class supplies
-    /// ten of the eighty-eight symbols, so the odds of it never being drawn are about one in thirty billion.
+    /// Every character class combined.
     /// </summary>
-    private const int CompositionSampleLength = 200;
-
-    /// <summary>
-    /// The alphabet each character-class option is expected to contribute to a generated password. Driving
-    /// the generation tests from this table means a new option cannot be added without deciding here which
-    /// characters it brings, and a change to an existing alphabet has to be made in both places.
-    /// </summary>
-    private static readonly Dictionary<PasswordGenerationOptions, string> ClassAlphabets = new()
-    {
-        [PasswordGenerationOptions.IncludeUppercase] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-        [PasswordGenerationOptions.IncludeLowercase] = "abcdefghijklmnopqrstuvwxyz",
-        [PasswordGenerationOptions.IncludeNumbers] = "0123456789",
-        [PasswordGenerationOptions.IncludeSpecialCharacters] = "!@#$%^&*()-_=+[]{}|;:,.<>?",
-    };
+    private const PasswordGenerationOptions AllClasses =
+        PasswordGenerationOptions.IncludeUppercase
+        | PasswordGenerationOptions.IncludeLowercase
+        | PasswordGenerationOptions.IncludeNumbers
+        | PasswordGenerationOptions.IncludeSpecialCharacters;
 
     /// <summary>
     /// The substituted strength estimator the service rates passwords with.
@@ -39,7 +28,12 @@ public sealed class PasswordServiceTests
     private readonly IPasswordStrengthEstimator estimator = Substitute.For<IPasswordStrengthEstimator>();
 
     /// <summary>
-    /// The password service under test, built over <see cref="estimator"/>.
+    /// The substituted generator the service generates passwords with.
+    /// </summary>
+    private readonly IPasswordGenerator generator = Substitute.For<IPasswordGenerator>();
+
+    /// <summary>
+    /// The password service under test, built over <see cref="estimator"/> and <see cref="generator"/>.
     /// </summary>
     private readonly PasswordService sut;
 
@@ -48,7 +42,7 @@ public sealed class PasswordServiceTests
     /// </summary>
     public PasswordServiceTests()
     {
-        this.sut = new PasswordService(this.estimator);
+        this.sut = new PasswordService(this.estimator, this.generator);
     }
 
     [Theory]
@@ -64,123 +58,60 @@ public sealed class PasswordServiceTests
         Assert.Equal(strength, this.sut.AnalyzePasswordStrength(" Kq7 mvB\t"));
     }
 
-    [Fact]
-    internal void GeneratePassword_UppercaseOnly_ProducesOnlyUppercaseLetters()
+    [Theory]
+    [InlineData(PasswordConstants.MinLength, PasswordGenerationOptions.IncludeNumbers)]
+    [InlineData(50, AllClasses)]
+    [InlineData(PasswordConstants.MaxLength, PasswordGenerationOptions.IncludeLowercase)]
+    internal void GeneratePassword_AcceptedRequest_ReturnsTheGeneratorsPassword(
+        int length,
+        PasswordGenerationOptions options
+    )
     {
-        var password = this.sut.GeneratePassword(40, PasswordGenerationOptions.IncludeUppercase);
+        _ = this.generator.Generate(length, options).Returns("generated");
 
-        Assert.All(password, static c => Assert.InRange(c, 'A', 'Z'));
+        Assert.Equal("generated", this.sut.GeneratePassword(length, options));
     }
 
     [Fact]
-    internal void GeneratePassword_NumbersOnly_ProducesOnlyDigits()
+    internal void GeneratePassword_UndefinedFlagBesideAClass_IsNotPassedToTheGenerator()
     {
-        var password = this.sut.GeneratePassword(40, PasswordGenerationOptions.IncludeNumbers);
-
-        Assert.All(password, static c => Assert.InRange(c, '0', '9'));
-    }
-
-    [Fact]
-    internal void GeneratePassword_ExcludeSimilarCharacters_OmitsAmbiguousCharacters()
-    {
-        const string Ambiguous = "il1Lo0O";
+        _ = this.generator.Generate(16, PasswordGenerationOptions.IncludeUppercase).Returns("generated");
 
         var password = this.sut.GeneratePassword(
-            200,
-            PasswordGenerationOptions.IncludeUppercase
-                | PasswordGenerationOptions.IncludeLowercase
-                | PasswordGenerationOptions.IncludeNumbers
-                | PasswordGenerationOptions.ExcludeSimilarCharacters
+            16,
+            PasswordGenerationOptions.IncludeUppercase | (PasswordGenerationOptions)(1 << 4)
         );
 
-        Assert.DoesNotContain(password, c => Ambiguous.Contains(c, StringComparison.Ordinal));
+        Assert.Equal("generated", password);
     }
 
-    [Fact]
-    internal void GeneratePassword_NoneOption_Throws()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(PasswordConstants.MinLength - 1)]
+    [InlineData(PasswordConstants.MaxLength + 1)]
+    internal void GeneratePassword_LengthOutsideTheAcceptedPasswordLengths_ThrowsWithoutGenerating(int length)
     {
-        _ = Assert.Throws<ArgumentException>(
-            () => this.sut.GeneratePassword(16, PasswordGenerationOptions.None)
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => this.sut.GeneratePassword(length, AllClasses)
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal("length", exception.ParamName),
+            () => Assert.Empty(this.generator.ReceivedCalls())
         );
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    internal void GeneratePassword_NonPositiveLength_Throws(int length)
+    [InlineData(PasswordGenerationOptions.None)]
+    [InlineData((PasswordGenerationOptions)(1 << 4))]
+    internal void GeneratePassword_NoCharacterClass_ThrowsWithoutGenerating(PasswordGenerationOptions options)
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => this.sut.GeneratePassword(length, PasswordGenerationOptions.IncludeLowercase)
-        );
-    }
-
-    [Fact]
-    internal void GeneratePassword_SuccessiveCalls_ProduceDifferentResults()
-    {
-        const PasswordGenerationOptions Options =
-            PasswordGenerationOptions.IncludeUppercase
-            | PasswordGenerationOptions.IncludeLowercase
-            | PasswordGenerationOptions.IncludeNumbers
-            | PasswordGenerationOptions.IncludeSpecialCharacters;
-
-        var first = this.sut.GeneratePassword(32, Options);
-        var second = this.sut.GeneratePassword(32, Options);
-
-        Assert.NotEqual(first, second);
-    }
-
-    [Fact]
-    internal void GeneratePassword_EveryClassRequested_DrawsFromEachOfThemAndFromNothingElse()
-    {
-        var options = ClassAlphabets.Keys.Aggregate(
-            PasswordGenerationOptions.None,
-            static (combined, option) => combined | option
-        );
-        var unionAlphabet = string.Concat(ClassAlphabets.Values);
-
-        var password = this.sut.GeneratePassword(CompositionSampleLength, options);
-
-        Assert.Multiple(
-            () => Assert.Equal(CompositionSampleLength, password.Length),
-            () =>
-                Assert.DoesNotContain(
-                    password,
-                    c => !unionAlphabet.Contains(c, StringComparison.Ordinal)
-                ),
-            () =>
-                Assert.All(
-                    ClassAlphabets.Values,
-                    alphabet =>
-                        Assert.Contains(password, c => alphabet.Contains(c, StringComparison.Ordinal))
-                )
-        );
-    }
-
-    [Fact]
-    internal void GeneratePassword_OnlyTheExclusionOptionRequested_ThrowsInsteadOfReturningAnEmptyPassword()
-    {
-        var exception = Assert.Throws<ArgumentException>(
-            () => this.sut.GeneratePassword(16, PasswordGenerationOptions.ExcludeSimilarCharacters)
-        );
+        var exception = Assert.Throws<ArgumentException>(() => this.sut.GeneratePassword(16, options));
 
         Assert.Multiple(
             () => Assert.Equal("options", exception.ParamName),
-            () =>
-                Assert.Contains(
-                    "No characters available",
-                    exception.Message,
-                    StringComparison.Ordinal
-                )
+            () => Assert.Empty(this.generator.ReceivedCalls())
         );
-    }
-
-    [Fact]
-    internal void GeneratePassword_EveryGenerationOption_IsAccountedForByTheAlphabetTable()
-    {
-        var accountedFor = ClassAlphabets
-            .Keys.Append(PasswordGenerationOptions.None)
-            .Append(PasswordGenerationOptions.ExcludeSimilarCharacters);
-
-        Assert.Equivalent(accountedFor, Enum.GetValues<PasswordGenerationOptions>(), strict: true);
     }
 }

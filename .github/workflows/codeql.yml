@@ -51,6 +51,8 @@ jobs:
           queries: security-extended,security-and-quality
       - name: Restore and compile application under CodeQL tracing
         if: matrix.language == 'csharp'
+        env:
+          NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
           dotnet restore BackupZCrypt.sln
           dotnet build BackupZCrypt.sln --configuration Release --no-restore --no-incremental -p:UseSharedCompilation=false

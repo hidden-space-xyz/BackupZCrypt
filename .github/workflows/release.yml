@@ -40,6 +40,7 @@ jobs:
       attestations: write
       contents: read
       id-token: write
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +66,7 @@ jobs:
             **/*.csproj
       - name: Publish self-contained single-file application
         env:
+          NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
           RID: ${{ matrix.rid }}
           VERSION: ${{ needs.version.outputs.version }}
         run: >-

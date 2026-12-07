@@ -7,12 +7,8 @@ namespace BackupZCrypt.Test.Integration;
 
 /// <summary>
 /// End-to-end tests of password strength as the application wires it: the password service rating
-/// passwords with the real zxcvbn estimator.
+/// passwords with the real Passium estimators.
 /// </summary>
-/// <remarks>
-/// The UI culture is pinned because it selects the dictionaries.
-/// </remarks>
-[SetCulture("en-US")]
 public sealed class PasswordStrengthTests
 {
     /// <summary>
@@ -27,9 +23,10 @@ public sealed class PasswordStrengthTests
     [Theory]
     [InlineData("123456", PasswordStrength.VeryWeak)]
     [InlineData("1qaz2wsx3edc4rfv", PasswordStrength.Weak)]
-    [InlineData("P@ssw0rd2024!", PasswordStrength.Fair)]
+    [InlineData("Kq7#mvB", PasswordStrength.Fair)]
+    [InlineData("Kq7#mvBzR", PasswordStrength.Good)]
     [InlineData("Tq9#bxW2!kR5@m", PasswordStrength.Strong)]
-    internal async Task AnalyzePasswordStrength_Password_IsRatedByZxcvbn(
+    internal async Task AnalyzePasswordStrength_Password_IsRatedByPassium(
         string password,
         PasswordStrength expected
     )
@@ -43,11 +40,11 @@ public sealed class PasswordStrengthTests
 
     [Fact]
     [SetCulture("es-ES")]
-    internal async Task AnalyzePasswordStrength_SpanishUi_RatesSpanishWordsWithTheSpanishDictionaries()
+    internal async Task AnalyzePasswordStrength_SpanishUi_RatesAsTheEnglishUiDoes()
     {
         await using var provider = TestHost.CreateProvider();
 
-        var strength = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength("desarrollador");
+        var strength = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength("1qaz2wsx3edc4rfv");
 
         Assert.Equal(PasswordStrength.Weak, strength);
     }
