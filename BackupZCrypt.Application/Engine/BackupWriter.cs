@@ -94,6 +94,7 @@ internal sealed class BackupWriter(
                 password,
                 masterSalt,
                 algorithms.KeyDerivationAlgorithm,
+                algorithms.KeyDerivationParameters,
                 algorithms.EncryptionAlgorithm
             );
 
@@ -388,6 +389,7 @@ internal sealed class BackupWriter(
                 new ManifestHeader(
                     backup.Preamble.Algorithm,
                     backup.Preamble.KeyDerivation,
+                    backup.Preamble.KeyDerivationParameters,
                     existingManifest.Header.Compression
                 ),
                 existingManifest.MasterSalt,

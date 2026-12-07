@@ -18,18 +18,20 @@ internal sealed class ArchiveCipherFactory(
 )
 {
     /// <summary>
-    /// Derives an archive's key schedule from its password and master salt, with sub-keys created
-    /// by the archive's cipher.
+    /// Derives an archive's key schedule from its password, master salt, and key derivation cost
+    /// parameters, with sub-keys created by the archive's cipher.
     /// </summary>
     /// <param name="password">The password as the user typed it.</param>
     /// <param name="masterSalt">The archive's master salt.</param>
     /// <param name="keyDerivation">The key derivation function the archive names.</param>
+    /// <param name="keyDerivationParameters">The cost parameters the archive records for its key derivation function.</param>
     /// <param name="encryption">The cipher the archive names.</param>
     /// <returns>The key schedule, owned and disposed of by the caller.</returns>
     internal ArchiveKeys DeriveKeys(
         string password,
         byte[] masterSalt,
         KeyDerivationAlgorithm keyDerivation,
+        KeyDerivationParameters keyDerivationParameters,
         EncryptionAlgorithm encryption
     )
     {
@@ -37,6 +39,7 @@ internal sealed class ArchiveCipherFactory(
             password,
             masterSalt,
             keyDerivationStrategies.Resolve(keyDerivation),
+            keyDerivationParameters,
             encryptionStrategies.Resolve(encryption)
         );
     }

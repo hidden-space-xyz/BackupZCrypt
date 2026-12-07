@@ -1,3 +1,4 @@
+using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Test.Common;
@@ -10,6 +11,19 @@ namespace BackupZCrypt.Test.Unit.Application.Settings;
 /// </summary>
 public sealed class BackupCreationSettingsTests
 {
+    [Fact]
+    internal void DefaultValue_PreselectsTheCipherRecommendedForThisComputerArgon2idAndNoCompression()
+    {
+        Assert.Equal(
+            new BackupCreationSettings(
+                RecommendedEncryption.ForThisComputer,
+                KeyDerivationAlgorithm.Argon2id,
+                CompressionMode.None
+            ),
+            BackupCreationSettings.DefaultValue
+        );
+    }
+
     [Fact]
     internal void RestrictedTo_EveryChoiceOffered_KeepsTheStoredChoices()
     {

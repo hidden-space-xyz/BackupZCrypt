@@ -148,7 +148,7 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned22BytePlaintextLayout(
+    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned34BytePlaintextLayout(
         string fixtureName
     )
     {
@@ -164,19 +164,20 @@ public sealed class OnDiskFormatTests
                     "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
-            () => Assert.Equal(2, raw[3]),
+            () => Assert.Equal(3, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
-            () => Assert.Equal(2, ManifestCodec.FormatVersion),
-            () => Assert.Equal(22, ManifestCodec.PreambleHeaderSize)
+            () => Assert.Equal(Convert.FromHexString("00000400"), raw[6..10]),
+            () => Assert.Equal(Convert.FromHexString("04000000"), raw[10..14]),
+            () => Assert.Equal(Convert.FromHexString("01000000"), raw[14..18]),
+            () => Assert.Equal(3, ManifestCodec.FormatVersion),
+            () => Assert.Equal(18, ManifestCodec.IdentificationSize),
+            () => Assert.Equal(34, ManifestCodec.PreambleHeaderSize)
         );
     }
 
     [Theory]
-    [InlineData(
-        KeyDerivationAlgorithm.Argon2id,
-        "ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a"
-    )]
+    [InlineData(KeyDerivationAlgorithm.Argon2id, OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex)]
     internal void DeriveKey_WithTheGoldenPasswordAndSalt_ReturnsThePinnedMasterKey(
         KeyDerivationAlgorithm algorithm,
         string expectedHex
@@ -188,50 +189,70 @@ public sealed class OnDiskFormatTests
         provider
             .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
             .Resolve(algorithm)
-            .DeriveKey(Password, OnDiskFormatFixtures.GoldenSalt, masterKey);
+            .DeriveKey(Password, OnDiskFormatFixtures.GoldenSalt, KeyDerivationPolicy.GetDefault(algorithm), masterKey);
 
         Assert.Equal(expectedHex, Convert.ToHexStringLower(masterKey));
     }
 
+    [Fact]
+    internal void KeyDerivationPolicy_KeepsTheCostsNewArchivesAreWrittenWithAndTheRangeThisVersionReads()
+    {
+        Assert.Multiple(
+            () => Assert.Equal(
+                new KeyDerivationParameters(256 * 1024, 4, 1),
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id)
+            ),
+            () => Assert.Equal(64 * 1024, KeyDerivationPolicy.Argon2idMinimumMemorySize),
+            () => Assert.Equal(2 * 1024 * 1024, KeyDerivationPolicy.Argon2idMaximumMemorySize),
+            () => Assert.Equal(1, KeyDerivationPolicy.Argon2idMinimumIterations),
+            () => Assert.Equal(16, KeyDerivationPolicy.Argon2idMaximumIterations)
+        );
+    }
+
     [Theory]
-    [InlineData("chunk-encryption", "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3")]
     [InlineData(
-        "manifest-encryption",
-        "8fabc80f713f55ab4e7e0ebd0f8b873462bc4b852e45f83ad62abe068b6a1af0"
+        EncryptionAlgorithm.Aegis256,
+        "BackupZCrypt/v3/aegis-256/chunk-encryption",
+        OnDiskFormatFixtures.GoldenAegis256ChunkEncryptionKeyHex
+    )]
+    [InlineData(
+        EncryptionAlgorithm.Aegis256,
+        "BackupZCrypt/v3/aegis-256/manifest-encryption",
+        "dac1f0ed16bd2e57535394e2dd12f465a59326c78f7930e78c6bbdb156657455"
+    )]
+    [InlineData(
+        EncryptionAlgorithm.XChaCha20Poly1305,
+        "BackupZCrypt/v3/xchacha20-poly1305/chunk-encryption",
+        OnDiskFormatFixtures.GoldenXChaCha20Poly1305ChunkEncryptionKeyHex
+    )]
+    [InlineData(
+        EncryptionAlgorithm.XChaCha20Poly1305,
+        "BackupZCrypt/v3/xchacha20-poly1305/manifest-encryption",
+        "47e78f684f22ad5d7af2fc05d18b8fc3ec76652fd2996b0997ada5a7e7e5cc27"
     )]
     internal void ExpandSubKey_FromThePinnedArgon2idMasterKey_ReturnsThePinnedSubKey(
+        EncryptionAlgorithm algorithm,
         string label,
         string expectedHex
     )
     {
-        Assert.Contains(label, OnDiskFormatFixtures.SubKeyLabels);
+        Assert.Contains((algorithm, label), OnDiskFormatFixtures.SubKeyLabels);
 
         using var provider = TestHost.CreateProvider();
-        var encryptionStrategies = provider.GetRequiredService<
-            IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
-        >();
-
-        Assert.All(
-            Enum.GetValues<EncryptionAlgorithm>(),
-            algorithm =>
-            {
-                var encryption = encryptionStrategies.Resolve(algorithm);
-                using var keys = ArchiveKeys.FromMasterKey(
-                    Convert.FromHexString("ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a"),
-                    encryption
-                );
-                using var pinned = TestKeys.Import(algorithm, Convert.FromHexString(expectedHex));
-
-                var subKey = label switch
-                {
-                    "chunk-encryption" => keys.ChunkEncryptionKey,
-                    "manifest-encryption" => keys.ManifestEncryptionKey,
-                    _ => throw new ArgumentOutOfRangeException(nameof(label)),
-                };
-
-                Assert.Equal(SealProbe(encryption, pinned), SealProbe(encryption, subKey));
-            }
+        var encryption = provider
+            .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            .Resolve(algorithm);
+        using var keys = ArchiveKeys.FromMasterKey(
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex),
+            encryption
         );
+        using var pinned = TestKeys.Import(algorithm, Convert.FromHexString(expectedHex));
+
+        var subKey = label.EndsWith("/chunk-encryption", StringComparison.Ordinal)
+            ? keys.ChunkEncryptionKey
+            : keys.ManifestEncryptionKey;
+
+        Assert.Equal(SealProbe(encryption, pinned), SealProbe(encryption, subKey));
     }
 
     [Theory]
@@ -247,7 +268,7 @@ public sealed class OnDiskFormatTests
         var nonce = OnDiskFormatFixtures.GoldenChunkNonce(algorithm);
         using var key = TestKeys.Import(
             algorithm,
-            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex)
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex(algorithm))
         );
 
         var content = ChunkCrypto.Open(
@@ -325,7 +346,7 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
             () => Assert.Equal(tagSize, EncryptionConstants.GetTagSize(algorithm)),
             () => Assert.Equal(nonceSize + tagSize, ChunkCrypto.GetSealOverhead(algorithm)),
-            () => Assert.Equal(22 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
+            () => Assert.Equal(34 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
         );
     }
 

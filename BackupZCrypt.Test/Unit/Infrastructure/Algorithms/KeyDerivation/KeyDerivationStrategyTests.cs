@@ -105,7 +105,7 @@ public sealed class KeyDerivationStrategyTests
         var key = Enumerable.Repeat((byte)0xAB, KeySizeBytes).ToArray();
 
         var error = Assert.Throws<CryptographicException>(
-            () => kdf.DeriveKey(null!, Salt, key)
+            () => kdf.DeriveKey(null!, Salt, KeyDerivationPolicy.GetDefault(algorithm), key)
         );
 
         Assert.Multiple(
@@ -114,17 +114,62 @@ public sealed class KeyDerivationStrategyTests
         );
     }
 
+    [Fact]
+    internal void DeriveKey_Argon2id_DependsOnTheMemoryAndIterationCosts()
+    {
+        var kdf = KdfFor(KeyDerivationAlgorithm.Argon2id);
+        KeyDerivationParameters cheapest = new(
+            KeyDerivationPolicy.Argon2idMinimumMemorySize,
+            KeyDerivationPolicy.Argon2idMinimumIterations,
+            KeyDerivationPolicy.Argon2idParallelism
+        );
+
+        var key = Derive(kdf, Password, Salt, cheapest);
+        var keyMoreMemory = Derive(kdf, Password, Salt, cheapest with { MemorySize = cheapest.MemorySize * 2 });
+        var keyMoreIterations = Derive(kdf, Password, Salt, cheapest with { Iterations = cheapest.Iterations + 1 });
+
+        Assert.Multiple(
+            () => Assert.NotEqual(key, keyMoreMemory),
+            () => Assert.NotEqual(key, keyMoreIterations),
+            () => Assert.NotEqual(keyMoreMemory, keyMoreIterations)
+        );
+    }
+
+    [Fact]
+    internal void DeriveKey_Argon2idWithMoreThanOneLane_ReportsACryptographicExceptionAndZeroesTheKey()
+    {
+        var kdf = KdfFor(KeyDerivationAlgorithm.Argon2id);
+        var key = Enumerable.Repeat((byte)0xAB, KeySizeBytes).ToArray();
+
+        _ = Assert.Throws<CryptographicException>(
+            () => kdf.DeriveKey(
+                Password,
+                Salt,
+                new KeyDerivationParameters(KeyDerivationPolicy.Argon2idMinimumMemorySize, 1, 2),
+                key
+            )
+        );
+
+        Assert.All(key, static b => Assert.Equal(0, b));
+    }
+
     /// <summary>
     /// Derives a key of the production master-key size into a new array.
     /// </summary>
     /// <param name="kdf">The strategy to derive with.</param>
     /// <param name="password">The password.</param>
     /// <param name="salt">The salt.</param>
+    /// <param name="parameters">The cost parameters, or the defaults of the function when <see langword="null"/>.</param>
     /// <returns>The derived key.</returns>
-    private static byte[] Derive(IKeyDerivationAlgorithmStrategy kdf, string password, byte[] salt)
+    private static byte[] Derive(
+        IKeyDerivationAlgorithmStrategy kdf,
+        string password,
+        byte[] salt,
+        KeyDerivationParameters? parameters = null
+    )
     {
         var key = new byte[KeySizeBytes];
-        kdf.DeriveKey(password, salt, key);
+        kdf.DeriveKey(password, salt, parameters ?? KeyDerivationPolicy.GetDefault(kdf.Id), key);
         return key;
     }
 }

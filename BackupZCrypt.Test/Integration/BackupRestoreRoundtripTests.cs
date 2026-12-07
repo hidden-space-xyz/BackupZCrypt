@@ -114,7 +114,7 @@ public sealed class BackupRestoreRoundtripTests
         await AssertArchiveRecordsAsync(
             provider,
             destination.Path,
-            new ManifestHeader(encryption, keyDerivation, compression)
+            new ManifestHeader(encryption, keyDerivation, KeyDerivationPolicy.GetDefault(keyDerivation), compression)
         );
 
         var restoreProgress = new RecordingProgress<BackupStatus>();
@@ -293,6 +293,7 @@ public sealed class BackupRestoreRoundtripTests
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
                 .Resolve(preamble.KeyDerivation),
+            preamble.KeyDerivationParameters,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
                 .Resolve(preamble.Algorithm)

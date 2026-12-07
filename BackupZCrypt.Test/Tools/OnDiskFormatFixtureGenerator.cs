@@ -76,12 +76,14 @@ public sealed class OnDiskFormatFixtureGenerator
         foreach (var kdf in algorithms)
         {
             var masterKey = new byte[EncryptionConstants.KeySize / 8];
-            keyDerivationStrategies.Resolve(kdf).DeriveKey(Password, salt, masterKey);
+            keyDerivationStrategies
+                .Resolve(kdf)
+                .DeriveKey(Password, salt, KeyDerivationPolicy.GetDefault(kdf), masterKey);
             TestContext.Current.TestOutputHelper?.WriteLine(
                 $"{kdf} master key: {Convert.ToHexStringLower(masterKey)}"
             );
 
-            foreach (var label in OnDiskFormatFixtures.SubKeyLabels)
+            foreach (var (_, label) in OnDiskFormatFixtures.SubKeyLabels)
             {
                 var subKey = new byte[EncryptionConstants.KeySize / 8];
                 HKDF.Expand(
@@ -116,7 +118,7 @@ public sealed class OnDiskFormatFixtureGenerator
             var nonce = OnDiskFormatFixtures.GoldenChunkNonce(algorithm);
             using var key = TestKeys.Import(
                 algorithm,
-                Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex)
+                Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex(algorithm))
             );
             var sealedContent = encryptionStrategies
                 .Resolve(algorithm)

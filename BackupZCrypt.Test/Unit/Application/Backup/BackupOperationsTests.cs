@@ -202,6 +202,7 @@ public sealed class BackupOperationsTests
                 == new ManifestHeader(
                     create.EncryptionAlgorithm,
                     create.KeyDerivationAlgorithm,
+                    KeyDerivationPolicy.GetDefault(create.KeyDerivationAlgorithm),
                     create.Compression
                 );
     }
@@ -900,6 +901,7 @@ public sealed class BackupOperationsTests
                 new ManifestHeader(
                     EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
+                    KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
                     CompressionMode.ZstdBest
                 ),
                 this.progress,

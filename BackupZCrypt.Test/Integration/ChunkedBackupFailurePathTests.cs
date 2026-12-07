@@ -91,6 +91,7 @@ public sealed class ChunkedBackupFailurePathTests
     private static readonly ManifestHeader Algorithms = new(
         EncryptionAlgorithm.Aegis256,
         KeyDerivationAlgorithm.Argon2id,
+        KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
         CompressionMode.None
     );
 

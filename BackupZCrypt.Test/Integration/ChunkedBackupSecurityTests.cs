@@ -81,7 +81,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         var rootsDir = Path.Join(restoreArea.Path, "roots");
@@ -200,8 +200,8 @@ public sealed class ChunkedBackupSecurityTests
             Password
         );
 
-        var chunkEncryptionKeyBytes = ExpandSubKey(masterKey, "chunk-encryption"u8);
-        var manifestKeyBytes = ExpandSubKey(masterKey, "manifest-encryption"u8);
+        var chunkEncryptionKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/chunk-encryption"u8);
+        var manifestKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8);
         using var chunkEncryptionKey = TestKeys.Import(preamble.Algorithm, chunkEncryptionKeyBytes);
         using var manifestKey = TestKeys.Import(preamble.Algorithm, manifestKeyBytes);
         using var masterKeyAsKey = TestKeys.Import(preamble.Algorithm, masterKey);
@@ -288,8 +288,16 @@ public sealed class ChunkedBackupSecurityTests
                 Password,
                 MessageCode.ManifestUnsupported
             ),
-            ("master salt bit-flipped", 9, (byte)(pristine[9] ^ 0xFF), Password, MessageCode.InvalidPassword),
-            ("manifest nonce bit-flipped", 28, (byte)(pristine[28] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            (
+                "key derivation memory cost raised within the accepted range",
+                8,
+                (byte)(pristine[8] + 1),
+                Password,
+                MessageCode.InvalidPassword
+            ),
+            ("key derivation lane count set to two", 14, 2, Password, MessageCode.ManifestUnsupported),
+            ("master salt bit-flipped", 21, (byte)(pristine[21] ^ 0xFF), Password, MessageCode.InvalidPassword),
+            ("manifest nonce bit-flipped", 40, (byte)(pristine[40] ^ 0xFF), Password, MessageCode.InvalidPassword),
             (
                 "ciphertext bit-flipped",
                 ciphertextOffset,
@@ -355,7 +363,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
         var entry = Assert.Single(manifest.Files);
         var chunk = Assert.Single(entry.Chunks);
 
@@ -521,7 +529,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         Assert.Equal(5000L, entry.TotalSize);
@@ -647,9 +655,9 @@ public sealed class ChunkedBackupSecurityTests
         provider
             .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
             .Resolve(preamble.KeyDerivation)
-            .DeriveKey(password, preamble.MasterSalt, masterKey);
+            .DeriveKey(password, preamble.MasterSalt, preamble.KeyDerivationParameters, masterKey);
 
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
         var manifest =
             manifestService.DecryptChunkManifest(preamble, manifestKey)
             ?? throw new InvalidOperationException("The manifest under test did not decrypt with the derived key.");
@@ -690,7 +698,7 @@ public sealed class ChunkedBackupSecurityTests
 
     /// <summary>
     /// Expands one purpose-bound sub-key from the master key exactly as the backup engine does, with
-    /// HKDF-Expand over SHA-256 and the label that names the sub-key's purpose.
+    /// HKDF-Expand over SHA-256 and the label that names the sub-key's cipher and purpose.
     /// </summary>
     /// <remarks>
     /// A case that reasons about sub-key separation must first anchor at least one of these keys against

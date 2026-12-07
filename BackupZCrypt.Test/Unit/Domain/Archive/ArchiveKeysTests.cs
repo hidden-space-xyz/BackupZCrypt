@@ -1,14 +1,16 @@
 using System.Security.Cryptography;
 
+using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
-/// Unit tests for <see cref="ArchiveKeys"/>: every purpose gets its own sub-key expanded from the
-/// password-derived master key, the same characters typed in any Unicode composition open the same
-/// archive, and no sub-key outlives the set or survives a failed expansion.
+/// Unit tests for <see cref="ArchiveKeys"/>: every purpose of every cipher gets its own sub-key
+/// expanded from the password-derived master key, the master key is derived at the cost the archive
+/// records, the same characters typed in any Unicode composition open the same archive, and no
+/// sub-key outlives the set or survives a failed expansion.
 /// </summary>
 public sealed class ArchiveKeysTests
 {
@@ -17,17 +19,28 @@ public sealed class ArchiveKeysTests
     /// </summary>
     private static readonly byte[] Salt = new byte[EncryptionConstants.SaltSize];
 
-    [Fact]
-    internal void Derive_ExpandsASubKeyForEveryPurposeFromTheMasterKeyOfThePassword()
-    {
-        RecordingKeyExpansionStrategy encryption = new();
+    /// <summary>
+    /// The cost parameters new Argon2id archives record.
+    /// </summary>
+    private static readonly KeyDerivationParameters Parameters =
+        KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id);
 
-        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), encryption);
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256, "aegis-256")]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, "xchacha20-poly1305")]
+    internal void Derive_ExpandsASubKeyForEveryPurposeOfTheCipherFromTheMasterKeyOfThePassword(
+        EncryptionAlgorithm algorithm,
+        string cipherLabel
+    )
+    {
+        RecordingKeyExpansionStrategy encryption = new(id: algorithm);
+
+        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption);
 
         var masterKey = RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8);
         Assert.Multiple(
             () => Assert.Equal(
-                ["chunk-encryption", "manifest-encryption"],
+                [$"BackupZCrypt/v3/{cipherLabel}/chunk-encryption", $"BackupZCrypt/v3/{cipherLabel}/manifest-encryption"],
                 encryption.Expansions.Select(static e => e.Context)
             ),
             () => Assert.All(encryption.Expansions, e => Assert.Equal(masterKey, e.MasterKey)),
@@ -37,13 +50,63 @@ public sealed class ArchiveKeysTests
     }
 
     [Fact]
+    internal void Derive_DerivesTheMasterKeyAtTheGivenCost()
+    {
+        RecordingKeyDerivationStrategy keyDerivation = new();
+        KeyDerivationParameters costlier = new(KeyDerivationPolicy.Argon2idMaximumMemorySize, 8, 1);
+
+        using var sut = ArchiveKeys.Derive("password", Salt, keyDerivation, costlier, new RecordingKeyExpansionStrategy());
+
+        Assert.Equal([costlier], keyDerivation.Parameters);
+    }
+
+    [Theory]
+    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4, 1)]
+    [InlineData(262144, KeyDerivationPolicy.Argon2idMaximumIterations + 1, 1)]
+    [InlineData(262144, 4, 2)]
+    internal void Derive_ParametersOutsideTheAcceptedRange_ThrowsBeforeDeriving(
+        int memorySize,
+        int iterations,
+        int parallelism
+    )
+    {
+        RecordingKeyDerivationStrategy keyDerivation = new();
+        RecordingKeyExpansionStrategy encryption = new();
+
+        _ = Assert.Throws<ArgumentOutOfRangeException>(
+            () => ArchiveKeys.Derive(
+                "password",
+                Salt,
+                keyDerivation,
+                new KeyDerivationParameters(memorySize, iterations, parallelism),
+                encryption
+            )
+        );
+
+        Assert.Multiple(
+            () => Assert.Empty(keyDerivation.Passwords),
+            () => Assert.Empty(encryption.Expansions)
+        );
+    }
+
+    [Fact]
+    internal void FromMasterKey_CipherWithoutALabel_Throws()
+    {
+        RecordingKeyExpansionStrategy encryption = new(id: (EncryptionAlgorithm)99);
+
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption));
+
+        Assert.Empty(encryption.Expansions);
+    }
+
+    [Fact]
     internal void Derive_ComposedAndDecomposedPasswords_DeriveFromTheSameComposedForm()
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
         RecordingKeyExpansionStrategy encryption = new();
 
-        using var composed = ArchiveKeys.Derive("café", Salt, keyDerivation, encryption);
-        using var decomposed = ArchiveKeys.Derive("café", Salt, keyDerivation, encryption);
+        using var composed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption);
+        using var decomposed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption);
 
         Assert.Multiple(
             () => Assert.Equal(["café", "café"], keyDerivation.Passwords),
@@ -56,7 +119,13 @@ public sealed class ArchiveKeysTests
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
 
-        using var sut = ArchiveKeys.Derive("broken\uD800", Salt, keyDerivation, new RecordingKeyExpansionStrategy());
+        using var sut = ArchiveKeys.Derive(
+            "broken\uD800",
+            Salt,
+            keyDerivation,
+            Parameters,
+            new RecordingKeyExpansionStrategy()
+        );
 
         Assert.Equal(["broken\uD800"], keyDerivation.Passwords);
     }
@@ -68,10 +137,10 @@ public sealed class ArchiveKeysTests
         RecordingKeyExpansionStrategy encryption = new();
 
         Assert.Multiple(
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, keyDerivation, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, keyDerivation, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, null!)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, keyDerivation, Parameters, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, keyDerivation, Parameters, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!, Parameters, encryption)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, Parameters, null!)),
             () => Assert.Throws<ArgumentNullException>(static () => ArchiveKeys.FromMasterKey(new byte[32], null!))
         );
     }
@@ -80,7 +149,7 @@ public sealed class ArchiveKeysTests
     internal void Dispose_DisposesOfEverySubKey()
     {
         RecordingKeyExpansionStrategy encryption = new();
-        var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), encryption);
+        var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption);
 
         sut.Dispose();
 

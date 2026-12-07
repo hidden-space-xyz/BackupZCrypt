@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -45,9 +46,9 @@ public sealed class ManifestServiceTests
     /// <summary>
     /// The number of leading unencrypted bytes a chunked manifest reserves for its preamble header:
     /// the three-byte signature, the format version, the algorithm byte, the key derivation byte,
-    /// and the master salt.
+    /// the three 32-bit key derivation cost parameters, and the master salt.
     /// </summary>
-    private const int PreambleHeaderLength = 6 + EncryptionConstants.SaltSize;
+    private const int PreambleHeaderLength = 18 + EncryptionConstants.SaltSize;
 
     /// <summary>
     /// The length of a file that could hold a manifest of any supported cipher, with a few bytes of
@@ -142,7 +143,12 @@ public sealed class ManifestServiceTests
         }
 
         return new ChunkManifestData(
-            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.None
+            ),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             files
         );
@@ -179,7 +185,7 @@ public sealed class ManifestServiceTests
         var associatedData = SignedManifest(PreambleHeaderLength);
         associatedData[4] = (byte)EncryptionAlgorithm.Aegis256;
         associatedData[5] = (byte)KeyDerivationAlgorithm.Argon2id;
-        preambleSalt.CopyTo(associatedData, 6);
+        preambleSalt.CopyTo(associatedData, 18);
 
         var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256));
         var ciphertext = encryptionStrategies
@@ -189,6 +195,7 @@ public sealed class ManifestServiceTests
         return new ManifestPreamble(
             EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
+            KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
             preambleSalt,
             nonce,
             ciphertext
@@ -256,7 +263,8 @@ public sealed class ManifestServiceTests
     }
 
     /// <summary>
-    /// Builds a zeroed buffer that opens with the manifest signature and the current format version.
+    /// Builds a zeroed buffer that opens with the manifest signature and the current format version,
+    /// followed, where the buffer has room for them, by the default Argon2id cost parameters.
     /// </summary>
     /// <param name="length">The length of the buffer.</param>
     /// <returns>The buffer.</returns>
@@ -265,6 +273,15 @@ public sealed class ManifestServiceTests
         var content = new byte[length];
         "BZC"u8.CopyTo(content);
         content[3] = ManifestCodec.FormatVersion;
+
+        if (length >= ManifestCodec.IdentificationSize)
+        {
+            var parameters = KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id);
+            BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(6), parameters.MemorySize);
+            BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(10), parameters.Iterations);
+            BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(14), parameters.Parallelism);
+        }
+
         return content;
     }
 
@@ -408,7 +425,12 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234567);
 
         ChunkManifestData original = new(
-            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.Zstd),
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.Zstd
+            ),
             masterSalt,
             [
                 new ChunkManifestFileEntry("z.txt", 0, [], modified),
@@ -484,7 +506,12 @@ public sealed class ManifestServiceTests
         var modified = new DateTime(2026, 5, 17, 8, 30, 15, DateTimeKind.Utc);
 
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.None
+            ),
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize)),
             [
                 new ChunkManifestFileEntry("empty.txt", 0, [], modified),
@@ -635,7 +662,12 @@ public sealed class ManifestServiceTests
         Assert.NotNull(manifest);
         Assert.Multiple(
             () => Assert.Equal(
-                new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.ZstdBest),
+                new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.ZstdBest
+            ),
                 manifest.Header
             ),
             () => Assert.Equal(Convert.ToBase64String(preambleSalt), manifest.MasterSalt),
@@ -700,9 +732,9 @@ public sealed class ManifestServiceTests
     }
 
     [Theory]
-    [InlineData("BZX", 2)]
-    [InlineData("BZC", 1)]
-    [InlineData("BZC", 3)]
+    [InlineData("BZX", 3)]
+    [InlineData("BZC", 2)]
+    [InlineData("BZC", 4)]
     internal async Task ReadChunkManifestPreambleAsync_ManifestOfAnotherFormat_ReturnsNull(string signature, int version)
     {
         await using var provider = TestHost.CreateProvider();
@@ -768,7 +800,12 @@ public sealed class ManifestServiceTests
         using var backup = new TempDir();
 
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aegis256, keyDerivation, compression),
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                keyDerivation,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                compression
+            ),
             masterSalt,
             []
         );
@@ -787,6 +824,69 @@ public sealed class ManifestServiceTests
             () => Assert.Contains(errors[0].Code, RejectionCodes),
             () => Assert.Empty(errors[0].Args),
             () => Assert.Empty(Directory.GetFiles(backup.Path))
+        );
+    }
+
+    [Fact]
+    internal async Task SaveChunkManifestAsync_KeyDerivationParametersOutsideTheAcceptedRange_ReportsUnsupportedAlgorithmAndWritesNothing()
+    {
+        await using var provider = TestHost.CreateProvider();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+
+        using var backup = new TempDir();
+
+        ChunkManifestData manifest = new(
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                new KeyDerivationParameters(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4, 1),
+                CompressionMode.None
+            ),
+            ValidMasterSalt,
+            []
+        );
+        using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
+
+        var errors = await manifestService.SaveChunkManifestAsync(
+            manifest,
+            backup.Path,
+            key,
+            EncryptionAlgorithm.Aegis256,
+            CancellationToken.None
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal([MessageCode.ManifestUnsupportedAlgorithm], errors.Select(static e => e.Code)),
+            () => Assert.Empty(Directory.GetFiles(backup.Path))
+        );
+    }
+
+    [Theory]
+    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4, 1)]
+    [InlineData(262144, 4, 2)]
+    [InlineData(-1, 4, 1)]
+    internal async Task ReadingAManifest_WhoseKeyDerivationParametersAreOutsideTheAcceptedRange_FindsItUnsupported(
+        int memorySize,
+        int iterations,
+        int parallelism
+    )
+    {
+        await using var provider = TestHost.CreateProvider();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+
+        using var backup = new TempDir();
+        var content = PlausibleManifest((byte)EncryptionAlgorithm.Aegis256);
+        BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(6), memorySize);
+        BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(10), iterations);
+        BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(14), parallelism);
+        _ = backup.WriteFile(BackupConstants.ManifestFileName, content);
+
+        var kind = await manifestService.DetectManifestKindAsync(backup.Path, CancellationToken.None);
+        var preamble = await manifestService.ReadChunkManifestPreambleAsync(backup.Path, CancellationToken.None);
+
+        Assert.Multiple(
+            () => Assert.Equal(ManifestKind.Unsupported, kind),
+            () => Assert.Null(preamble)
         );
     }
 

@@ -9,28 +9,12 @@ using PasswordBasedKeyDerivationAlgorithm = NSec.Cryptography.PasswordBasedKeyDe
 namespace BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Key-derivation strategy using the memory-hard Argon2id function (libsodium, through NSec), tuned
-/// with fixed memory, iteration, and parallelism cost parameters. The UTF-8 password bytes are
+/// Key-derivation strategy using the memory-hard Argon2id function (libsodium, through NSec), at the
+/// memory, iteration, and parallelism costs the archive records. The UTF-8 password bytes are
 /// cleared in a <see langword="finally"/> block, and the derived key is cleared if derivation fails.
 /// </summary>
 internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStrategy
 {
-    /// <summary>
-    /// The Argon2id memory cost in kibibytes (262144 KiB, or 256 MiB). A large working set is what
-    /// denies an attacker cheap massively parallel guessing on GPUs or custom hardware.
-    /// </summary>
-    private const long MemoryCost = 262144;
-
-    /// <summary>
-    /// The Argon2id time cost: the number of passes made over the memory block.
-    /// </summary>
-    private const long Iterations = 4;
-
-    /// <summary>
-    /// The number of Argon2id lanes. libsodium computes a single lane and accepts no other value.
-    /// </summary>
-    private const int Parallelism = 1;
-
     /// <summary>
     /// Gets the algorithm identifier (<see cref="KeyDerivationAlgorithm.Argon2id"/>) used to select this strategy.
     /// </summary>
@@ -41,9 +25,13 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
     /// </summary>
     /// <param name="password">The password to derive the key from.</param>
     /// <param name="salt">The salt that makes the derivation unique per backup.</param>
+    /// <param name="parameters">
+    /// The memory size in kibibytes, the number of passes, and the number of lanes, which libsodium
+    /// only accepts as one.
+    /// </param>
     /// <param name="key">The buffer that receives the derived key, as long as the key to derive.</param>
-    /// <exception cref="CryptographicException">Key derivation fails.</exception>
-    public void DeriveKey(string password, byte[] salt, Span<byte> key)
+    /// <exception cref="CryptographicException">Key derivation fails, or libsodium rejects the parameters.</exception>
+    public void DeriveKey(string password, byte[] salt, KeyDerivationParameters parameters, Span<byte> key)
     {
         byte[]? passwordBytes = null;
         var completed = false;
@@ -55,9 +43,9 @@ internal sealed class Argon2IdKeyDerivationStrategy : IKeyDerivationAlgorithmStr
                 .Argon2id(
                     new Argon2Parameters
                     {
-                        MemorySize = MemoryCost,
-                        NumberOfPasses = Iterations,
-                        DegreeOfParallelism = Parallelism,
+                        MemorySize = parameters.MemorySize,
+                        NumberOfPasses = parameters.Iterations,
+                        DegreeOfParallelism = parameters.Parallelism,
                     }
                 )
                 .DeriveBytes(passwordBytes, salt, key);

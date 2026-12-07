@@ -56,6 +56,7 @@ internal static class BackupArchive
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
                 .Resolve(preamble.KeyDerivation),
+            preamble.KeyDerivationParameters,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
                 .Resolve(preamble.Algorithm)

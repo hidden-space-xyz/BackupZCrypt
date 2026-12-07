@@ -21,6 +21,11 @@ internal sealed class RecordingKeyDerivationStrategy : IKeyDerivationAlgorithmSt
     public List<string> Passwords { get; } = [];
 
     /// <summary>
+    /// Gets the cost parameters of every derivation the strategy was asked for, in order.
+    /// </summary>
+    public List<KeyDerivationParameters> Parameters { get; } = [];
+
+    /// <summary>
     /// Returns the key the strategy derives from a password.
     /// </summary>
     /// <param name="password">The password.</param>
@@ -40,14 +45,16 @@ internal sealed class RecordingKeyDerivationStrategy : IKeyDerivationAlgorithmSt
     }
 
     /// <summary>
-    /// Records the password and writes the key derived from it.
+    /// Records the password and the cost parameters, and writes the key derived from the password.
     /// </summary>
     /// <param name="password">The password.</param>
     /// <param name="salt">The salt, which the stand-in ignores.</param>
+    /// <param name="parameters">The cost parameters, which the stand-in records but does not apply.</param>
     /// <param name="key">The buffer that receives the key.</param>
-    public void DeriveKey(string password, byte[] salt, Span<byte> key)
+    public void DeriveKey(string password, byte[] salt, KeyDerivationParameters parameters, Span<byte> key)
     {
         this.Passwords.Add(password);
+        this.Parameters.Add(parameters);
         KeyFor(password, key.Length).CopyTo(key);
     }
 }

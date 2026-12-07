@@ -144,6 +144,30 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
+    internal async Task GetOrCreateAsync_FileThatLeavesAChoiceOut_KeepsTheBuiltInDefaultForIt()
+    {
+        using var dir = new TempDir();
+        var service = new SettingsService(new FileOperationsService(), dir.Path);
+
+        var filePath = service.GetFilePath<BackupCreationSettings>();
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        await File.WriteAllTextAsync(
+            filePath,
+            "{ \"CompressionMode\": \"Zstd\" }",
+            TestContext.Current.CancellationToken
+        );
+
+        var settings = await service.GetOrCreateAsync<BackupCreationSettings>(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(
+            BackupCreationSettings.DefaultValue with { CompressionMode = CompressionMode.Zstd },
+            settings
+        );
+    }
+
+    [Fact]
     internal async Task GetOrCreateAsync_WhenBaseDirectoryMissing_CreatesTheTreeAndPersistsDefaults()
     {
         using var dir = new TempDir();

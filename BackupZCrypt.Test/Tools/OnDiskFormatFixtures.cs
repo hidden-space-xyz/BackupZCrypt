@@ -30,14 +30,16 @@ public sealed record class OnDiskFormatFixture(
 public static class OnDiskFormatFixtures
 {
     /// <summary>
-    /// The HKDF context labels that bind each sub-key to a single purpose, in the order the archive
-    /// key schedule derives them. These strings are part of the on-disk format: changing one makes every
-    /// existing archive undecryptable.
+    /// The HKDF context labels that bind each sub-key to one purpose of one cipher, for every cipher
+    /// in the order the archive key schedule derives them. These strings are part of the on-disk
+    /// format: changing one makes every existing archive undecryptable.
     /// </summary>
-    public static readonly string[] SubKeyLabels =
+    public static readonly (EncryptionAlgorithm Cipher, string Label)[] SubKeyLabels =
     [
-        "chunk-encryption",
-        "manifest-encryption",
+        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v3/aegis-256/chunk-encryption"),
+        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v3/aegis-256/manifest-encryption"),
+        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v3/xchacha20-poly1305/chunk-encryption"),
+        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v3/xchacha20-poly1305/manifest-encryption"),
     ];
 
     /// <summary>
@@ -86,27 +88,57 @@ public static class OnDiskFormatFixtures
         [.. Enumerable.Range(0, 16).Select(static i => (byte)i)];
 
     /// <summary>
-    /// The <c>chunk-encryption</c> sub-key expanded from the Argon2id master key derived over
-    /// <see cref="GoldenSalt"/>, which the golden stored chunk is sealed under.
+    /// The Argon2id master key derived from the fixture password over <see cref="GoldenSalt"/> at the
+    /// default cost parameters, which every golden sub-key is expanded from.
     /// </summary>
-    public const string GoldenChunkEncryptionKeyHex =
-        "7b13b5ea486c0c64ea96db304cd5bbf26b7b818073fb803da494e281215b31a3";
+    public const string GoldenArgon2idMasterKeyHex =
+        "ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a";
+
+    /// <summary>
+    /// The AEGIS-256 chunk encryption sub-key expanded from <see cref="GoldenArgon2idMasterKeyHex"/>,
+    /// which the golden AEGIS-256 stored chunk is sealed under.
+    /// </summary>
+    public const string GoldenAegis256ChunkEncryptionKeyHex =
+        "c7bd445434f15a220fed85c96d954ab2d46f6af19468ab777e130edf853d9823";
+
+    /// <summary>
+    /// The XChaCha20-Poly1305 chunk encryption sub-key expanded from
+    /// <see cref="GoldenArgon2idMasterKeyHex"/>, which the golden XChaCha20-Poly1305 stored chunk is
+    /// sealed under.
+    /// </summary>
+    public const string GoldenXChaCha20Poly1305ChunkEncryptionKeyHex =
+        "2cce94566e186aef7aad452de16b2bbe5f6a9c83e363cddb0ddf4458d891a0ff";
 
     /// <summary>
     /// The golden chunk as AEGIS-256 stores it: the cipher's <see cref="GoldenChunkNonce"/> followed by
-    /// <see cref="GoldenChunkContent"/> encrypted under <see cref="GoldenChunkEncryptionKeyHex"/> and
-    /// authenticated against its content hash. It pins the cipher's stored chunk layout: where the
+    /// <see cref="GoldenChunkContent"/> encrypted under <see cref="GoldenAegis256ChunkEncryptionKeyHex"/>
+    /// and authenticated against its content hash. It pins the cipher's stored chunk layout: where the
     /// nonce sits, how long the nonce and the tag are, and what the associated data is.
     /// </summary>
     public const string GoldenAegis256StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebff2938f78f8febc0ec4aa55fb9bb69fd735b341ee0f0424d7348bce7926b1e0523a5c06c8dea928c2d42f9284fe8a46fded97ed57ab46b94e66";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf3983761230e2495ef8d0e64c4697162591d0d4cf71caa9e1d77f7e9fcce5db0e10e523176b5628d7092301f6a495134948956fa06ef438b9ec";
 
     /// <summary>
-    /// The golden chunk as XChaCha20-Poly1305 stores it, built and pinning the same way as
+    /// The golden chunk as XChaCha20-Poly1305 stores it under
+    /// <see cref="GoldenXChaCha20Poly1305ChunkEncryptionKeyHex"/>, built and pinning the same way as
     /// <see cref="GoldenAegis256StoredChunkHex"/>.
     /// </summary>
     public const string GoldenXChaCha20Poly1305StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7816ae3246801e25b92e1ba9cacf2c7fd9d7ad3abfc00d6f866a18e287072a58fc4d93b4dd3e92f93be";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7f410b8590867bb47b2e0882317a85c5f163ba0eddb1f38546a72a254d39b2b139751551307f9b7bb4f";
+
+    /// <summary>
+    /// Gets the golden chunk encryption sub-key of a cipher.
+    /// </summary>
+    /// <param name="algorithm">The cipher.</param>
+    /// <returns>The sub-key as lowercase hexadecimal.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> has no golden sub-key.</exception>
+    public static string GoldenChunkEncryptionKeyHex(EncryptionAlgorithm algorithm) =>
+        algorithm switch
+        {
+            EncryptionAlgorithm.Aegis256 => GoldenAegis256ChunkEncryptionKeyHex,
+            EncryptionAlgorithm.XChaCha20Poly1305 => GoldenXChaCha20Poly1305ChunkEncryptionKeyHex,
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
+        };
 
     /// <summary>
     /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.

@@ -195,6 +195,7 @@ public sealed class BackupPreviewTests
             new ManifestHeader(
                 EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
                 CompressionMode.None
             ),
             new RecordingProgress<BackupStatus>(),

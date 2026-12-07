@@ -241,7 +241,10 @@ internal sealed class ManifestService(
 
             if (
                 !Enum.IsDefined(algorithm)
-                || !Enum.IsDefined(manifestData.Header.KeyDerivationAlgorithm)
+                || !KeyDerivationPolicy.IsAccepted(
+                    manifestData.Header.KeyDerivationAlgorithm,
+                    manifestData.Header.KeyDerivationParameters
+                )
                 || !Enum.IsDefined(manifestData.Header.Compression)
             )
             {

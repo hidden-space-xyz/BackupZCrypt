@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -6,10 +7,11 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Encodes and decodes the manifest file of an archive. The file is a 22-byte unencrypted preamble
+/// Encodes and decodes the manifest file of an archive. The file is a 34-byte unencrypted preamble
 /// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
-/// and the 16-byte master salt) that also serves as the AEAD associated data, followed by the nonce
-/// of the cipher the header names and the AEAD-encrypted JSON document.
+/// the key derivation cost parameters as three little-endian 32-bit integers, and the 16-byte master
+/// salt) that also serves as the AEAD associated data, followed by the nonce of the cipher the header
+/// names and the AEAD-encrypted JSON document.
 /// </summary>
 /// <remarks>
 /// This byte layout is the archive format, so it lives in one place, free of file-system access,
@@ -22,18 +24,20 @@ public static class ManifestCodec
     /// <summary>
     /// The version of the archive format this build writes and reads.
     /// </summary>
-    public const byte FormatVersion = 2;
+    public const byte FormatVersion = 3;
 
     /// <summary>
     /// The number of leading bytes that tell whether this version can open a manifest: the
-    /// signature, the format version, and the two algorithm identifiers.
+    /// signature, the format version, the two algorithm identifiers, and the key derivation cost
+    /// parameters.
     /// </summary>
-    public const int IdentificationSize = 6;
+    public const int IdentificationSize = KeyDerivationParametersOffset + (3 * sizeof(int));
 
     /// <summary>
     /// The size in bytes of the unencrypted preamble header that opens a manifest: the signature,
-    /// the format version, one encryption algorithm byte, one key derivation byte, and the 16-byte
-    /// master salt.
+    /// the format version, one encryption algorithm byte, one key derivation byte, the memory,
+    /// iteration, and parallelism costs of the key derivation as little-endian 32-bit integers, and
+    /// the 16-byte master salt.
     /// </summary>
     public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
 
@@ -64,13 +68,20 @@ public static class ManifestCodec
     private const int KeyDerivationOffset = 5;
 
     /// <summary>
+    /// The offset of the key derivation cost parameters: the memory size in kibibytes, the number of
+    /// iterations, and the degree of parallelism, each a little-endian 32-bit integer.
+    /// </summary>
+    private const int KeyDerivationParametersOffset = 6;
+
+    /// <summary>
     /// Gets the signature every manifest opens with: the ASCII letters <c>BZC</c>.
     /// </summary>
     private static ReadOnlySpan<byte> Signature => "BZC"u8;
 
     /// <summary>
     /// Determines whether this version can open the manifest that starts with the given bytes: it
-    /// carries the signature and <see cref="FormatVersion"/>, and names algorithms this version has.
+    /// carries the signature and <see cref="FormatVersion"/>, names algorithms this version has, and
+    /// records key derivation cost parameters <see cref="KeyDerivationPolicy"/> accepts.
     /// </summary>
     /// <param name="manifestStart">The first bytes of the manifest file.</param>
     /// <returns>
@@ -83,7 +94,10 @@ public static class ManifestCodec
             && manifestStart[..Signature.Length].SequenceEqual(Signature)
             && manifestStart[VersionOffset] == FormatVersion
             && Enum.IsDefined((EncryptionAlgorithm)manifestStart[AlgorithmOffset])
-            && Enum.IsDefined((KeyDerivationAlgorithm)manifestStart[KeyDerivationOffset]);
+            && KeyDerivationPolicy.IsAccepted(
+                (KeyDerivationAlgorithm)manifestStart[KeyDerivationOffset],
+                ReadKeyDerivationParameters(manifestStart)
+            );
     }
 
     /// <summary>
@@ -119,12 +133,14 @@ public static class ManifestCodec
 
     /// <summary>
     /// Parses the unencrypted preamble of a manifest file, validating the signature, the format
-    /// version, and the algorithm identifiers, and splits off the nonce of the cipher it names.
+    /// version, the algorithm identifiers, and the key derivation cost parameters, and splits off the
+    /// nonce of the cipher it names.
     /// </summary>
     /// <param name="manifestFile">The complete manifest file.</param>
     /// <returns>
     /// The parsed preamble, or <see langword="null"/> when the manifest is not written in the format
-    /// this version reads or names an algorithm this version does not have.
+    /// this version reads, names an algorithm this version does not have, or records key derivation
+    /// cost parameters outside the range this version accepts.
     /// </returns>
     /// <exception cref="InvalidDataException">
     /// The file is too short to hold a preamble, or the nonce of the cipher it names.
@@ -151,6 +167,7 @@ public static class ManifestCodec
         return new ManifestPreamble(
             algorithm,
             (KeyDerivationAlgorithm)manifestFile[KeyDerivationOffset],
+            ReadKeyDerivationParameters(manifestFile),
             manifestFile.Slice(IdentificationSize, EncryptionConstants.SaltSize).ToArray(),
             manifestFile[PreambleHeaderSize..payloadOffset].ToArray(),
             manifestFile[payloadOffset..].ToArray()
@@ -158,8 +175,9 @@ public static class ManifestCodec
     }
 
     /// <summary>
-    /// Decrypts a manifest payload and combines the document with the algorithms and master salt of
-    /// the preamble, which the ciphertext authenticates as associated data.
+    /// Decrypts a manifest payload and combines the document with the algorithms, key derivation cost
+    /// parameters, and master salt of the preamble, which the ciphertext authenticates as associated
+    /// data.
     /// </summary>
     /// <param name="preamble">The manifest preamble.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
@@ -180,7 +198,10 @@ public static class ManifestCodec
 
         try
         {
-            if (!Enum.IsDefined(preamble.Algorithm) || !Enum.IsDefined(preamble.KeyDerivation))
+            if (
+                !Enum.IsDefined(preamble.Algorithm)
+                || !KeyDerivationPolicy.IsAccepted(preamble.KeyDerivation, preamble.KeyDerivationParameters)
+            )
             {
                 return null;
             }
@@ -197,6 +218,7 @@ public static class ManifestCodec
             var associatedData = BuildPreambleHeader(
                 preamble.Algorithm,
                 preamble.KeyDerivation,
+                preamble.KeyDerivationParameters,
                 preamble.MasterSalt
             );
 
@@ -246,7 +268,10 @@ public static class ManifestCodec
     /// <returns>The complete manifest file.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="algorithm"/> is not a defined cipher, or the header names key derivation cost
+    /// parameters <see cref="KeyDerivationPolicy"/> does not accept.
+    /// </exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         byte[] masterSalt,
@@ -281,6 +306,7 @@ public static class ManifestCodec
             var preambleHeader = BuildPreambleHeader(
                 algorithm,
                 manifestData.Header.KeyDerivationAlgorithm,
+                manifestData.Header.KeyDerivationParameters,
                 masterSalt
             );
 
@@ -315,19 +341,33 @@ public static class ManifestCodec
     /// <summary>
     /// Builds the fixed-size preamble header that is stored unencrypted at the head of the manifest and also
     /// serves as the AEAD associated data, binding the ciphertext to the format version, the algorithms,
-    /// and the master salt.
+    /// the key derivation cost parameters, and the master salt.
     /// </summary>
     /// <param name="algorithm">The encryption algorithm the manifest is protected with.</param>
     /// <param name="keyDerivation">The key derivation algorithm used to derive the master key.</param>
+    /// <param name="keyDerivationParameters">The cost parameters the master key is derived with.</param>
     /// <param name="masterSalt">The 16-byte master salt.</param>
     /// <returns>The assembled preamble header.</returns>
     /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="KeyDerivationPolicy"/> does not accept <paramref name="keyDerivationParameters"/>.
+    /// </exception>
     private static byte[] BuildPreambleHeader(
         EncryptionAlgorithm algorithm,
         KeyDerivationAlgorithm keyDerivation,
+        KeyDerivationParameters keyDerivationParameters,
         byte[] masterSalt
     )
     {
+        if (!KeyDerivationPolicy.IsAccepted(keyDerivation, keyDerivationParameters))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(keyDerivationParameters),
+                keyDerivationParameters,
+                "The key derivation cost parameters are outside the range this version accepts."
+            );
+        }
+
         if (masterSalt.Length != EncryptionConstants.SaltSize)
         {
             throw new ArgumentException(
@@ -341,13 +381,39 @@ public static class ManifestCodec
         preambleHeader[VersionOffset] = FormatVersion;
         preambleHeader[AlgorithmOffset] = (byte)algorithm;
         preambleHeader[KeyDerivationOffset] = (byte)keyDerivation;
+
+        var parameters = preambleHeader.AsSpan(KeyDerivationParametersOffset);
+        BinaryPrimitives.WriteInt32LittleEndian(parameters, keyDerivationParameters.MemorySize);
+        BinaryPrimitives.WriteInt32LittleEndian(parameters[sizeof(int)..], keyDerivationParameters.Iterations);
+        BinaryPrimitives.WriteInt32LittleEndian(parameters[(2 * sizeof(int))..], keyDerivationParameters.Parallelism);
+
         masterSalt.CopyTo(preambleHeader, IdentificationSize);
         return preambleHeader;
     }
 
     /// <summary>
+    /// Reads the key derivation cost parameters from the identification bytes of a manifest.
+    /// </summary>
+    /// <param name="manifestStart">At least the first <see cref="IdentificationSize"/> bytes of the manifest.</param>
+    /// <returns>
+    /// The parameters as recorded; a value above <see cref="int.MaxValue"/> reads as negative, which
+    /// no key derivation function accepts.
+    /// </returns>
+    private static KeyDerivationParameters ReadKeyDerivationParameters(ReadOnlySpan<byte> manifestStart)
+    {
+        var parameters = manifestStart[KeyDerivationParametersOffset..IdentificationSize];
+
+        return new KeyDerivationParameters(
+            BinaryPrimitives.ReadInt32LittleEndian(parameters),
+            BinaryPrimitives.ReadInt32LittleEndian(parameters[sizeof(int)..]),
+            BinaryPrimitives.ReadInt32LittleEndian(parameters[(2 * sizeof(int))..])
+        );
+    }
+
+    /// <summary>
     /// Projects a deserialized manifest document into the in-memory manifest model used by the backup
-    /// engine, taking the algorithms and the master salt from the preamble.
+    /// engine, taking the algorithms, the key derivation cost parameters, and the master salt from the
+    /// preamble.
     /// </summary>
     /// <param name="preamble">The preamble the document was decrypted under.</param>
     /// <param name="document">The document deserialized from the decrypted manifest payload.</param>
@@ -359,7 +425,12 @@ public static class ManifestCodec
     )
     {
         return new ChunkManifestData(
-            new ManifestHeader(preamble.Algorithm, preamble.KeyDerivation, document.Compression),
+            new ManifestHeader(
+                preamble.Algorithm,
+                preamble.KeyDerivation,
+                preamble.KeyDerivationParameters,
+                document.Compression
+            ),
             Convert.ToBase64String(preamble.MasterSalt),
             document.Files.ConvertAll(static f => new ChunkManifestFileEntry(
                 f.OriginalPath,

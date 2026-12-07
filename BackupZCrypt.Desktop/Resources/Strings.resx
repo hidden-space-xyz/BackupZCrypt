@@ -385,19 +385,19 @@
     <value>AEGIS-256</value>
   </data>
   <data name="Aegis256Description" xml:space="preserve">
-    <value>A modern cipher built on the AES round function. Almost every current processor has dedicated AES instructions, which make it the fastest option, and its 256-bit nonces and authentication tags give it a wider security margin than AES-GCM. Choose it unless you have a specific reason to use another.</value>
+    <value>A modern cipher built on the AES round function. Almost every current processor has dedicated AES instructions, which make it the fastest option, and its 256-bit nonces and authentication tags give it a wider security margin than AES-GCM. It is the default on processors with those instructions; without them it is slow and not protected against timing attacks, so XChaCha20-Poly1305 is the default there.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
-    <value>Recommended (default). The fastest on almost any computer.</value>
+    <value>Recommended on processors with AES instructions, and the default on them. The fastest on almost any computer.</value>
   </data>
   <data name="XChaCha20Poly1305DisplayName" xml:space="preserve">
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>The extended-nonce variant of ChaCha20-Poly1305, the cipher used in TLS 1.3 and WireGuard. It is designed to be fast without help from the hardware, which makes it the best choice on older or low-power processors that lack AES instructions. On other computers, AEGIS-256 is usually faster.</value>
+    <value>The extended-nonce variant of ChaCha20-Poly1305, the cipher used in TLS 1.3 and WireGuard. It is designed to be fast without help from the hardware, which makes it the best choice, and the default, on older or low-power processors that lack AES instructions. On other computers, AEGIS-256 is usually faster.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
-    <value>Modern and fast, even without AES acceleration.</value>
+    <value>Modern and fast, even without AES acceleration. The default on processors without it.</value>
   </data>
   <data name="Argon2idDisplayName" xml:space="preserve">
     <value>Argon2id</value>

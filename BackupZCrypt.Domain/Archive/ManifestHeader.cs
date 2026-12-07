@@ -7,9 +7,11 @@ namespace BackupZCrypt.Domain.Archive;
 /// </summary>
 /// <param name="EncryptionAlgorithm">The encryption algorithm used for the backup.</param>
 /// <param name="KeyDerivationAlgorithm">The key derivation algorithm used for the backup.</param>
+/// <param name="KeyDerivationParameters">The cost parameters the master key is derived with.</param>
 /// <param name="Compression">The compression mode applied to the backup content.</param>
 public sealed record class ManifestHeader(
     EncryptionAlgorithm EncryptionAlgorithm,
     KeyDerivationAlgorithm KeyDerivationAlgorithm,
+    KeyDerivationParameters KeyDerivationParameters,
     CompressionMode Compression
 );

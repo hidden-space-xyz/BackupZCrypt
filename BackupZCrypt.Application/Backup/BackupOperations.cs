@@ -64,6 +64,7 @@ internal sealed class BackupOperations(
                     new ManifestHeader(
                         request.EncryptionAlgorithm,
                         request.KeyDerivationAlgorithm,
+                        KeyDerivationPolicy.GetDefault(request.KeyDerivationAlgorithm),
                         request.Compression
                     ),
                     sink,

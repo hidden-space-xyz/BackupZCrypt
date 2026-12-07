@@ -240,7 +240,13 @@ internal sealed class BackupBenchmarkService(
     )
     {
         var stopwatch = Stopwatch.StartNew();
-        var keys = ArchiveKeys.Derive(SamplePassword, salt, keyDerivationStrategy, encryptionStrategy);
+        var keys = ArchiveKeys.Derive(
+            SamplePassword,
+            salt,
+            keyDerivationStrategy,
+            KeyDerivationPolicy.GetDefault(keyDerivationStrategy.Id),
+            encryptionStrategy
+        );
         stopwatch.Stop();
         duration = stopwatch.Elapsed;
         return keys;

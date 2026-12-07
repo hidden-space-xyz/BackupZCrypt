@@ -10,11 +10,24 @@ namespace BackupZCrypt.Application.Settings;
 /// <param name="KeyDerivationAlgorithm">The key derivation algorithm preselected for new backups.</param>
 /// <param name="CompressionMode">The compression mode preselected for new backups.</param>
 public sealed record class BackupCreationSettings(
-    EncryptionAlgorithm EncryptionAlgorithm = EncryptionAlgorithm.Aegis256,
-    KeyDerivationAlgorithm KeyDerivationAlgorithm = KeyDerivationAlgorithm.Argon2id,
-    CompressionMode CompressionMode = CompressionMode.None
+    EncryptionAlgorithm EncryptionAlgorithm,
+    KeyDerivationAlgorithm KeyDerivationAlgorithm,
+    CompressionMode CompressionMode
 ) : ISettings<BackupCreationSettings>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BackupCreationSettings"/> class with the built-in
+    /// defaults: the cipher recommended for this computer's processor, Argon2id, and no compression.
+    /// </summary>
+    /// <remarks>
+    /// A settings file is deserialized through this constructor, so a choice the file leaves out
+    /// keeps its built-in default.
+    /// </remarks>
+    public BackupCreationSettings()
+        : this(RecommendedEncryption.ForThisComputer, KeyDerivationAlgorithm.Argon2id, CompressionMode.None)
+    {
+    }
+
     /// <summary>
     /// Gets the default settings used when none have been persisted.
     /// </summary>

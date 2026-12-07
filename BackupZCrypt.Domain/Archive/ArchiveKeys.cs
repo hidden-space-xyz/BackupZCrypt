@@ -7,8 +7,8 @@ namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
 /// The key schedule of an archive: the purpose-bound sub-keys expanded for chunk encryption and the
-/// manifest from the master key derived from the password and the master salt. Disposing the set
-/// wipes every key it holds.
+/// manifest from the master key derived from the password, the master salt, and the key derivation
+/// cost parameters. Disposing the set wipes every key it holds.
 /// </summary>
 /// <remarks>
 /// Every archive is keyed this way, so the sub-key labels, the HKDF-Expand over SHA-256 they are
@@ -23,6 +23,13 @@ public sealed class ArchiveKeys : IDisposable
     /// The length in bytes of the master key.
     /// </summary>
     private const int KeySizeBytes = EncryptionConstants.KeySize / 8;
+
+    /// <summary>
+    /// The prefix every sub-key label opens with: the application and the version of the key
+    /// schedule, so no other application or later key schedule that expands the same master key
+    /// arrives at the same sub-key.
+    /// </summary>
+    private const string SubKeyLabelPrefix = "BackupZCrypt/v3/";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArchiveKeys"/> class, taking ownership of every key.
@@ -57,13 +64,19 @@ public sealed class ArchiveKeys : IDisposable
     /// <param name="password">The password as the user typed it.</param>
     /// <param name="masterSalt">The master salt generated for or read from the archive.</param>
     /// <param name="keyDerivation">The strategy implementing the archive's key derivation function.</param>
+    /// <param name="parameters">The cost parameters the archive records for its key derivation function.</param>
     /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
     /// <returns>The derived key set, owned by the caller.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="KeyDerivationPolicy"/> does not accept <paramref name="parameters"/> for the
+    /// function, or the cipher is not a defined one.
+    /// </exception>
     public static ArchiveKeys Derive(
         string password,
         byte[] masterSalt,
         IKeyDerivationAlgorithmStrategy keyDerivation,
+        KeyDerivationParameters parameters,
         IEncryptionAlgorithmStrategy encryption
     )
     {
@@ -72,11 +85,20 @@ public sealed class ArchiveKeys : IDisposable
         ArgumentNullException.ThrowIfNull(keyDerivation);
         ArgumentNullException.ThrowIfNull(encryption);
 
+        if (!KeyDerivationPolicy.IsAccepted(keyDerivation.Id, parameters))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(parameters),
+                parameters,
+                "The key derivation cost parameters are outside the range this version accepts."
+            );
+        }
+
         Span<byte> masterKey = stackalloc byte[KeySizeBytes];
 
         try
         {
-            keyDerivation.DeriveKey(NormalizePassword(password), masterSalt, masterKey);
+            keyDerivation.DeriveKey(NormalizePassword(password), masterSalt, parameters, masterKey);
             return FromMasterKey(masterKey, encryption);
         }
         finally
@@ -90,24 +112,29 @@ public sealed class ArchiveKeys : IDisposable
     /// </summary>
     /// <remarks>
     /// Only the expand step is applied because the master key is already a full-length output of a
-    /// password-based KDF; the context label is what keeps each sub-key bound to one purpose and
-    /// independent of the others. A sub-key already expanded is disposed of if a later one fails, so
-    /// no key survives an error.
+    /// password-based KDF. The context label names the application, the version of the key schedule,
+    /// the cipher, and the purpose, as in <c>BackupZCrypt/v3/aegis-256/chunk-encryption</c>, which
+    /// keeps each sub-key bound to one purpose of one cipher and independent of the others. A sub-key
+    /// already expanded is disposed of if a later one fails, so no key survives an error.
     /// </remarks>
     /// <param name="masterKey">The master key, which stays owned by the caller.</param>
     /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
     /// <returns>The key set holding the sub-keys.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="encryption"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="masterKey"/> is too short to expand.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The cipher implements no defined algorithm.</exception>
     internal static ArchiveKeys FromMasterKey(ReadOnlySpan<byte> masterKey, IEncryptionAlgorithmStrategy encryption)
     {
         ArgumentNullException.ThrowIfNull(encryption);
 
-        var chunkEncryptionKey = encryption.ExpandKey(masterKey, "chunk-encryption"u8);
+        var chunkEncryptionKey = encryption.ExpandKey(masterKey, SubKeyLabel(encryption.Id, "chunk-encryption"));
 
         try
         {
-            return new ArchiveKeys(chunkEncryptionKey, encryption.ExpandKey(masterKey, "manifest-encryption"u8));
+            return new ArchiveKeys(
+                chunkEncryptionKey,
+                encryption.ExpandKey(masterKey, SubKeyLabel(encryption.Id, "manifest-encryption"))
+            );
         }
         catch
         {
@@ -134,6 +161,25 @@ public sealed class ArchiveKeys : IDisposable
     {
         this.ChunkEncryptionKey.Dispose();
         this.ManifestEncryptionKey.Dispose();
+    }
+
+    /// <summary>
+    /// Builds the HKDF context label of a sub-key.
+    /// </summary>
+    /// <param name="algorithm">The cipher the sub-key is for.</param>
+    /// <param name="purpose">What the sub-key encrypts.</param>
+    /// <returns>The UTF-8 label.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> is not a defined cipher.</exception>
+    private static byte[] SubKeyLabel(EncryptionAlgorithm algorithm, string purpose)
+    {
+        var cipher = algorithm switch
+        {
+            EncryptionAlgorithm.Aegis256 => "aegis-256",
+            EncryptionAlgorithm.XChaCha20Poly1305 => "xchacha20-poly1305",
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unknown encryption algorithm."),
+        };
+
+        return Encoding.UTF8.GetBytes(SubKeyLabelPrefix + cipher + "/" + purpose);
     }
 
     /// <summary>

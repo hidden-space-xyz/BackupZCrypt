@@ -40,17 +40,17 @@ internal sealed partial class CreateBackupViewModel(
     /// <summary>
     /// The encryption algorithm applied to the new backup, taken from the saved defaults.
     /// </summary>
-    private EncryptionAlgorithm encryptionAlgorithm = EncryptionAlgorithm.Aegis256;
+    private EncryptionAlgorithm encryptionAlgorithm = BackupCreationSettings.DefaultValue.EncryptionAlgorithm;
 
     /// <summary>
     /// The key-derivation algorithm used to turn the password into the master key, taken from the saved defaults.
     /// </summary>
-    private KeyDerivationAlgorithm keyDerivationAlgorithm = KeyDerivationAlgorithm.Argon2id;
+    private KeyDerivationAlgorithm keyDerivationAlgorithm = BackupCreationSettings.DefaultValue.KeyDerivationAlgorithm;
 
     /// <summary>
     /// The compression applied to chunks before they are encrypted, taken from the saved defaults.
     /// </summary>
-    private CompressionMode compressionMode = CompressionMode.None;
+    private CompressionMode compressionMode = BackupCreationSettings.DefaultValue.CompressionMode;
 
     /// <summary>
     /// Gets or sets the repeated password used to confirm the entry matches.

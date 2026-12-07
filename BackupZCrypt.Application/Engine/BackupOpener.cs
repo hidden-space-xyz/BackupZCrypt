@@ -70,6 +70,7 @@ internal sealed class BackupOpener(
             password,
             preamble.MasterSalt,
             preamble.KeyDerivation,
+            preamble.KeyDerivationParameters,
             preamble.Algorithm
         );
         ChunkManifestData? manifest = null;

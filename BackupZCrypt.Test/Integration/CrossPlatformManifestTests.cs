@@ -304,6 +304,6 @@ public sealed class CrossPlatformManifestTests
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
             .Resolve(preamble.Algorithm);
 
-        return ArchiveKeys.Derive(Password, preamble.MasterSalt, keyDerivation, encryption);
+        return ArchiveKeys.Derive(Password, preamble.MasterSalt, keyDerivation, preamble.KeyDerivationParameters, encryption);
     }
 }

@@ -11,12 +11,16 @@ namespace BackupZCrypt.Test.Common;
 /// and can be told to fail one expansion.
 /// </summary>
 /// <param name="failingExpansion">The zero-based expansion that throws, or <see langword="null"/> when none does.</param>
-internal sealed class RecordingKeyExpansionStrategy(int? failingExpansion = null) : IEncryptionAlgorithmStrategy
+/// <param name="id">The cipher the strategy stands in for.</param>
+internal sealed class RecordingKeyExpansionStrategy(
+    int? failingExpansion = null,
+    EncryptionAlgorithm id = EncryptionAlgorithm.Aegis256
+) : IEncryptionAlgorithmStrategy
 {
     /// <summary>
     /// Gets the cipher the strategy stands in for.
     /// </summary>
-    public EncryptionAlgorithm Id => EncryptionAlgorithm.Aegis256;
+    public EncryptionAlgorithm Id => id;
 
     /// <summary>
     /// Gets every expansion that succeeded: a copy of the master key, the context, and the key handed out.

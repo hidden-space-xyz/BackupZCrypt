@@ -48,6 +48,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     private static readonly ManifestHeader Algorithms = new(
         EncryptionAlgorithm.Aegis256,
         KeyDerivationAlgorithm.Argon2id,
+        KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
         CompressionMode.None
     );
 
@@ -860,6 +861,7 @@ public sealed class ChunkedBackupInjectedFaultTests
             provider
                 .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
                 .Resolve(preamble.KeyDerivation),
+            preamble.KeyDerivationParameters,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
                 .Resolve(preamble.Algorithm)

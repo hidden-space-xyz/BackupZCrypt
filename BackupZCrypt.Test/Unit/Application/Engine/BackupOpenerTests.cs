@@ -39,6 +39,7 @@ public sealed class BackupOpenerTests
     private static readonly ManifestPreamble Preamble = new(
         EncryptionAlgorithm.Aegis256,
         KeyDerivationAlgorithm.Argon2id,
+        KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
         new byte[EncryptionConstants.SaltSize],
         new byte[EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)],
         []
@@ -74,7 +75,12 @@ public sealed class BackupOpenerTests
     internal async Task Open_ManifestDecrypts_HandsTheKeyScheduleOverToTheOpenedBackup()
     {
         ChunkManifestData manifest = new(
-            new ManifestHeader(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None),
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.None
+            ),
             Convert.ToBase64String(Preamble.MasterSalt),
             []
         );
