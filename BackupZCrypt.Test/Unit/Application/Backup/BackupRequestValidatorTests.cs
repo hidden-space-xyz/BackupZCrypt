@@ -722,8 +722,8 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Theory]
-    [InlineData(1000, false)]
-    [InlineData(1001, true)]
+    [InlineData(256, false)]
+    [InlineData(257, true)]
     internal async Task AnalyzeErrors_PasswordLength_ReportsTooLongOnlyBeyondTheLimit(
         int length,
         bool expectTooLong

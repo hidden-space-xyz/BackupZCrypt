@@ -40,7 +40,7 @@ public sealed class CreateBackupViewModelTests
     /// A password of exactly the longest accepted length, so the pair of rules can be probed on both
     /// sides of the upper bound without either side restating the constant.
     /// </summary>
-    private static readonly string LongestAcceptedPassword = new('a', 1000);
+    private static readonly string LongestAcceptedPassword = new('a', 256);
 
     /// <summary>
     /// The password and confirmation pairs that probe every boundary of the duplicated rules:

@@ -21,5 +21,5 @@ public static class PasswordConstants
     /// The longest accepted password, in characters. The cap exists because the password is fed to a
     /// deliberately expensive key derivation function.
     /// </summary>
-    public const int MaxLength = 1000;
+    public const int MaxLength = 256;
 }

@@ -484,7 +484,7 @@
     <value>The password must be at least 8 characters long.</value>
   </data>
   <data name="PasswordTooLong" xml:space="preserve">
-    <value>The password is too long (maximum 1,000 characters).</value>
+    <value>The password is too long (maximum 256 characters).</value>
   </data>
   <data name="PasswordLeadingTrailingSpaces" xml:space="preserve">
     <value>The password must not start or end with a space.</value>
@@ -682,7 +682,7 @@
     <value>Use at least 8 characters.</value>
   </data>
   <data name="PasswordHintTooLong" xml:space="preserve">
-    <value>Use at most 1,000 characters.</value>
+    <value>Use at most 256 characters.</value>
   </data>
   <data name="PasswordHintSpaces" xml:space="preserve">
     <value>The password must not start or end with a space.</value>
