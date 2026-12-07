@@ -8,8 +8,8 @@ using PasswordStrength = BackupZCrypt.Application.Passwords.PasswordStrength;
 namespace BackupZCrypt.Infrastructure.Passwords;
 
 /// <summary>
-/// Rates password strength with Passium, taking the grade of the lower of its zxcvbn and Markov model
-/// estimates as the <see cref="PasswordStrength"/> rating.
+/// Rates password strength with Passium's zxcvbn estimator, which knows the common words and names of
+/// 23 languages, taking its grade as the <see cref="PasswordStrength"/> rating.
 /// </summary>
 internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstimator
 {
@@ -86,13 +86,13 @@ internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstima
     }
 
     /// <summary>
-    /// Rates a well-formed password with both of Passium's estimators.
+    /// Rates a well-formed password with Passium.
     /// </summary>
     /// <param name="password">The password, at most <see cref="MaxAnalyzedLength"/> characters.</param>
-    /// <returns>The rating of the lower estimate.</returns>
+    /// <returns>The rating of Passium's estimate.</returns>
     private static PasswordStrength Measure(ReadOnlySpan<char> password)
     {
-        return ToPasswordStrength(PasswordToolkit.MeasureStrength(password, AnalysisMethod.Both).Strength);
+        return ToPasswordStrength(PasswordToolkit.MeasureStrength(password).Strength);
     }
 
     /// <summary>

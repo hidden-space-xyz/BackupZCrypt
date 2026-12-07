@@ -11,7 +11,7 @@ namespace BackupZCrypt.Test.Unit.Infrastructure.Passwords;
 /// Unit tests for the Passium strength estimator, run against the real Passium library.
 /// </summary>
 /// <remarks>
-/// Passium's estimators are deterministic, so the ratings asserted here are exact. No password holds a
+/// Passium's estimator is deterministic, so the ratings asserted here are exact. No password holds a
 /// year, whose rating would drift with the current date. Unpaired surrogates are built in the test
 /// body, because theory data is serialized as UTF-8, which cannot carry them.
 /// </remarks>
@@ -46,6 +46,15 @@ public sealed class PassiumPasswordStrengthEstimatorTests
         Assert.Equal(expected, this.sut.Estimate(password));
     }
 
+    [Theory]
+    [InlineData("contraseña")]
+    [InlineData("desarrollador")]
+    [InlineData("Entwickler")]
+    internal void Estimate_CommonWordOfAnotherLanguage_IsWeak(string password)
+    {
+        Assert.Equal(PasswordStrength.Weak, this.sut.Estimate(password));
+    }
+
     [Fact]
     internal void Estimate_StrengthBeyondTheFirstCharacters_IsCounted()
     {
@@ -57,7 +66,7 @@ public sealed class PassiumPasswordStrengthEstimatorTests
     [Fact]
     internal void Estimate_PasswordLongerThanPassiumMeasures_IsRatedFromThePrefixAlone()
     {
-        var prefix = string.Concat(Enumerable.Repeat("password", 64));
+        var prefix = string.Concat(Enumerable.Repeat("password", 32));
 
         Assert.Multiple(
             () => Assert.Equal(PasswordToolkit.MaxLength, PassiumPasswordStrengthEstimator.MaxAnalyzedLength),
@@ -96,7 +105,7 @@ public sealed class PassiumPasswordStrengthEstimatorTests
         const string Pairs = "\U0001F409\U0001F525\U0001F3B8\U0001F335";
 
         Assert.Multiple(
-            () => Assert.Equal(PasswordStrength.Good, this.sut.Estimate(Pairs + "\uD83D")),
+            () => Assert.Equal(PasswordStrength.Weak, this.sut.Estimate(Pairs + "\uD83D")),
             () => Assert.Equal(PasswordStrength.VeryWeak, this.sut.Estimate(new string('�', Pairs.Length + 1)))
         );
     }

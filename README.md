@@ -41,7 +41,7 @@ a key that only your password can produce.**
 - **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
 - **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
-- **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium, keeping the lower of its zxcvbn and Markov model estimates, and warns you before using a weak one
+- **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
 - **🛡️ Integrity Verification** — Check that a backup is complete and undamaged without restoring it
 - **⏱️ Backup Time Estimator** — Benchmarks the selected algorithms on your own hardware
 - **🌐 Portable Archives** — A backup written on one operating system restores identically on the other two

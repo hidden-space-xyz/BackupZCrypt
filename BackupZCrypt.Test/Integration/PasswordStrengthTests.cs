@@ -7,7 +7,7 @@ namespace BackupZCrypt.Test.Integration;
 
 /// <summary>
 /// End-to-end tests of password strength as the application wires it: the password service rating
-/// passwords with the real Passium estimators.
+/// passwords with the real Passium estimator.
 /// </summary>
 public sealed class PasswordStrengthTests
 {
