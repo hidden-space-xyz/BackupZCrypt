@@ -172,51 +172,6 @@ public enum MessageCode
     UnexpectedErrorFormat = 35,
 
     /// <summary>
-    /// Tip suggesting the password be made longer.
-    /// </summary>
-    TipIncreaseLength = 44,
-
-    /// <summary>
-    /// Tip suggesting uppercase letters be added.
-    /// </summary>
-    TipAddUppercase = 45,
-
-    /// <summary>
-    /// Tip suggesting lowercase letters be added.
-    /// </summary>
-    TipAddLowercase = 46,
-
-    /// <summary>
-    /// Tip suggesting digits be added.
-    /// </summary>
-    TipAddDigits = 47,
-
-    /// <summary>
-    /// Tip suggesting symbols be added.
-    /// </summary>
-    TipAddSymbols = 48,
-
-    /// <summary>
-    /// Tip suggesting a greater variety of character classes.
-    /// </summary>
-    TipMoreVariety = 49,
-
-    /// <summary>
-    /// Tip suggesting predictable character sequences be avoided.
-    /// </summary>
-    TipAvoidSequences = 50,
-
-    /// <summary>
-    /// Tip suggesting repeated characters be reduced.
-    /// </summary>
-    TipReduceRepeats = 51,
-
-    /// <summary>
-    /// Tip suggesting recognizable years be avoided.
-    /// </summary>
-    TipAvoidYears = 52,
-
-    /// <summary>
     /// The source must be a directory rather than a single file.
     /// </summary>
     SourceMustBeDirectory = 53,
@@ -408,11 +363,6 @@ public enum MessageCode
     /// Reason detail: any other input/output error; formatted with the system's description.
     /// </summary>
     ReasonIoErrorFormat = 89,
-
-    /// <summary>
-    /// Tip suggesting common words and well-known passwords be avoided.
-    /// </summary>
-    TipAvoidCommonWords = 90,
 
     /// <summary>
     /// No manifest was found where verification expected the backup.

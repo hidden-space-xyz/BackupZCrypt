@@ -202,30 +202,21 @@ public sealed class CreateBackupViewModelTests
     internal void Password_WhenSetAndThenCleared_PublishesAndThenClearsTheStrengthFeedback()
     {
         var sut = CreateSut();
-        PasswordStrengthAnalysis analysis = new(
-            PasswordStrength.Weak,
-            22,
-            31.4,
-            [MessageCode.TipIncreaseLength]
-        );
         _ = this
             .passwordService.AnalyzePasswordStrength("weak-password")
-            .Returns(analysis);
+            .Returns(PasswordStrength.Weak);
 
         sut.Password = "weak-password";
         var hasStrength = sut.HasStrength;
-        var score = sut.StrengthScore;
-        var description = sut.StrengthDescription;
+        var strength = sut.Strength;
 
         sut.Password = string.Empty;
 
         Assert.Multiple(
             () => Assert.True(hasStrength),
-            () => Assert.Equal(22d, score),
-            () => Assert.Equal(PasswordStrengthFormatter.Format(analysis), description),
+            () => Assert.Equal(PasswordStrength.Weak, strength),
             () => Assert.False(sut.HasStrength),
-            () => Assert.Equal(0d, sut.StrengthScore),
-            () => Assert.Empty(sut.StrengthDescription)
+            () => _ = this.passwordService.DidNotReceive().AnalyzePasswordStrength(string.Empty)
         );
     }
 
@@ -545,7 +536,7 @@ public sealed class CreateBackupViewModelTests
             .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(BackupCreationSettings.DefaultValue);
         _ = this.passwordService.AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Good, 70, 72.5, []));
+            .Returns(PasswordStrength.Good);
 
         return new CreateBackupViewModel(
             this.operations,

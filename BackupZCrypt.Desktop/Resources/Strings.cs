@@ -463,8 +463,7 @@ internal static class Strings
     public static string ResultNoChanges => Get();
 
     /// <summary>
-    /// Gets the separator placed between the items of an inline list, such as a sample of paths or the
-    /// password suggestions.
+    /// Gets the separator placed between the items of an inline list, such as a sample of paths.
     /// </summary>
     public static string ListSeparator => Get();
 
@@ -472,12 +471,6 @@ internal static class Strings
     /// Gets the entry that closes an inline list when more items were left out.
     /// </summary>
     public static string ListMore => Get();
-
-    /// <summary>
-    /// Gets the separator placed between the parts of a one-line caption, such as the password-strength
-    /// caption.
-    /// </summary>
-    public static string CaptionSeparator => Get();
 
     /// <summary>
     /// Gets the message shown when the settings could not be written.
@@ -731,46 +724,6 @@ internal static class Strings
     public static string VerifyFailureTitle => Get();
 
     /// <summary>
-    /// Gets the strength label for a very weak password.
-    /// </summary>
-    public static string StrengthVeryWeak => Get();
-
-    /// <summary>
-    /// Gets the strength label for a weak password.
-    /// </summary>
-    public static string StrengthWeak => Get();
-
-    /// <summary>
-    /// Gets the strength label for a fair password.
-    /// </summary>
-    public static string StrengthFair => Get();
-
-    /// <summary>
-    /// Gets the strength label for a good password.
-    /// </summary>
-    public static string StrengthGood => Get();
-
-    /// <summary>
-    /// Gets the strength label for a strong password.
-    /// </summary>
-    public static string StrengthStrong => Get();
-
-    /// <summary>
-    /// Gets the format string for the estimated password entropy.
-    /// </summary>
-    public static string EntropyFormat => Get();
-
-    /// <summary>
-    /// Gets the format string that introduces the list of password improvement suggestions.
-    /// </summary>
-    public static string SuggestionsFormat => Get();
-
-    /// <summary>
-    /// Gets the positive confirmation that the password needs no improvement.
-    /// </summary>
-    public static string GoodJob => Get();
-
-    /// <summary>
     /// Resolves the resource entry named after the calling property for the current UI culture.
     /// </summary>
     /// <param name="name">The resource key, supplied automatically from the calling member's name.</param>
@@ -782,8 +735,7 @@ internal static class Strings
 
     /// <summary>
     /// Dynamically resolves a resource string by its key, used for <c>MessageCode</c>-keyed strings
-    /// looked up by enum member name by <c>MessageLocalizer</c>, including the password tips that
-    /// <c>PasswordStrengthFormatter</c> localizes through it.
+    /// looked up by enum member name by <c>MessageLocalizer</c>.
     /// </summary>
     /// <param name="key">The resource key, typically a <c>MessageCode</c> member name.</param>
     /// <returns>The localized string, or the key itself when no matching resource exists.</returns>

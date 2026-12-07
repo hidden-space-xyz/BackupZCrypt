@@ -7,11 +7,12 @@ namespace BackupZCrypt.Test.Integration;
 
 /// <summary>
 /// End-to-end tests of password strength as the application wires it: the password service rating
-/// the estimates of the real zxcvbn estimator.
+/// passwords with the real zxcvbn estimator.
 /// </summary>
 /// <remarks>
-/// Non-ASCII test data is written as a Unicode escape so the fixture stays pure ASCII on disk.
+/// The UI culture is pinned because it selects the dictionaries.
 /// </remarks>
+[SetCulture("en-US")]
 public sealed class PasswordStrengthTests
 {
     /// <summary>
@@ -24,73 +25,41 @@ public sealed class PasswordStrengthTests
         | PasswordGenerationOptions.IncludeSpecialCharacters;
 
     [Theory]
-    [InlineData("Summer2024!")]
-    [InlineData("P@ssw0rd2024!")]
-    [InlineData("Password123456789!")]
-    [InlineData("Qwertyuiop1234567890!")]
-    [InlineData("Barcelona2010!!")]
-    [InlineData("Liverpool1892!")]
-    [InlineData("Adm1n2024!")]
-    [InlineData("Contraseña2024!")]
-    [InlineData("BackupZCrypt2024!")]
-    [InlineData("1qaz2wsx3edc4rfv")]
-    [InlineData("!QAZ2wsx#EDC4rfv")]
-    [InlineData("Tr0ub4dor&3")]
-    [InlineData("te quiero mucho mi amor")]
-    [InlineData("i love my dog so much")]
-    [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")]
-    internal async Task AnalyzePasswordStrength_WellKnownPasswordPattern_DrawsTheWeakPasswordWarning(
-        string password
-    )
-    {
-        await using var provider = TestHost.CreateProvider();
-
-        var analysis = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength(password);
-
-        Assert.True(
-            analysis.Strength < PasswordStrength.Good,
-            $"{password} was rated {analysis.Strength} at {analysis.Entropy:0.0} bits."
-        );
-    }
-
-    [Fact]
-    internal async Task AnalyzePasswordStrength_FamousPassphrase_IsNotRatedStrong()
-    {
-        await using var provider = TestHost.CreateProvider();
-
-        var analysis = provider
-            .GetRequiredService<IPasswordService>()
-            .AnalyzePasswordStrength("correct horse battery staple");
-
-        Assert.True(analysis.Strength < PasswordStrength.Strong, $"Rated {analysis.Strength}.");
-    }
-
-    [Theory]
-    [InlineData("Tq9#bxW2!kR5@m", PasswordStrength.Good)]
-    [InlineData("Kq7#mvBzR2!wpX9a", PasswordStrength.Strong)]
-    internal async Task AnalyzePasswordStrength_RandomPassword_IsRatedByItsLength(
+    [InlineData("123456", PasswordStrength.VeryWeak)]
+    [InlineData("1qaz2wsx3edc4rfv", PasswordStrength.Weak)]
+    [InlineData("P@ssw0rd2024!", PasswordStrength.Fair)]
+    [InlineData("Tq9#bxW2!kR5@m", PasswordStrength.Strong)]
+    internal async Task AnalyzePasswordStrength_Password_IsRatedByZxcvbn(
         string password,
         PasswordStrength expected
     )
     {
         await using var provider = TestHost.CreateProvider();
 
-        var analysis = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength(password);
+        var strength = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength(password);
 
-        Assert.Equal(expected, analysis.Strength);
+        Assert.Equal(expected, strength);
     }
 
     [Fact]
-    internal async Task GeneratePassword_CreatePageLength_IsRatedStrongWithoutTips()
+    [SetCulture("es-ES")]
+    internal async Task AnalyzePasswordStrength_SpanishUi_RatesSpanishWordsWithTheSpanishDictionaries()
+    {
+        await using var provider = TestHost.CreateProvider();
+
+        var strength = provider.GetRequiredService<IPasswordService>().AnalyzePasswordStrength("desarrollador");
+
+        Assert.Equal(PasswordStrength.Weak, strength);
+    }
+
+    [Fact]
+    internal async Task GeneratePassword_CreatePageLength_IsRatedStrong()
     {
         await using var provider = TestHost.CreateProvider();
         var service = provider.GetRequiredService<IPasswordService>();
 
-        var analysis = service.AnalyzePasswordStrength(service.GeneratePassword(50, GeneratorOptions));
+        var strength = service.AnalyzePasswordStrength(service.GeneratePassword(50, GeneratorOptions));
 
-        Assert.Multiple(
-            () => Assert.Equal(PasswordStrength.Strong, analysis.Strength),
-            () => Assert.Empty(analysis.Tips)
-        );
+        Assert.Equal(PasswordStrength.Strong, strength);
     }
 }

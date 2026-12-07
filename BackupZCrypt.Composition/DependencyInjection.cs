@@ -78,7 +78,7 @@ public static class DependencyInjection
         _ = services.AddSingleton<IFileLockService, FileLockService>();
         _ = services.AddSingleton<ISystemStorageService, SystemStorageService>();
         _ = services.AddSingleton<ISettingsService, SettingsService>();
-        _ = services.AddSingleton<IPasswordGuessEstimator, ZxcvbnPasswordGuessEstimator>();
+        _ = services.AddSingleton<IPasswordStrengthEstimator, ZxcvbnPasswordStrengthEstimator>();
 
         _ = services.AddSingleton<ArchiveCipherFactory>();
         _ = services.AddSingleton<ChunkStore>();

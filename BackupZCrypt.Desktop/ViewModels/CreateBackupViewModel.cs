@@ -66,18 +66,6 @@ internal sealed partial class CreateBackupViewModel(
     public partial bool RevealPassword { get; set; }
 
     /// <summary>
-    /// Gets or sets the estimated strength score of the current password, shown by the strength meter.
-    /// </summary>
-    [ObservableProperty]
-    public partial double StrengthScore { get; set; }
-
-    /// <summary>
-    /// Gets or sets the human-readable description of the current password's strength.
-    /// </summary>
-    [ObservableProperty]
-    public partial string StrengthDescription { get; set; } = string.Empty;
-
-    /// <summary>
     /// Gets or sets the assessed strength of the current password.
     /// </summary>
     /// <remarks>
@@ -298,20 +286,12 @@ internal sealed partial class CreateBackupViewModel(
         UpdatePasswordMismatch();
         UpdatePasswordRuleHint(value);
 
-        if (string.IsNullOrEmpty(value))
+        HasStrength = !string.IsNullOrEmpty(value);
+
+        if (HasStrength)
         {
-            HasStrength = false;
-            StrengthScore = 0;
-            StrengthDescription = string.Empty;
-            return;
+            Strength = passwordService.AnalyzePasswordStrength(value);
         }
-
-        var analysis = passwordService.AnalyzePasswordStrength(value);
-
-        HasStrength = true;
-        StrengthScore = analysis.Score;
-        StrengthDescription = PasswordStrengthFormatter.Format(analysis);
-        Strength = analysis.Strength;
     }
 
     /// <summary>

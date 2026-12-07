@@ -1,32 +1,32 @@
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Rates the estimated strength of a password from weakest to strongest.
+/// Rates the strength of a password from weakest to strongest, matching zxcvbn's 0 to 4 score.
 /// </summary>
 public enum PasswordStrength
 {
     /// <summary>
-    /// Trivially guessable; offers almost no protection.
+    /// Too guessable: fewer than 10^3 guesses.
     /// </summary>
     VeryWeak = 0,
 
     /// <summary>
-    /// Easily guessable and not recommended.
+    /// Very guessable: fewer than 10^6 guesses.
     /// </summary>
     Weak = 1,
 
     /// <summary>
-    /// Marginal strength that could be improved.
+    /// Somewhat guessable: fewer than 10^8 guesses.
     /// </summary>
     Fair = 2,
 
     /// <summary>
-    /// Reasonably resistant to guessing.
+    /// Safely unguessable: fewer than 10^10 guesses.
     /// </summary>
     Good = 3,
 
     /// <summary>
-    /// Highly resistant to guessing.
+    /// Very unguessable: 10^10 guesses or more.
     /// </summary>
     Strong = 4,
 }

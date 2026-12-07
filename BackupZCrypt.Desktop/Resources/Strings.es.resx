@@ -540,57 +540,6 @@
   <data name="UnexpectedErrorFormat" xml:space="preserve">
     <value>Se produjo un error inesperado: {0}</value>
   </data>
-  <data name="StrengthVeryWeak" xml:space="preserve">
-    <value>Muy débil</value>
-  </data>
-  <data name="StrengthWeak" xml:space="preserve">
-    <value>Débil</value>
-  </data>
-  <data name="StrengthFair" xml:space="preserve">
-    <value>Regular</value>
-  </data>
-  <data name="StrengthGood" xml:space="preserve">
-    <value>Buena</value>
-  </data>
-  <data name="StrengthStrong" xml:space="preserve">
-    <value>Fuerte</value>
-  </data>
-  <data name="EntropyFormat" xml:space="preserve">
-    <value>Entropía: {0} bits</value>
-  </data>
-  <data name="SuggestionsFormat" xml:space="preserve">
-    <value>Sugerencias: {0}</value>
-  </data>
-  <data name="GoodJob" xml:space="preserve">
-    <value>¡Buen trabajo!</value>
-  </data>
-  <data name="TipIncreaseLength" xml:space="preserve">
-    <value>Hazla más larga (14 caracteres o más)</value>
-  </data>
-  <data name="TipAddUppercase" xml:space="preserve">
-    <value>Añade letras mayúsculas</value>
-  </data>
-  <data name="TipAddLowercase" xml:space="preserve">
-    <value>Añade letras minúsculas</value>
-  </data>
-  <data name="TipAddDigits" xml:space="preserve">
-    <value>Añade números</value>
-  </data>
-  <data name="TipAddSymbols" xml:space="preserve">
-    <value>Añade símbolos</value>
-  </data>
-  <data name="TipMoreVariety" xml:space="preserve">
-    <value>Usa más variedad de caracteres</value>
-  </data>
-  <data name="TipAvoidSequences" xml:space="preserve">
-    <value>Evita secuencias (p. ej. abc, 123, qwerty)</value>
-  </data>
-  <data name="TipReduceRepeats" xml:space="preserve">
-    <value>Evita caracteres y patrones repetidos</value>
-  </data>
-  <data name="TipAvoidYears" xml:space="preserve">
-    <value>Evita años</value>
-  </data>
   <data name="BenchmarkSection" xml:space="preserve">
     <value>Prueba de rendimiento</value>
   </data>
@@ -663,9 +612,6 @@
   <data name="ListMore" xml:space="preserve">
     <value>…</value>
   </data>
-  <data name="CaptionSeparator" xml:space="preserve">
-    <value> · </value>
-  </data>
   <data name="DetectPathNotFound" xml:space="preserve">
     <value>Esta carpeta no existe.</value>
   </data>
@@ -698,9 +644,6 @@
   </data>
   <data name="BenchmarkLargeFileFormat" xml:space="preserve">
     <value>Como un único archivo grande: ~{0} (~{1}/s)</value>
-  </data>
-  <data name="TipAvoidCommonWords" xml:space="preserve">
-    <value>Evita palabras comunes y contraseñas conocidas</value>
   </data>
   <data name="DestinationNotEmpty" xml:space="preserve">
     <value>La carpeta de destino ya contiene archivos que no forman parte de una copia. Elige una carpeta vacía o una que tenga una copia anterior para sustituirla. No se ha borrado nada.</value>

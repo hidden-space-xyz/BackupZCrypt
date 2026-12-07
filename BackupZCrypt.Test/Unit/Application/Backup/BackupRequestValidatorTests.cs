@@ -405,7 +405,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Weak, 20, 10, []));
+            .Returns(PasswordStrength.Weak);
 
         var request = ValidRequest(SourceDir, DestinationDir);
 
@@ -423,7 +423,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var request = ValidRequest(SourceDir, DestinationDir);
 
@@ -434,15 +434,13 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Theory]
-    [InlineData(PasswordStrength.VeryWeak, 10d, true)]
-    [InlineData(PasswordStrength.Weak, 30d, true)]
-    [InlineData(PasswordStrength.Fair, 50d, true)]
-    [InlineData(PasswordStrength.Fair, 62d, true)]
-    [InlineData(PasswordStrength.Good, 66d, false)]
-    [InlineData(PasswordStrength.Strong, 95d, false)]
-    internal async Task AnalyzeWarnings_WeakPasswordWarning_CutsAtTheGoodRatingNotAScore(
+    [InlineData(PasswordStrength.VeryWeak, true)]
+    [InlineData(PasswordStrength.Weak, true)]
+    [InlineData(PasswordStrength.Fair, true)]
+    [InlineData(PasswordStrength.Good, false)]
+    [InlineData(PasswordStrength.Strong, false)]
+    internal async Task AnalyzeWarnings_WeakPasswordWarning_CutsAtTheGoodRating(
         PasswordStrength strength,
-        double score,
         bool expectWarning
     )
     {
@@ -451,7 +449,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(strength, score, 10, []));
+            .Returns(strength);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -481,7 +479,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var request = ValidRequest(SourceDir, DestinationDir);
 
@@ -510,7 +508,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var request = ValidRequest(SourceDir, DestinationDir, operation: operation);
 
@@ -884,6 +882,9 @@ public sealed class BackupRequestValidatorTests
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("gone"));
+        _ = this.passwordService
+            .AnalyzePasswordStrength(Arg.Any<string>())
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -921,7 +922,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -942,7 +943,7 @@ public sealed class BackupRequestValidatorTests
     {
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Weak, 20, 10, []));
+            .Returns(PasswordStrength.Weak);
 
         var request = new CreateBackupRequest(
             sourceInvalid ? UnnormalizablePath() : SourceDir,
@@ -986,7 +987,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Weak, 20, 10, []));
+            .Returns(PasswordStrength.Weak);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -1029,7 +1030,7 @@ public sealed class BackupRequestValidatorTests
 
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Weak, 20, 10, []));
+            .Returns(PasswordStrength.Weak);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -1070,7 +1071,7 @@ public sealed class BackupRequestValidatorTests
             .Returns([new string('a', 32) + ".bzc"]);
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var request = ValidRequest(SourceDir, DestinationDir);
         var sut = this.CreateSut();
@@ -1163,7 +1164,7 @@ public sealed class BackupRequestValidatorTests
             );
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(ValidRequest(SourceDir, DestinationDir), TestContext.Current.CancellationToken);
@@ -1317,7 +1318,7 @@ public sealed class BackupRequestValidatorTests
             .Returns(_ => throw new UnauthorizedAccessException("denied"));
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Weak, 20, 10, []));
+            .Returns(PasswordStrength.Weak);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(ValidRequest(SourceDir, DestinationDir), TestContext.Current.CancellationToken);
@@ -1342,7 +1343,7 @@ public sealed class BackupRequestValidatorTests
             .Returns(Scan(composed, decomposed, outside));
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(
@@ -1394,7 +1395,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.systemStorage.GetDriveFormat(driveRoot).Returns(driveFormat);
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(ValidRequest(SourceDir, DestinationDir), TestContext.Current.CancellationToken);
@@ -1421,7 +1422,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.systemStorage.GetAvailableFreeSpace(driveRoot).Returns(long.MaxValue - 1);
         _ = this.passwordService
             .AnalyzePasswordStrength(Arg.Any<string>())
-            .Returns(new PasswordStrengthAnalysis(PasswordStrength.Strong, 95, 110, []));
+            .Returns(PasswordStrength.Strong);
 
         var warnings = await this.CreateSut()
             .AnalyzeWarningsAsync(ValidRequest(SourceDir, DestinationDir), TestContext.Current.CancellationToken);

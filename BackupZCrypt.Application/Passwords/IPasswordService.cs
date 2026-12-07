@@ -1,16 +1,17 @@
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Analyzes password strength and generates random passwords from configurable character sets.
+/// Rates password strength and generates random passwords from configurable character sets.
 /// </summary>
 public interface IPasswordService
 {
     /// <summary>
-    /// Evaluates a password's entropy and strength, returning a score and improvement tips.
+    /// Rates how hard a password would be to guess.
     /// </summary>
-    /// <param name="password">The password to analyze.</param>
-    /// <returns>An analysis containing the strength rating, score, entropy, and localizable tips.</returns>
-    public PasswordStrengthAnalysis AnalyzePasswordStrength(string password);
+    /// <param name="password">The password to rate.</param>
+    /// <returns>The strength rating.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="password"/> is <see langword="null"/>.</exception>
+    public PasswordStrength AnalyzePasswordStrength(string password);
 
     /// <summary>
     /// Generates a cryptographically random password of the requested length.

@@ -1,4 +1,3 @@
-using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Passwords;
 
 using NSubstitute;
@@ -9,11 +8,8 @@ namespace BackupZCrypt.Test.Unit.Application.Passwords;
 /// Unit tests for the password service's strength rating and password generation.
 /// </summary>
 /// <remarks>
-/// The guess estimator is substituted, so these tests pin how an estimate becomes a rating, a score,
-/// and tips; what zxcvbn estimates for real passwords is covered by the estimator's own tests and by
-/// the integration tests. Non-ASCII test data is written as a Unicode escape rather than as a literal
-/// character, so the fixture stays pure ASCII on disk and cannot be broken by a checkout or a build
-/// that guesses the source encoding wrong.
+/// The strength estimator is substituted; what zxcvbn rates real passwords is covered by the
+/// estimator's own tests and by the integration tests.
 /// </remarks>
 public sealed class PasswordServiceTests
 {
@@ -23,18 +19,6 @@ public sealed class PasswordServiceTests
     /// ten of the eighty-eight symbols, so the odds of it never being drawn are about one in thirty billion.
     /// </summary>
     private const int CompositionSampleLength = 200;
-
-    /// <summary>
-    /// A password long enough and varied enough to earn no length or character-class tip, and free of
-    /// any year, so every tip it receives comes from the estimated patterns.
-    /// </summary>
-    private const string RichPassword = "Kq7#mvBzR2!wpX9a";
-
-    /// <summary>
-    /// The estimate the substituted estimator returns unless a test sets another: a
-    /// <see cref="PasswordStrength.Fair"/> password with no pattern.
-    /// </summary>
-    private const double DefaultGuessesLog10 = 12.0;
 
     /// <summary>
     /// The alphabet each character-class option is expected to contribute to a generated password. Driving
@@ -50,9 +34,9 @@ public sealed class PasswordServiceTests
     };
 
     /// <summary>
-    /// The substituted guess estimator the service rates passwords with.
+    /// The substituted strength estimator the service rates passwords with.
     /// </summary>
-    private readonly IPasswordGuessEstimator estimator = Substitute.For<IPasswordGuessEstimator>();
+    private readonly IPasswordStrengthEstimator estimator = Substitute.For<IPasswordStrengthEstimator>();
 
     /// <summary>
     /// The password service under test, built over <see cref="estimator"/>.
@@ -60,267 +44,24 @@ public sealed class PasswordServiceTests
     private readonly PasswordService sut;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PasswordServiceTests"/> class, with an estimator
-    /// that reports <see cref="DefaultGuessesLog10"/> and no pattern for every password.
+    /// Initializes a new instance of the <see cref="PasswordServiceTests"/> class.
     /// </summary>
     public PasswordServiceTests()
     {
         this.sut = new PasswordService(this.estimator);
-        this.Estimating(DefaultGuessesLog10);
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData(" \t  ")]
-    internal void AnalyzePasswordStrength_NullEmptyOrWhitespace_IsVeryWeakWithoutAskingTheEstimator(
-        string? password
-    )
+    [InlineData(PasswordStrength.VeryWeak)]
+    [InlineData(PasswordStrength.Weak)]
+    [InlineData(PasswordStrength.Fair)]
+    [InlineData(PasswordStrength.Good)]
+    [InlineData(PasswordStrength.Strong)]
+    internal void AnalyzePasswordStrength_ReturnsTheEstimatorsRatingForTheExactPassword(PasswordStrength strength)
     {
-        var analysis = this.sut.AnalyzePasswordStrength(password!);
+        _ = this.estimator.Estimate(" Kq7 mvB\t").Returns(strength);
 
-        Assert.Multiple(
-            () => Assert.Equal(PasswordStrength.VeryWeak, analysis.Strength),
-            () => Assert.Equal(0d, analysis.Score),
-            () => Assert.Equal(0d, analysis.Entropy),
-            () => Assert.Empty(analysis.Tips),
-            () => Assert.Empty(this.estimator.ReceivedCalls())
-        );
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_SurroundingWhitespace_IsTrimmedBeforeTheEstimate()
-    {
-        _ = this.sut.AnalyzePasswordStrength("  Kq7 mvB\t");
-
-        _ = this.estimator.Received(1).Estimate("Kq7 mvB");
-    }
-
-    [Theory]
-    [InlineData(0.0, PasswordStrength.VeryWeak)]
-    [InlineData(5.99, PasswordStrength.VeryWeak)]
-    [InlineData(6.0, PasswordStrength.Weak)]
-    [InlineData(9.99, PasswordStrength.Weak)]
-    [InlineData(10.0, PasswordStrength.Fair)]
-    [InlineData(13.99, PasswordStrength.Fair)]
-    [InlineData(14.0, PasswordStrength.Good)]
-    [InlineData(15.99, PasswordStrength.Good)]
-    [InlineData(16.0, PasswordStrength.Strong)]
-    [InlineData(64.0, PasswordStrength.Strong)]
-    internal void AnalyzePasswordStrength_EstimatedGuesses_SetTheRating(
-        double guessesLog10,
-        PasswordStrength expected
-    )
-    {
-        this.Estimating(guessesLog10);
-
-        Assert.Equal(expected, this.sut.AnalyzePasswordStrength(RichPassword).Strength);
-    }
-
-    [Theory]
-    [InlineData(0.0, 0.0)]
-    [InlineData(7.0, 35.0)]
-    [InlineData(12.3456, 61.73)]
-    [InlineData(20.0, 100.0)]
-    [InlineData(51.5, 100.0)]
-    internal void AnalyzePasswordStrength_EstimatedGuesses_ScaleTheScoreUpToItsCeiling(
-        double guessesLog10,
-        double expectedScore
-    )
-    {
-        this.Estimating(guessesLog10);
-
-        Assert.Equal(expectedScore, this.sut.AnalyzePasswordStrength(RichPassword).Score, 1e-9);
-    }
-
-    [Theory]
-    [InlineData(1.0)]
-    [InlineData(12.0)]
-    [InlineData(51.5)]
-    internal void AnalyzePasswordStrength_EstimatedGuesses_AreReportedAsBitsOfEntropy(double guessesLog10)
-    {
-        this.Estimating(guessesLog10);
-
-        Assert.Equal(
-            Math.Log2(Math.Pow(10, guessesLog10)),
-            this.sut.AnalyzePasswordStrength(RichPassword).Entropy,
-            1e-9
-        );
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_NegativeEstimate_IsTreatedAsASingleGuess()
-    {
-        this.Estimating(-3.0);
-
-        var analysis = this.sut.AnalyzePasswordStrength(RichPassword);
-
-        Assert.Multiple(
-            () => Assert.Equal(PasswordStrength.VeryWeak, analysis.Strength),
-            () => Assert.Equal(0d, analysis.Score),
-            () => Assert.Equal(0d, analysis.Entropy)
-        );
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_StrongPassword_GetsNoTipsEvenWithPatternsAndFewClasses()
-    {
-        this.Estimating(16.0, PasswordPatterns.CommonWord | PasswordPatterns.Date);
-
-        Assert.Empty(this.sut.AnalyzePasswordStrength("abc 1999").Tips);
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_GoodPasswordWithoutPatterns_GetsNoTips()
-    {
-        this.Estimating(15.0);
-
-        Assert.Empty(this.sut.AnalyzePasswordStrength(RichPassword).Tips);
-    }
-
-    [Theory]
-    [InlineData(PasswordPatterns.CommonWord, MessageCode.TipAvoidCommonWords)]
-    [InlineData(PasswordPatterns.Sequence, MessageCode.TipAvoidSequences)]
-    [InlineData(PasswordPatterns.KeyboardPattern, MessageCode.TipAvoidSequences)]
-    [InlineData(PasswordPatterns.Repetition, MessageCode.TipReduceRepeats)]
-    [InlineData(PasswordPatterns.Date, MessageCode.TipAvoidYears)]
-    internal void AnalyzePasswordStrength_EstimatedPattern_GetsItsTip(PasswordPatterns pattern, MessageCode tip)
-    {
-        this.Estimating(DefaultGuessesLog10, pattern);
-
-        Assert.Equal([tip], this.sut.AnalyzePasswordStrength(RichPassword).Tips);
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_SequenceAndKeyboardPattern_ShareOneTip()
-    {
-        this.Estimating(DefaultGuessesLog10, PasswordPatterns.Sequence | PasswordPatterns.KeyboardPattern);
-
-        Assert.Equal([MessageCode.TipAvoidSequences], this.sut.AnalyzePasswordStrength(RichPassword).Tips);
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_ShortCommonWord_PutsThePatternTipsBeforeLengthAndClassTips()
-    {
-        this.Estimating(1.0, PasswordPatterns.CommonWord | PasswordPatterns.Repetition);
-
-        var tips = this.sut.AnalyzePasswordStrength("password").Tips;
-
-        Assert.Equal(
-            [
-                MessageCode.TipAvoidCommonWords,
-                MessageCode.TipReduceRepeats,
-                MessageCode.TipIncreaseLength,
-                MessageCode.TipAddUppercase,
-                MessageCode.TipAddDigits,
-                MessageCode.TipAddSymbols,
-                MessageCode.TipMoreVariety,
-            ],
-            tips
-        );
-    }
-
-    [Theory]
-    [InlineData("Kq7#mvBzR2!wp")]
-    [InlineData("Kq7#mvBzR2!w")]
-    internal void AnalyzePasswordStrength_ShorterThanFourteenCharacters_IsAdvisedToGrow(string password)
-    {
-        Assert.Contains(MessageCode.TipIncreaseLength, this.sut.AnalyzePasswordStrength(password).Tips);
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_FourteenCharacters_IsNotAdvisedToGrow()
-    {
-        Assert.DoesNotContain(
-            MessageCode.TipIncreaseLength,
-            this.sut.AnalyzePasswordStrength("Kq7#mvBzR2!wpX").Tips
-        );
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_OnlySymbols_AsksForEveryOtherClass()
-    {
-        var tips = this.sut.AnalyzePasswordStrength("~~~~~~~~").Tips;
-
-        Assert.Multiple(
-            () => Assert.Contains(MessageCode.TipAddUppercase, tips),
-            () => Assert.Contains(MessageCode.TipAddLowercase, tips),
-            () => Assert.Contains(MessageCode.TipAddDigits, tips),
-            () => Assert.DoesNotContain(MessageCode.TipAddSymbols, tips)
-        );
-    }
-
-    [Theory]
-    [InlineData("Kq7mvBzR2wpX9`")]
-    [InlineData("Kq7mvBzR2wpX9~")]
-    [InlineData("Kq7mvB zR2wpX9")]
-    internal void AnalyzePasswordStrength_BacktickTildeOrSpace_CountAsSymbols(string password)
-    {
-        Assert.DoesNotContain(MessageCode.TipAddSymbols, this.sut.AnalyzePasswordStrength(password).Tips);
-    }
-
-    [Theory]
-    [InlineData("Kq7mvBé", false)]
-    [InlineData("Kq7mvBx", true)]
-    [InlineData("kq7mvbxé", true)]
-    internal void AnalyzePasswordStrength_NonAsciiCharacter_CountsAsAClassOfItsOwn(
-        string password,
-        bool expectsMoreVariety
-    )
-    {
-        var tips = this.sut.AnalyzePasswordStrength(password).Tips;
-
-        Assert.Equal(expectsMoreVariety, tips.Contains(MessageCode.TipMoreVariety));
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_SixteenCharactersOfFewClasses_IsNotAskedForMoreVariety()
-    {
-        Assert.DoesNotContain(
-            MessageCode.TipMoreVariety,
-            this.sut.AnalyzePasswordStrength("kqmvbzrwpxagtnhd").Tips
-        );
-    }
-
-    [Theory]
-    [InlineData("Summer2024!")]
-    [InlineData("Summer 2024!")]
-    [InlineData("x1999y")]
-    internal void AnalyzePasswordStrength_YearGluedToLetters_IsStillDetected(string password)
-    {
-        Assert.Contains(MessageCode.TipAvoidYears, this.sut.AnalyzePasswordStrength(password).Tips);
-    }
-
-    [Theory]
-    [InlineData("1999summer!")]
-    [InlineData("Summer!2024")]
-    [InlineData("2024")]
-    internal void AnalyzePasswordStrength_YearAtEitherEnd_IsStillDetected(string password)
-    {
-        Assert.Contains(MessageCode.TipAvoidYears, this.sut.AnalyzePasswordStrength(password).Tips);
-    }
-
-    [Theory]
-    [InlineData("Ab#120245xyQ")]
-    [InlineData("Ab#19999xyQ")]
-    [InlineData("Ab#199xyQ")]
-    [InlineData("Ab#1234xyQ")]
-    [InlineData("Ab#2199xyQ")]
-    [InlineData("Ab#1899xyQ")]
-    internal void AnalyzePasswordStrength_NumberThatIsNotAFourDigitYear_IsNotMistakenForAYear(string password)
-    {
-        Assert.DoesNotContain(MessageCode.TipAvoidYears, this.sut.AnalyzePasswordStrength(password).Tips);
-    }
-
-    [Fact]
-    internal void AnalyzePasswordStrength_YearAndEstimatedDate_GiveTheTipOnce()
-    {
-        this.Estimating(DefaultGuessesLog10, PasswordPatterns.Date);
-
-        var tips = this.sut.AnalyzePasswordStrength("Kq7#mvBzR2!w1984").Tips;
-
-        Assert.Single(tips, MessageCode.TipAvoidYears);
+        Assert.Equal(strength, this.sut.AnalyzePasswordStrength(" Kq7 mvB\t"));
     }
 
     [Fact]
@@ -441,16 +182,5 @@ public sealed class PasswordServiceTests
             .Append(PasswordGenerationOptions.ExcludeSimilarCharacters);
 
         Assert.Equivalent(accountedFor, Enum.GetValues<PasswordGenerationOptions>(), strict: true);
-    }
-
-    /// <summary>
-    /// Makes the substituted estimator report the given estimate for every password.
-    /// </summary>
-    /// <param name="guessesLog10">The estimated guesses, as a base-10 logarithm.</param>
-    /// <param name="patterns">The patterns the estimate reports.</param>
-    private void Estimating(double guessesLog10, PasswordPatterns patterns = PasswordPatterns.None)
-    {
-        _ = this.estimator.Estimate(Arg.Any<string>())
-            .Returns(new PasswordGuessEstimate(guessesLog10, patterns));
     }
 }

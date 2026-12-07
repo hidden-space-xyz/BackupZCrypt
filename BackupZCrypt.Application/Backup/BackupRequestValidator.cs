@@ -645,8 +645,7 @@ internal sealed class BackupRequestValidator(
     /// <param name="warnings">The list the findings are appended to.</param>
     private void CheckPasswordStrength(CreateBackupRequest request, List<LocalizableMessage> warnings)
     {
-        var analysis = passwordService.AnalyzePasswordStrength(request.Password);
-        if (analysis.Strength < PasswordStrength.Good)
+        if (passwordService.AnalyzePasswordStrength(request.Password) < PasswordStrength.Good)
         {
             warnings.Add(new LocalizableMessage(MessageCode.WeakPasswordWarning));
         }

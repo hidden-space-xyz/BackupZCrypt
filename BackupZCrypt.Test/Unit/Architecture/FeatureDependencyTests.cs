@@ -59,7 +59,7 @@ public sealed class FeatureDependencyTests
         ["FileSystem"] = [],
         ["Manifest"] = ["Algorithms", "Common", "FileSystem"],
         ["Engine"] = ["Algorithms", "Common", "FileSystem", "Manifest"],
-        ["Passwords"] = ["Common"],
+        ["Passwords"] = [],
         ["Settings"] = ["Algorithms", "Common"],
         ["Benchmark"] = ["Algorithms", "Common", "Engine"],
         ["Backup"] = ["Algorithms", "Common", "Engine", "FileSystem", "Manifest", "Passwords"],

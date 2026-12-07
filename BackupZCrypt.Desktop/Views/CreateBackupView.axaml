@@ -118,23 +118,21 @@
                          IsVisible="{Binding ShowPasswordRuleHint}"
                          Text="{Binding PasswordRuleHint}" />
 
-              <StackPanel Classes="reveal"
-                          Spacing="8"
-                          Margin="0,4,0,0"
-                          IsVisible="{Binding HasStrength}"
-                          Classes.strength-danger="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=danger}"
-                          Classes.strength-warning="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=warning}"
-                          Classes.strength-good="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=good}"
-                          Classes.strength-strong="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=strong}">
-                <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
-                  <Border Grid.Column="0" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=1}" />
-                  <Border Grid.Column="1" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=2}" />
-                  <Border Grid.Column="2" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=3}" />
-                  <Border Grid.Column="3" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=4}" />
-                  <Border Grid.Column="4" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=5}" />
-                </Grid>
-                <TextBlock Classes="caption" Text="{Binding StrengthDescription}" />
-              </StackPanel>
+              <Grid Classes="reveal"
+                    ColumnDefinitions="*,*,*,*,*"
+                    ColumnSpacing="6"
+                    Margin="0,4,0,0"
+                    IsVisible="{Binding HasStrength}"
+                    Classes.strength-danger="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=danger}"
+                    Classes.strength-warning="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=warning}"
+                    Classes.strength-good="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=good}"
+                    Classes.strength-strong="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=strong}">
+                <Border Grid.Column="0" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=1}" />
+                <Border Grid.Column="1" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=2}" />
+                <Border Grid.Column="2" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=3}" />
+                <Border Grid.Column="3" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=4}" />
+                <Border Grid.Column="4" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=5}" />
+              </Grid>
             </StackPanel>
 
             <StackPanel Spacing="8">
