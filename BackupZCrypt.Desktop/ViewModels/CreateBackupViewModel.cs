@@ -14,13 +14,14 @@ namespace BackupZCrypt.Desktop.ViewModels;
 
 /// <summary>
 /// ViewModel for the create-backup page: collects the source and destination, manages the password
-/// (entry, reveal, generation, copy, and strength feedback), and reflects the algorithm defaults from settings.
+/// (entry, reveal, generation, copy, strength feedback, and breach check), and reflects the algorithm
+/// defaults from settings.
 /// </summary>
 /// <param name="operations">The backup operations the page runs.</param>
 /// <param name="settingsStore">The store that loads and saves the recently used paths and the saved algorithm defaults.</param>
 /// <param name="filePicker">The folder picker service.</param>
 /// <param name="clipboardService">The clipboard service used to copy a generated password.</param>
-/// <param name="passwordService">The service that generates passwords and analyzes their strength.</param>
+/// <param name="passwordService">The service that generates passwords, analyzes their strength, and checks them against known breaches.</param>
 /// <param name="algorithmCatalog">The catalog of algorithms a new archive can be written with.</param>
 internal sealed partial class CreateBackupViewModel(
     IBackupOperations operations,
@@ -81,6 +82,31 @@ internal sealed partial class CreateBackupViewModel(
     /// </summary>
     [ObservableProperty]
     public partial bool HasStrength { get; set; }
+
+    /// <summary>
+    /// Gets or sets the result of checking the current password against known data breaches, or
+    /// <see langword="null"/> while it has not been checked since it last changed.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPasswordBreached))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordNotBreached))]
+    [NotifyPropertyChangedFor(nameof(IsBreachCheckUnavailable))]
+    public partial PasswordBreachStatus? BreachStatus { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the current password appears in known data breaches.
+    /// </summary>
+    public bool IsPasswordBreached => BreachStatus is PasswordBreachStatus.Breached;
+
+    /// <summary>
+    /// Gets a value indicating whether the current password was checked and appears in no known data breach.
+    /// </summary>
+    public bool IsPasswordNotBreached => BreachStatus is PasswordBreachStatus.NotBreached;
+
+    /// <summary>
+    /// Gets a value indicating whether the last breach check of the current password could not be completed.
+    /// </summary>
+    public bool IsBreachCheckUnavailable => BreachStatus is PasswordBreachStatus.Unavailable;
 
     /// <summary>
     /// Gets or sets a value indicating whether the confirmation entry does not match the password,
@@ -252,6 +278,38 @@ internal sealed partial class CreateBackupViewModel(
     }
 
     /// <summary>
+    /// Gets a value indicating whether there is a password to check, no longer than a password can be.
+    /// </summary>
+    private bool CanCheckPasswordBreach => Password.Length is > 0 and <= PasswordConstants.MaxLength;
+
+    /// <summary>
+    /// Checks the current password against known data breaches when the user asks, never on every
+    /// keystroke, since the check consults an online service. A change of password cancels the check,
+    /// so a result is only ever shown for the password it was obtained for.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelled when the password changes.</param>
+    /// <returns>A task that completes once the check has finished or been cancelled.</returns>
+    [RelayCommand(CanExecute = nameof(CanCheckPasswordBreach))]
+    private async Task CheckPasswordBreachAsync(CancellationToken cancellationToken)
+    {
+        PasswordBreachStatus status;
+
+        try
+        {
+            status = await passwordService.CheckPasswordBreachAsync(Password, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            BreachStatus = status;
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether there is a password to place on the clipboard.
     /// </summary>
     private bool CanCopyPassword => Password.Length > 0;
@@ -277,11 +335,15 @@ internal sealed partial class CreateBackupViewModel(
     }
 
     /// <summary>
-    /// Re-evaluates the confirmation match and refreshes the strength meter for the new password.
+    /// Re-evaluates the confirmation match, refreshes the strength meter for the new password, and
+    /// drops the breach check of the previous one.
     /// </summary>
     /// <param name="value">The new password.</param>
     protected override void OnPasswordUpdated(string value)
     {
+        CheckPasswordBreachCommand.Cancel();
+        BreachStatus = null;
+        CheckPasswordBreachCommand.NotifyCanExecuteChanged();
         CopyPasswordCommand.NotifyCanExecuteChanged();
         UpdatePasswordMismatch();
         UpdatePasswordRuleHint(value);

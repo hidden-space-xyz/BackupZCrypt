@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 
+using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Desktop;
 using BackupZCrypt.Desktop.ViewModels;
@@ -14,7 +15,8 @@ namespace BackupZCrypt.Test.Common;
 
 /// <summary>
 /// Builds the Desktop container the application runs, with the settings store kept in memory and the folder
-/// picker and clipboard substituted, so UI tests exercise the real pages without touching the user's files.
+/// picker, clipboard and password breach checker substituted, so UI tests exercise the real pages without
+/// touching the user's files or the network.
 /// </summary>
 internal static class DesktopShell
 {
@@ -30,6 +32,7 @@ internal static class DesktopShell
             _ = services.AddSingleton<ISettingsStore>(new InMemorySettingsStore());
             _ = services.AddSingleton(Substitute.For<IFilePickerService>());
             _ = services.AddSingleton(Substitute.For<IClipboardService>());
+            _ = services.AddSingleton(Substitute.For<IPasswordBreachChecker>());
             configure?.Invoke(services);
         });
     }

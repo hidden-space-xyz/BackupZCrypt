@@ -196,7 +196,7 @@
     <value>Contraseña y seguridad</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>La contraseña es la única forma de descifrar una copia: si la pierdes, los datos no se podrán recuperar. Guárdala en un gestor de contraseñas. El medidor de fortaleza te ayuda a elegir una contraseña robusta.</value>
+    <value>La contraseña es la única forma de descifrar una copia: si la pierdes, los datos no se podrán recuperar. Guárdala en un gestor de contraseñas. El medidor de fortaleza y la comprobación de filtraciones te ayudan a elegir una contraseña robusta.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Cambiar los ajustes</value>
@@ -635,6 +635,21 @@
   </data>
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copiar (el portapapeles se vacía a los 30 segundos)</value>
+  </data>
+  <data name="CheckBreachTooltip" xml:space="preserve">
+    <value>Comprobar en filtraciones de datos conocidas</value>
+  </data>
+  <data name="PasswordBreachChecking" xml:space="preserve">
+    <value>Comprobando en filtraciones de datos conocidas…</value>
+  </data>
+  <data name="PasswordBreached" xml:space="preserve">
+    <value>Esta contraseña figura en filtraciones de datos conocidas. Elige una contraseña diferente.</value>
+  </data>
+  <data name="PasswordNotBreached" xml:space="preserve">
+    <value>Esta contraseña no figura en ninguna filtración de datos conocida.</value>
+  </data>
+  <data name="PasswordBreachUnavailable" xml:space="preserve">
+    <value>No se ha podido completar la comprobación de filtraciones. Revisa la conexión a internet y vuelve a intentarlo.</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>No se pudieron guardar los ajustes. Comprueba que se puede escribir en el archivo de ajustes.</value>

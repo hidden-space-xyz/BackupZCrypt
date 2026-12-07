@@ -196,7 +196,7 @@
     <value>Password &amp; security</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>The password is the only way to decrypt a backup: if you lose it, the data cannot be recovered. Keep it in a password manager. The strength meter helps you choose a robust one.</value>
+    <value>The password is the only way to decrypt a backup: if you lose it, the data cannot be recovered. Keep it in a password manager. The strength meter and the data breach check help you choose a robust one.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Change the settings</value>
@@ -635,6 +635,21 @@
   </data>
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copy (the clipboard is cleared after 30 seconds)</value>
+  </data>
+  <data name="CheckBreachTooltip" xml:space="preserve">
+    <value>Check against known data breaches</value>
+  </data>
+  <data name="PasswordBreachChecking" xml:space="preserve">
+    <value>Checking against known data breaches…</value>
+  </data>
+  <data name="PasswordBreached" xml:space="preserve">
+    <value>This password has been found in known data breaches. Choose a different password.</value>
+  </data>
+  <data name="PasswordNotBreached" xml:space="preserve">
+    <value>This password was not found in any known data breach.</value>
+  </data>
+  <data name="PasswordBreachUnavailable" xml:space="preserve">
+    <value>The breach check could not be completed. Check your internet connection and try again.</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>The settings could not be saved. Check that the settings file can be written.</value>

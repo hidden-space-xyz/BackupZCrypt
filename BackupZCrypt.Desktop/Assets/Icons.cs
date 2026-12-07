@@ -101,6 +101,16 @@ internal static class Icons
         "M17.8,2.5 Q18.7,5.3 21.5,6.2 Q18.7,7.1 17.8,9.9 Q16.9,7.1 14.1,6.2 Q16.9,5.3 17.8,2.5 Z");
 
     /// <summary>
+    /// Gets the check-for-breaches icon: a magnifying glass whose lens is a 2px ring (outer radius 7, inner
+    /// radius 5) centered at (9.7,9.7), with a 2.6px-wide handle running down the diagonal from the ring to a
+    /// round cap, touching the ring without overlapping it.
+    /// </summary>
+    public static StreamGeometry Magnifier { get; } = StreamGeometry.Parse(
+        "M16.7,9.7 A7,7 0 1 1 2.7,9.7 A7,7 0 1 1 16.7,9.7 Z " +
+        "M14.7,9.7 A5,5 0 1 1 4.7,9.7 A5,5 0 1 1 14.7,9.7 Z " +
+        "M15.57,13.73 L21.37,19.53 A1.3,1.3 0 0 1 19.53,21.37 L13.73,15.57 Z");
+
+    /// <summary>
     /// Gets the copy-to-clipboard icon: a board outline with an integral raised clip bump (a single sub-path with
     /// rounded corners) and two rounded-capsule text lines cut out of the body.
     /// </summary>

@@ -1,14 +1,17 @@
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Rates password strength with an <see cref="IPasswordStrengthEstimator"/> and generates random
-/// passwords with an <see cref="IPasswordGenerator"/>, refusing a request for a password the request
-/// validator would not accept.
+/// Rates password strength with an <see cref="IPasswordStrengthEstimator"/>, checks passwords against
+/// known data breaches with an <see cref="IPasswordBreachChecker"/>, and generates random passwords
+/// with an <see cref="IPasswordGenerator"/>, refusing a request for a password the request validator
+/// would not accept.
 /// </summary>
 /// <param name="strengthEstimator">Rates how hard a password would be to guess.</param>
+/// <param name="breachChecker">Checks passwords against a public corpus of breached passwords.</param>
 /// <param name="generator">Generates random passwords from selectable character classes.</param>
 internal sealed class PasswordService(
     IPasswordStrengthEstimator strengthEstimator,
+    IPasswordBreachChecker breachChecker,
     IPasswordGenerator generator
 ) : IPasswordService
 {
@@ -25,6 +28,15 @@ internal sealed class PasswordService(
     public PasswordStrength AnalyzePasswordStrength(string password)
     {
         return strengthEstimator.Estimate(password);
+    }
+
+    /// <inheritdoc/>
+    public Task<PasswordBreachStatus> CheckPasswordBreachAsync(string password, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(password.Length, PasswordConstants.MaxLength, nameof(password));
+
+        return breachChecker.CheckAsync(password, cancellationToken);
     }
 
     /// <inheritdoc/>

@@ -79,6 +79,7 @@ public static class DependencyInjection
         _ = services.AddSingleton<ISystemStorageService, SystemStorageService>();
         _ = services.AddSingleton<ISettingsService, SettingsService>();
         _ = services.AddSingleton<IPasswordStrengthEstimator, PassiumPasswordStrengthEstimator>();
+        _ = services.AddSingleton<IPasswordBreachChecker, PassiumPasswordBreachChecker>();
         _ = services.AddSingleton<IPasswordGenerator, PassiumPasswordGenerator>();
 
         _ = services.AddSingleton<ArchiveCipherFactory>();

@@ -42,11 +42,12 @@ a key that only your password can produce.**
 - **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
+- **🔍 Breach Check** — One click tells you whether your password appears in known data breaches, using Have I Been Pwned's k-anonymity range API: only the first 5 characters of its SHA-1 hash leave your computer
 - **🛡️ Integrity Verification** — Check that a backup is complete and undamaged without restoring it
 - **⏱️ Backup Time Estimator** — Benchmarks the selected algorithms on your own hardware
 - **🌐 Portable Archives** — A backup written on one operating system restores identically on the other two
 - **🌍 Localized Interface** — Available in English and Spanish
-- **💻 Local Processing Only** — Your files and passwords never leave your computer
+- **💻 Local Processing Only** — Your files and passwords never leave your computer, and nothing touches the network unless you ask for a breach check
 - **👁️ Zero Data Collection** — Nothing about you is tracked, collected or transmitted
 - **💯 Completely Free** — Open-source and free to use, forever
 
@@ -109,8 +110,10 @@ directory tree on Linux and macOS. A name that is valid where the backup was cre
 restored, such as a colon in a Linux file name restored on Windows, is reported for that file while every other
 file is restored.
 
-BackupZCrypt contains no networking code. There is no telemetry, no update check and no account, so there is
-nothing to opt out of.
+The only request BackupZCrypt ever sends over the network is the breach check, and only when you press its
+button: Passium sends the first 5 hexadecimal characters of the password's SHA-1 hash to Have I Been Pwned over
+HTTPS and compares the matching hashes it receives on your computer, so neither the password nor its full hash
+leaves it. There is no telemetry, no update check and no account, so there is nothing to opt out of.
 
 ### Before you start
 

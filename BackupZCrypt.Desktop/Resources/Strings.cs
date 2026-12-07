@@ -403,6 +403,31 @@ internal static class Strings
     public static string CopyPasswordTooltip => Get();
 
     /// <summary>
+    /// Gets the tooltip of the breach-check button.
+    /// </summary>
+    public static string CheckBreachTooltip => Get();
+
+    /// <summary>
+    /// Gets the message shown while the password is being checked against known data breaches.
+    /// </summary>
+    public static string PasswordBreachChecking => Get();
+
+    /// <summary>
+    /// Gets the warning shown when the password appears in known data breaches.
+    /// </summary>
+    public static string PasswordBreached => Get();
+
+    /// <summary>
+    /// Gets the message shown when the password appears in no known data breach.
+    /// </summary>
+    public static string PasswordNotBreached => Get();
+
+    /// <summary>
+    /// Gets the message shown when the breach check could not be completed.
+    /// </summary>
+    public static string PasswordBreachUnavailable => Get();
+
+    /// <summary>
     /// Gets the warnings panel title.
     /// </summary>
     public static string WarningsTitle => Get();

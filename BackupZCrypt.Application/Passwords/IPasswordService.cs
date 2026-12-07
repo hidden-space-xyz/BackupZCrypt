@@ -1,7 +1,8 @@
 namespace BackupZCrypt.Application.Passwords;
 
 /// <summary>
-/// Rates password strength and generates random passwords from configurable character sets.
+/// Rates password strength, checks passwords against known data breaches, and generates random
+/// passwords from configurable character sets.
 /// </summary>
 public interface IPasswordService
 {
@@ -12,6 +13,24 @@ public interface IPasswordService
     /// <returns>The strength rating.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="password"/> is <see langword="null"/>.</exception>
     public PasswordStrength AnalyzePasswordStrength(string password);
+
+    /// <summary>
+    /// Checks whether a password appears in a public corpus of passwords exposed in data breaches,
+    /// disclosing no more than a short prefix of its hash. Check a password when the user asks, never
+    /// on every keystroke.
+    /// </summary>
+    /// <param name="password">The password, at most <see cref="PasswordConstants.MaxLength"/> characters.</param>
+    /// <param name="cancellationToken">A token to cancel the check.</param>
+    /// <returns>
+    /// Whether the password was breached, or <see cref="PasswordBreachStatus.Unavailable"/> when the
+    /// corpus could not be consulted.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="password"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="password"/> is longer than <see cref="PasswordConstants.MaxLength"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public Task<PasswordBreachStatus> CheckPasswordBreachAsync(string password, CancellationToken cancellationToken);
 
     /// <summary>
     /// Generates a cryptographically random password of the requested length in which every selected

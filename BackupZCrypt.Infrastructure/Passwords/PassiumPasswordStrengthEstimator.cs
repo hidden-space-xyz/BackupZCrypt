@@ -20,21 +20,6 @@ internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstima
     /// </summary>
     internal const int MaxAnalyzedLength = PasswordToolkit.MaxLength;
 
-    /// <summary>
-    /// The first UTF-16 surrogate code unit.
-    /// </summary>
-    private const char FirstSurrogate = '\uD800';
-
-    /// <summary>
-    /// The last UTF-16 surrogate code unit.
-    /// </summary>
-    private const char LastSurrogate = '\uDFFF';
-
-    /// <summary>
-    /// The Unicode replacement character, which stands in for an unpaired surrogate.
-    /// </summary>
-    private const char ReplacementCharacter = '�';
-
     /// <inheritdoc/>
     public PasswordStrength Estimate(string password)
     {
@@ -42,7 +27,7 @@ internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstima
 
         var analyzed = password.AsSpan(0, Math.Min(password.Length, MaxAnalyzedLength));
 
-        if (!analyzed.ContainsAnyInRange(FirstSurrogate, LastSurrogate))
+        if (!WellFormedPassword.HasSurrogates(analyzed))
         {
             return Measure(analyzed);
         }
@@ -51,7 +36,7 @@ internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstima
 
         try
         {
-            ReplaceUnpairedSurrogates(wellFormed);
+            WellFormedPassword.ReplaceUnpairedSurrogates(wellFormed);
 
             return Measure(wellFormed);
         }
@@ -93,27 +78,5 @@ internal sealed class PassiumPasswordStrengthEstimator : IPasswordStrengthEstima
     private static PasswordStrength Measure(ReadOnlySpan<char> password)
     {
         return ToPasswordStrength(PasswordToolkit.MeasureStrength(password).Strength);
-    }
-
-    /// <summary>
-    /// Replaces every unpaired surrogate of a password with <see cref="ReplacementCharacter"/>, which
-    /// is what the key derivation encodes it as in UTF-8, so the rated password is the one that
-    /// protects the archive. Passium refuses text that is not well-formed UTF-16, and a password field
-    /// that cuts a pasted password at its maximum length can split a surrogate pair.
-    /// </summary>
-    /// <param name="password">The password to make well-formed in place.</param>
-    private static void ReplaceUnpairedSurrogates(Span<char> password)
-    {
-        for (var i = 0; i < password.Length; i++)
-        {
-            if (char.IsHighSurrogate(password[i]) && i + 1 < password.Length && char.IsLowSurrogate(password[i + 1]))
-            {
-                i++;
-            }
-            else if (char.IsSurrogate(password[i]))
-            {
-                password[i] = ReplacementCharacter;
-            }
-        }
     }
 }

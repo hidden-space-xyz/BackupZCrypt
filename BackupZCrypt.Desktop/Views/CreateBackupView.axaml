@@ -104,6 +104,12 @@
                       <PathIcon Data="{x:Static assets:Icons.Sparkle}" />
                     </Button>
                     <Button Classes="ghost"
+                            Command="{Binding CheckPasswordBreachCommand}"
+                            ToolTip.Tip="{x:Static res:Strings.CheckBreachTooltip}"
+                            AutomationProperties.Name="{x:Static res:Strings.CheckBreachTooltip}">
+                      <PathIcon Data="{x:Static assets:Icons.Magnifier}" />
+                    </Button>
+                    <Button Classes="ghost"
                             Command="{Binding CopyPasswordCommand}"
                             ToolTip.Tip="{x:Static res:Strings.CopyPasswordTooltip}"
                             AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}">
@@ -133,6 +139,22 @@
                 <Border Grid.Column="3" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=4}" />
                 <Border Grid.Column="4" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=5}" />
               </Grid>
+
+              <TextBlock Classes="caption reveal"
+                         IsVisible="{Binding CheckPasswordBreachCommand.IsRunning}"
+                         Text="{x:Static res:Strings.PasswordBreachChecking}" />
+              <TextBlock Classes="caption reveal"
+                         Foreground="{StaticResource DangerBrush}"
+                         IsVisible="{Binding IsPasswordBreached}"
+                         Text="{x:Static res:Strings.PasswordBreached}" />
+              <TextBlock Classes="caption reveal"
+                         Foreground="{StaticResource SuccessBrush}"
+                         IsVisible="{Binding IsPasswordNotBreached}"
+                         Text="{x:Static res:Strings.PasswordNotBreached}" />
+              <TextBlock Classes="caption reveal"
+                         Foreground="{StaticResource WarningBrush}"
+                         IsVisible="{Binding IsBreachCheckUnavailable}"
+                         Text="{x:Static res:Strings.PasswordBreachUnavailable}" />
             </StackPanel>
 
             <StackPanel Spacing="8">
