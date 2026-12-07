@@ -2,19 +2,38 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 
+using BackupZCrypt.Application.Passwords;
+
 namespace BackupZCrypt.Desktop.Controls;
 
 /// <summary>
-/// A text box for passwords whose accessibility value never carries the typed text while it is masked.
+/// A text box for passwords whose accessibility value never carries the typed text while it is masked,
+/// and which takes no more characters than a backup password may have.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The stock text box publishes its text through UI Automation even when a password character hides
 /// it on screen, so any accessibility client — a screen reader reading it aloud, or another program
 /// polling it — could read the password. This control reports the masked characters instead, and
 /// only exposes the text while the user has chosen to reveal it.
+/// </para>
+/// <para>
+/// The box stops accepting input at <see cref="PasswordConstants.MaxLength"/> characters, whether they
+/// are typed, pasted, or set by an accessibility client, so the user can never enter a password the
+/// request validator would refuse for its length.
+/// </para>
 /// </remarks>
 internal sealed class PasswordTextBox : TextBox
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PasswordTextBox"/> class, capped at the longest
+    /// accepted password.
+    /// </summary>
+    public PasswordTextBox()
+    {
+        this.MaxLength = PasswordConstants.MaxLength;
+    }
+
     /// <summary>
     /// Gets the type whose styles and template the control uses: those of a regular text box.
     /// </summary>
@@ -55,12 +74,13 @@ internal sealed class PasswordTextBox : TextBox
                 : owner.Text;
 
         /// <summary>
-        /// Replaces the text, as typing would.
+        /// Replaces the text, as typing would: anything past the box's maximum length is dropped.
         /// </summary>
         /// <param name="value">The new text.</param>
         public void SetValue(string? value)
         {
-            owner.Text = value;
+            var maxLength = owner.MaxLength;
+            owner.Text = maxLength > 0 && value?.Length > maxLength ? value[..maxLength] : value;
         }
 
         /// <inheritdoc/>

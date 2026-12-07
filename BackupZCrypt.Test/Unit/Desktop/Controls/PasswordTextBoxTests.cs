@@ -1,6 +1,11 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input.Platform;
+using Avalonia.Threading;
 
+using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.Desktop.Controls;
 using BackupZCrypt.Test.Common;
 
@@ -8,7 +13,8 @@ namespace BackupZCrypt.Test.Unit.Desktop.Controls;
 
 /// <summary>
 /// UI tests for <see cref="PasswordTextBox"/>: accessibility clients must never read a masked password, only
-/// the mask, while the box still behaves as an editable text field for them.
+/// the mask, while the box still behaves as an editable text field for them, and no input, typed, pasted, or
+/// set by such a client, makes the password longer than <see cref="PasswordConstants.MaxLength"/>.
 /// </summary>
 public sealed class PasswordTextBoxTests
 {
@@ -58,6 +64,105 @@ public sealed class PasswordTextBoxTests
                 );
             }
         );
+    }
+
+    [Fact]
+    internal Task Typing_AtTheLongestAcceptedPassword_AddsNoCharacter()
+    {
+        return WithShownBoxAsync(static (window, box) =>
+        {
+            var full = new string('a', PasswordConstants.MaxLength);
+            box.Text = full;
+            box.CaretIndex = full.Length;
+
+            window.KeyTextInput("b");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(full, box.Text);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    internal Task Pasting_MoreThanTheLongestAcceptedPassword_KeepsOnlyItsStart()
+    {
+        return WithShownBoxAsync(static async (window, box) =>
+        {
+            var pasted = string.Concat(Enumerable.Repeat("0123456789", 30));
+            var clipboard = window.Clipboard!;
+            await clipboard.SetTextAsync(pasted);
+
+            try
+            {
+                box.Paste();
+                await HeadlessUi.WaitUntilAsync(() => !string.IsNullOrEmpty(box.Text));
+
+                Assert.Equal(pasted[..PasswordConstants.MaxLength], box.Text);
+            }
+            finally
+            {
+                await clipboard.ClearAsync();
+            }
+        });
+    }
+
+    [Fact]
+    internal Task AutomationSetValue_LongerThanTheLongestAcceptedPassword_KeepsOnlyItsStart()
+    {
+        var tooLong = new string('a', PasswordConstants.MaxLength) + "overflow";
+
+        return WithPeerAsync(
+            () => new PasswordTextBox { PasswordChar = '*' },
+            (box, value, _) =>
+            {
+                value.SetValue(tooLong);
+
+                Assert.Equal(tooLong[..PasswordConstants.MaxLength], box.Text);
+            }
+        );
+    }
+
+    [Theory]
+    [InlineData(PasswordConstants.MaxLength, null)]
+    [InlineData(0, "overflow")]
+    internal Task AutomationSetValue_WithinTheCapOrWithoutOne_KeepsTheValueWhole(int maxLength, string? suffix)
+    {
+        var value = suffix is null ? null : new string('a', PasswordConstants.MaxLength) + suffix;
+
+        return WithPeerAsync(
+            () => new PasswordTextBox { PasswordChar = '*', MaxLength = maxLength, Text = "previous" },
+            (box, provider, _) =>
+            {
+                provider.SetValue(value);
+
+                Assert.Equal(value, box.Text);
+            }
+        );
+    }
+
+    /// <summary>
+    /// Shows a focused, masked password box in a window and runs the test body against them.
+    /// </summary>
+    /// <param name="test">The test body, given the window and the box.</param>
+    /// <returns>A task that completes once the test has run on the UI thread.</returns>
+    private static Task WithShownBoxAsync(Func<Window, PasswordTextBox, Task> test)
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            PasswordTextBox box = new() { PasswordChar = '*' };
+            var window = HeadlessUi.Show(box);
+
+            try
+            {
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                await test(window, box);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
     }
 
     /// <summary>
