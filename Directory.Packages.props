@@ -6,7 +6,7 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
     <PackageVersion Include="ZstdSharp.Port" Version="0.9.1" />
-    <PackageVersion Include="Passium" Version="2.0.0" />
+    <PackageVersion Include="Passium" Version="2.0.1" />
     <PackageVersion Include="Avalonia" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
