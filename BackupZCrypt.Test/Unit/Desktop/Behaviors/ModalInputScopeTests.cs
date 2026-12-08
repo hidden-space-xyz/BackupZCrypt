@@ -71,23 +71,28 @@ public sealed class ModalInputScopeTests
             withoutFocus.Dispose();
 
             page.Focus();
-            var restoring = ModalInputScope.Open(overlay, static () => { })!;
-            overlay.Focus();
-            restoring.Dispose();
+            using (ModalInputScope.Open(overlay, static () => { }))
+            {
+                overlay.Focus();
+            }
+
             var restored = page.IsFocused;
 
             page.Focus();
-            var notFocusable = ModalInputScope.Open(overlay, static () => { })!;
-            overlay.Focus();
-            page.Focusable = false;
-            notFocusable.Dispose();
+            using (ModalInputScope.Open(overlay, static () => { }))
+            {
+                overlay.Focus();
+                page.Focusable = false;
+            }
+
             page.Focusable = true;
 
             page.Focus();
-            var removed = ModalInputScope.Open(overlay, static () => { })!;
-            overlay.Focus();
-            ((Panel)window.Content!).Children.Remove(page);
-            removed.Dispose();
+            using (ModalInputScope.Open(overlay, static () => { }))
+            {
+                overlay.Focus();
+                ((Panel)window.Content!).Children.Remove(page);
+            }
 
             Assert.Multiple(
                 () => Assert.True(restored),

@@ -73,22 +73,26 @@ internal sealed class BackupOpener(
             preamble.KeyDerivationParameters,
             preamble.Algorithm
         );
-        ChunkManifestData? manifest = null;
+        ChunkManifestData? manifest;
 
         try
         {
             manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
         }
-        finally
+        catch
         {
-            if (manifest is null)
-            {
-                keys.Dispose();
-            }
+            keys.Dispose();
+            throw;
         }
 
-        return manifest is null
-            ? (null, new LocalizableMessage(wrongPasswordCode))
-            : (new OpenedBackup(preamble, keys, manifest), null);
+        if (manifest is not null)
+        {
+            return (new OpenedBackup(preamble, keys, manifest), null);
+        }
+
+        using (keys)
+        {
+            return (null, new LocalizableMessage(wrongPasswordCode));
+        }
     }
 }

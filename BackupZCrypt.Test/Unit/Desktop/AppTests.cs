@@ -1,6 +1,5 @@
 using System.Globalization;
 
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 
 using BackupZCrypt.Application.Settings;
@@ -144,7 +143,7 @@ public sealed class AppTests
                 assert(lifetime);
 
                 lifetime.Exit += Raise.EventWith(new ControlledApplicationLifetimeExitEventArgs(0));
-                (lifetime.MainWindow as Window)?.Close();
+                lifetime.MainWindow?.Close();
             }
             finally
             {

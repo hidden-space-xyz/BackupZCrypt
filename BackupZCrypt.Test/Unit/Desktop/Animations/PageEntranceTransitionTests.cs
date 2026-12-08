@@ -27,7 +27,7 @@ public sealed class PageEntranceTransitionTests
             };
 
             await sut.Start(from, to, forward: true, CancellationToken.None);
-            await HeadlessUi.WaitUntilAsync(() => to.Opacity == 1);
+            await HeadlessUi.WaitUntilAsync(() => to.Opacity >= 1);
 
             Assert.Multiple(
                 () => Assert.False(from.IsVisible),

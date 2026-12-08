@@ -381,14 +381,18 @@ public sealed class EncryptionStrategyTests
     internal void EncryptAndDecrypt_WithADisposedKey_AreRefusedAndLeaveNothingBehind(EncryptionAlgorithm algorithm)
     {
         var cipher = CipherFor(algorithm);
-        var key = KeyFor(algorithm);
         var nonce = NonceFor(algorithm);
-
         var plaintext = RandomBytes(64, seed: 16);
-        var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+        var key = KeyFor(algorithm);
+        byte[] ciphertext;
+
+        using (key)
+        {
+            ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
+        }
+
         var destination = new byte[ciphertext.Length];
         Array.Fill(destination, (byte)0x5A);
-        key.Dispose();
 
         Assert.Multiple(
             () => Assert.Throws<ObjectDisposedException>(

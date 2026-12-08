@@ -85,11 +85,12 @@ public sealed class ClipboardServiceTests
     {
         return WithClipboardAsync(async clipboard =>
         {
-            ClipboardService sut = new(() => clipboard, ShortLifetime);
+            using (ClipboardService sut = new(() => clipboard, ShortLifetime))
+            {
+                await sut.SetSensitiveTextAsync("secret");
+                sut.Dispose();
+            }
 
-            await sut.SetSensitiveTextAsync("secret");
-            sut.Dispose();
-            sut.Dispose();
             await Task.Delay(ShortLifetime * 6);
 
             Assert.Equal("secret", await clipboard.TryGetTextAsync());
