@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
@@ -61,6 +62,40 @@ public sealed class OperationDialogTests
                 () => Assert.Equal(Strings.ResultCancelled, resultTitle),
                 () => Assert.Equal(OperationPhase.Idle, page.Session.Phase),
                 () => Assert.False(PanelVisible(dialog, "RunningPanel"))
+            );
+        });
+    }
+
+    [Fact]
+    internal Task Running_FillsTheChunkMeterUpToTheReportedProgress()
+    {
+        return WithCreatePageAsync(async (window, page) =>
+        {
+            var release = new TaskCompletionSource<Result<BackupOutcome>>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var running = page.Session.RunAsync(Run((_, progress, _) =>
+            {
+                progress.Report(new BackupStatus(5, 8, 625, 1000, TimeSpan.FromSeconds(4)));
+                return release.Task;
+            }));
+
+            var dialog = await WaitForDialogAsync(window);
+            var meter = dialog.GetLogicalDescendants()
+                .OfType<ItemsControl>()
+                .Single(static items => items.Classes.Contains("chunks"));
+            await HeadlessUi.WaitUntilAsync(() => Chunks(meter).Count(static chunk => chunk.Classes.Contains("lit")) == 20);
+            var lit = Chunks(meter).Select(static chunk => chunk.Classes.Contains("lit")).ToList();
+
+            release.SetResult(Completed());
+            await running;
+            page.Session.DismissResultCommand.Execute(null);
+            await dialog.Completion;
+
+            Assert.Multiple(
+                () => Assert.Equal(32, lit.Count),
+                () => Assert.All(lit.Take(20), Assert.True),
+                () => Assert.All(lit.Skip(20), Assert.False)
             );
         });
     }
@@ -392,6 +427,16 @@ public sealed class OperationDialogTests
         return Result<BackupOutcome>.Success(
             BackupOutcome.AwaitingConfirmation([new LocalizableMessage(MessageCode.DestinationContainsBackup)])
         );
+    }
+
+    /// <summary>
+    /// Lists the segments the chunk meter draws, in order.
+    /// </summary>
+    /// <param name="meter">The chunk meter.</param>
+    /// <returns>The segments.</returns>
+    private static List<Border> Chunks(ItemsControl meter)
+    {
+        return [.. meter.GetVisualDescendants().OfType<Border>().Where(static border => border.Classes.Contains("chunk"))];
     }
 
     /// <summary>

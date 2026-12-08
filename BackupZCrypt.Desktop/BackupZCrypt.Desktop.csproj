@@ -33,5 +33,6 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Resources\BackupZCrypt.png" />
+    <AvaloniaResource Include="Styles\Fonts\*.ttf" />
   </ItemGroup>
 </Project>

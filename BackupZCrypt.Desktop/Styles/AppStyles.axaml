@@ -1,11 +1,20 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <Styles.Resources>
+    <FontFamily x:Key="UiFontFamily">avares://BackupZCrypt/Styles/Fonts#IBM Plex Sans</FontFamily>
+    <FontFamily x:Key="ContentControlThemeFontFamily">avares://BackupZCrypt/Styles/Fonts#IBM Plex Sans</FontFamily>
+  </Styles.Resources>
+
+  <Style Selector=":is(TopLevel)">
+    <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+  </Style>
+
   <Style Selector="TextBlock.h1">
-    <Setter Property="FontSize" Value="24" />
+    <Setter Property="FontSize" Value="26" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="-0.4" />
-    <Setter Property="LineHeight" Value="30" />
+    <Setter Property="LetterSpacing" Value="-0.3" />
+    <Setter Property="LineHeight" Value="32" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
   </Style>
 
@@ -16,22 +25,24 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <Style Selector="TextBlock.cardTitle">
+  <Style Selector="TextBlock.sectionTitle">
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LineHeight" Value="20" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="TextBlock.label">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="LineHeight" Value="18" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
   </Style>
 
   <Style Selector="TextBlock.caption">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="18" />
+    <Setter Property="LineHeight" Value="17" />
     <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -58,11 +69,11 @@
 
   <Style Selector=":is(Control).reveal">
     <Setter Property="Opacity" Value="0" />
-    <Setter Property="RenderTransform" Value="translateY(6px)" />
+    <Setter Property="RenderTransform" Value="translateY(4px)" />
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="0.2,0,0,1" />
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.32" Easing="0.16,1,0.3,1" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="0.2,0,0,1" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.28" Easing="0.16,1,0.3,1" />
       </Transitions>
     </Setter>
   </Style>
@@ -72,70 +83,40 @@
     <Setter Property="RenderTransform" Value="translateY(0px)" />
   </Style>
 
-  <Style Selector="Border.card">
-    <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource CardOutlineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Padding" Value="24,22,24,24" />
-    <Setter Property="BoxShadow" Value="{StaticResource CardShadow}" />
+  <Style Selector="StackPanel.page">
+    <Setter Property="Margin" Value="48,30,48,40" />
+    <Setter Property="MaxWidth" Value="800" />
   </Style>
 
-  <Style Selector="Border.stepBadge">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="24" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Background" Value="{StaticResource AccentTintStrongBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector="StackPanel.pageHeader">
+    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Margin" Value="0,0,0,28" />
   </Style>
 
-  <Style Selector="Border.stepBadge TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector="Border.section">
+    <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,24,0,28" />
   </Style>
 
-  <Style Selector="Border.stepBadge PathIcon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  <Style Selector="Border.section > Grid">
+    <Setter Property="ColumnSpacing" Value="32" />
   </Style>
 
-  <Style Selector="Border.pageIcon">
-    <Setter Property="Width" Value="48" />
-    <Setter Property="Height" Value="48" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Background" Value="{StaticResource IconTileBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource AccentTintStrongBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="VerticalAlignment" Value="Top" />
+  <Style Selector="Border.section > Grid > TextBlock.sectionTitle">
+    <Setter Property="Margin" Value="0,-1,0,0" />
   </Style>
 
-  <Style Selector="Border.pageIcon PathIcon">
-    <Setter Property="Width" Value="22" />
-    <Setter Property="Height" Value="22" />
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  <Style Selector="StackPanel.fields">
+    <Setter Property="Spacing" Value="20" />
   </Style>
 
-  <Style Selector="Border.helpBadge">
-    <Setter Property="Width" Value="36" />
-    <Setter Property="Height" Value="36" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
-
-  <Style Selector="Border.helpBadge PathIcon">
-    <Setter Property="Width" Value="18" />
-    <Setter Property="Height" Value="18" />
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+  <Style Selector="StackPanel.field">
+    <Setter Property="Spacing" Value="7" />
   </Style>
 
   <Style Selector="Border.notice">
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="12,10" />
   </Style>
 
@@ -150,83 +131,71 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="LineHeight" Value="19" />
     <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
   </Style>
 
   <Style Selector="Border.notice.warning">
     <Setter Property="Background" Value="{StaticResource WarningTintBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource WarningOutlineBrush}" />
   </Style>
 
   <Style Selector="Border.notice.warning PathIcon">
     <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
   </Style>
 
-  <Style Selector="Border.notice.warning TextBlock">
-    <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
-  </Style>
-
   <Style Selector="Border.notice.success">
     <Setter Property="Background" Value="{StaticResource SuccessTintBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource SuccessOutlineBrush}" />
   </Style>
 
   <Style Selector="Border.notice.success PathIcon">
     <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
   </Style>
 
-  <Style Selector="Border.notice.success TextBlock">
-    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
-  </Style>
-
   <Style Selector="Border.notice.danger">
     <Setter Property="Background" Value="{StaticResource DangerTintBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource DangerOutlineBrush}" />
   </Style>
 
   <Style Selector="Border.notice.danger PathIcon">
     <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
   </Style>
 
-  <Style Selector="Border.notice.danger TextBlock">
-    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-  </Style>
-
-  <Style Selector="Border.chip">
-    <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="999" />
-    <Setter Property="Padding" Value="10,5,12,5" />
-  </Style>
-
-  <Style Selector="Border.chip PathIcon">
-    <Setter Property="Width" Value="13" />
-    <Setter Property="Height" Value="13" />
-    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="Border.chip TextBlock">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  <Style Selector="Border.readout">
+    <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="16,14" />
   </Style>
 
   <Style Selector="Border.actionBar">
     <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="40,14" />
+    <Setter Property="Padding" Value="48,12" />
+  </Style>
+
+  <Style Selector="Border.actionBar > Grid">
+    <Setter Property="MaxWidth" Value="800" />
+    <Setter Property="MinHeight" Value="36" />
+  </Style>
+
+  <Style Selector="TextBlock.specLabel">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.specValue">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button, ToggleButton">
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border BorderBrush="{StaticResource AccentBrush}"
                 BorderThickness="2"
-                CornerRadius="12"
+                CornerRadius="8"
                 Margin="-3" />
       </FocusAdornerTemplate>
     </Setter>
@@ -236,170 +205,92 @@
                    ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.15" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
-        <BrushTransition Property="Foreground" Duration="0:0:0.15" />
+        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
       </Transitions>
     </Setter>
+  </Style>
+
+  <Style Selector="Button.primary, Button.secondary">
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{StaticResource PrimaryButtonBrush}" />
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
     <Setter Property="Foreground" Value="{StaticResource AccentForegroundBrush}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="20,0" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="RenderTransform" Value="scale(1)" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
-      </Transitions>
-    </Setter>
-    <Setter Property="Template">
-      <ControlTemplate TargetType="Button">
-        <Border x:Name="ShadowHost"
-                CornerRadius="{TemplateBinding CornerRadius}"
-                BoxShadow="{StaticResource ButtonShadow}">
-          <Border.Transitions>
-            <Transitions>
-              <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" />
-            </Transitions>
-          </Border.Transitions>
-          <Panel>
-            <Border x:Name="Fill"
-                    Background="{TemplateBinding Background}"
-                    CornerRadius="{TemplateBinding CornerRadius}" />
-            <Border x:Name="DisabledFill"
-                    Background="{StaticResource DisabledButtonBrush}"
-                    Opacity="0"
-                    CornerRadius="{TemplateBinding CornerRadius}">
-              <Border.Transitions>
-                <Transitions>
-                  <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
-                </Transitions>
-              </Border.Transitions>
-            </Border>
-            <Border x:Name="Tint"
-                    Background="#FFFFFF"
-                    Opacity="0"
-                    CornerRadius="{TemplateBinding CornerRadius}">
-              <Border.Transitions>
-                <Transitions>
-                  <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
-                  <BrushTransition Property="Background" Duration="0:0:0.15" />
-                </Transitions>
-              </Border.Transitions>
-            </Border>
-            <Border x:Name="Edge"
-                    BorderBrush="#40FFFFFF"
-                    BorderThickness="0,1,0,0"
-                    CornerRadius="{TemplateBinding CornerRadius}" />
-            <ContentPresenter x:Name="PART_ContentPresenter"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              Foreground="{TemplateBinding Foreground}"
-                              Padding="{TemplateBinding Padding}"
-                              RecognizesAccessKey="True"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-          </Panel>
-        </Border>
-      </ControlTemplate>
-    </Setter>
+    <Setter Property="Padding" Value="18,0" />
   </Style>
 
-  <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource TransparentBrush}" />
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
     <Setter Property="Foreground" Value="{StaticResource AccentForegroundBrush}" />
   </Style>
 
-  <Style Selector="Button.primary:pointerover /template/ Border#Tint">
-    <Setter Property="Opacity" Value="0.1" />
-  </Style>
-
-  <Style Selector="Button.primary:pointerover /template/ Border#ShadowHost">
-    <Setter Property="BoxShadow" Value="{StaticResource ButtonHoverShadow}" />
-  </Style>
-
-  <Style Selector="Button.primary:pressed">
-    <Setter Property="RenderTransform" Value="scale(0.97)" />
-  </Style>
-
-  <Style Selector="Button.primary:pressed /template/ Border#Tint">
-    <Setter Property="Background" Value="#000000" />
-    <Setter Property="Opacity" Value="0.08" />
-  </Style>
-
-  <Style Selector="Button.primary:pressed /template/ Border#ShadowHost">
-    <Setter Property="BoxShadow" Value="{StaticResource ButtonPressedShadow}" />
-  </Style>
-
-  <Style Selector="Button.primary:disabled /template/ Border#DisabledFill">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-
-  <Style Selector="Button.primary:disabled /template/ Border#Edge">
-    <Setter Property="BorderBrush" Value="#0AFFFFFF" />
-  </Style>
-
-  <Style Selector="Button.primary:disabled /template/ Border#ShadowHost">
-    <Setter Property="BoxShadow" Value="{StaticResource NoButtonShadow}" />
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentPressedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentForegroundBrush}" />
   </Style>
 
   <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DisabledButtonBrush}" />
     <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
   </Style>
 
   <Style Selector="Button.primary PathIcon, Button.secondary PathIcon">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="Height" Value="16" />
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.secondary">
     <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
-    <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="MinHeight" Value="40" />
-    <Setter Property="Padding" Value="18,0" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Padding" Value="16,0" />
   </Style>
 
   <Style Selector="Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource GhostHoverBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource HoverBorderBrush}" />
+    <Setter Property="BorderBrush" Value="#5A5E66" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
   </Style>
 
   <Style Selector="Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource GhostPressedBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource HoverBorderBrush}" />
+    <Setter Property="BorderBrush" Value="#5A5E66" />
   </Style>
 
   <Style Selector="Button.secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
     <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
   </Style>
 
   <Style Selector="Button.ghost, ToggleButton.ghost">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="30" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderBrush="{StaticResource AccentBrush}"
+                BorderThickness="2"
+                CornerRadius="6"
+                Margin="-2" />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
 
   <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -418,12 +309,12 @@
   </Style>
 
   <Style Selector="ToggleButton.ghost:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+    <Setter Property="Background" Value="{StaticResource GhostHoverBrush}" />
   </Style>
 
   <Style Selector="ToggleButton.ghost:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource AccentTintStrongBrush}" />
+    <Setter Property="Background" Value="#1FFFFFFF" />
   </Style>
 
   <Style Selector="ToggleButton.ghost:checked:disabled /template/ ContentPresenter#PART_ContentPresenter">
@@ -431,12 +322,12 @@
   </Style>
 
   <Style Selector="Button.ghost PathIcon, ToggleButton.ghost PathIcon">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="Height" Value="16" />
-    <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Foreground" Duration="0:0:0.15" />
+        <BrushTransition Property="Foreground" Duration="0:0:0.12" />
       </Transitions>
     </Setter>
   </Style>
@@ -450,7 +341,7 @@
   </Style>
 
   <Style Selector="Button.ghost:disabled PathIcon, ToggleButton.ghost:disabled PathIcon">
-    <Setter Property="Opacity" Value="0.35" />
+    <Setter Property="Opacity" Value="0.4" />
   </Style>
 
   <Style Selector="Button.chrome">
@@ -458,7 +349,7 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Width" Value="46" />
-    <Setter Property="Height" Value="38" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -471,7 +362,7 @@
   </Style>
 
   <Style Selector="Button.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource NavHoverBrush}" />
+    <Setter Property="Background" Value="{StaticResource GhostHoverBrush}" />
   </Style>
 
   <Style Selector="Button.chrome:pointerover Path">
@@ -479,19 +370,15 @@
   </Style>
 
   <Style Selector="Button.chrome:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{StaticResource NavPressedBrush}" />
-  </Style>
-
-  <Style Selector="Button.chrome:pressed">
-    <Setter Property="RenderTransform" Value="none" />
+    <Setter Property="Background" Value="{StaticResource GhostPressedBrush}" />
   </Style>
 
   <Style Selector="Button.chromeClose:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#E5484D" />
+    <Setter Property="Background" Value="#D9443F" />
   </Style>
 
   <Style Selector="Button.chromeClose:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#C93C41" />
+    <Setter Property="Background" Value="#B83A36" />
   </Style>
 
   <Style Selector="Button.chromeClose:pointerover Path">
@@ -505,53 +392,35 @@
   </Style>
 
   <Style Selector="ListBox.nav > ListBoxItem">
-    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Padding" Value="10,8" />
     <Setter Property="Margin" Value="0,1" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border BorderBrush="{StaticResource AccentBrush}"
                 BorderThickness="2"
-                CornerRadius="12"
+                CornerRadius="8"
                 Margin="-2" />
       </FocusAdornerTemplate>
     </Setter>
     <Setter Property="Template">
       <ControlTemplate TargetType="ListBoxItem">
-        <Panel>
-          <Border x:Name="Pill"
-                  Background="{TemplateBinding Background}"
-                  CornerRadius="{TemplateBinding CornerRadius}">
-            <Border.Transitions>
-              <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.18" />
-              </Transitions>
-            </Border.Transitions>
-          </Border>
-          <Border x:Name="Indicator"
-                  Width="3"
-                  Height="18"
-                  CornerRadius="1.5"
-                  HorizontalAlignment="Left"
-                  VerticalAlignment="Center"
-                  Background="{StaticResource AccentBrush}"
-                  Opacity="0"
-                  RenderTransform="scaleY(0.3)">
-            <Border.Transitions>
-              <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
-                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.34" Easing="0.16,1,0.3,1" />
-              </Transitions>
-            </Border.Transitions>
-          </Border>
+        <Border x:Name="Pill"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="0:0:0.12" />
+            </Transitions>
+          </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             Padding="{TemplateBinding Padding}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-        </Panel>
+        </Border>
       </ControlTemplate>
     </Setter>
   </Style>
@@ -574,35 +443,20 @@
     <Setter Property="Background" Value="{StaticResource NavSelectedBrush}" />
   </Style>
 
-  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ Border#Indicator">
-    <Setter Property="Opacity" Value="1" />
-    <Setter Property="RenderTransform" Value="scaleY(1)" />
-  </Style>
-
   <Style Selector="ListBox.nav > ListBoxItem PathIcon">
-    <Setter Property="Width" Value="18" />
-    <Setter Property="Height" Value="18" />
-    <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
-      </Transitions>
-    </Setter>
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
   </Style>
 
   <Style Selector="ListBox.nav > ListBoxItem TextBlock">
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
-      </Transitions>
-    </Setter>
   </Style>
 
   <Style Selector="ListBox.nav > ListBoxItem:pointerover PathIcon">
-    <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
   </Style>
 
   <Style Selector="ListBox.nav > ListBoxItem:pointerover TextBlock,
@@ -617,10 +471,10 @@
   <Style Selector="ListBox.segmented">
     <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
     <Setter Property="AutoScrollToSelectedItem" Value="False" />
-    <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="3" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
@@ -632,9 +486,9 @@
   </Style>
 
   <Style Selector="ListBox.segmented > ListBoxItem">
-    <Setter Property="Padding" Value="14,0" />
-    <Setter Property="MinHeight" Value="34" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -642,7 +496,7 @@
       <FocusAdornerTemplate>
         <Border BorderBrush="{StaticResource AccentBrush}"
                 BorderThickness="2"
-                CornerRadius="9"
+                CornerRadius="6"
                 Margin="-2" />
       </FocusAdornerTemplate>
     </Setter>
@@ -650,12 +504,10 @@
       <ControlTemplate TargetType="ListBoxItem">
         <Border x:Name="Pill"
                 Background="{TemplateBinding Background}"
-                CornerRadius="{TemplateBinding CornerRadius}"
-                BoxShadow="{StaticResource NoButtonShadow}">
+                CornerRadius="{TemplateBinding CornerRadius}">
           <Border.Transitions>
             <Transitions>
-              <BrushTransition Property="Background" Duration="0:0:0.18" />
-              <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" />
+              <BrushTransition Property="Background" Duration="0:0:0.12" />
             </Transitions>
           </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
@@ -673,11 +525,10 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Foreground" Duration="0:0:0.18" />
-      </Transitions>
-    </Setter>
+  </Style>
+
+  <Style Selector="ListBox.segmented > ListBoxItem:pointerover /template/ Border#Pill">
+    <Setter Property="Background" Value="{StaticResource GhostPressedBrush}" />
   </Style>
 
   <Style Selector="ListBox.segmented > ListBoxItem:pointerover TextBlock">
@@ -685,8 +536,7 @@
   </Style>
 
   <Style Selector="ListBox.segmented > ListBoxItem:selected /template/ Border#Pill">
-    <Setter Property="Background" Value="#262E40" />
-    <Setter Property="BoxShadow" Value="{StaticResource ButtonShadow}" />
+    <Setter Property="Background" Value="{StaticResource SegmentSelectedBrush}" />
   </Style>
 
   <Style Selector="ListBox.segmented > ListBoxItem:selected TextBlock">
@@ -698,6 +548,11 @@
     <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="8" />
+      </ItemsPanelTemplate>
+    </Setter>
     <Setter Property="Template">
       <ControlTemplate TargetType="ListBox">
         <ItemsPresenter Name="PART_ItemsPresenter"
@@ -708,10 +563,10 @@
   </Style>
 
   <Style Selector="ListBox.tiles > ListBoxItem">
-    <Setter Property="Padding" Value="14,12" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource StrongBorderBrush}" />
+    <Setter Property="Padding" Value="14,12,16,13" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="{StaticResource TransparentBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -719,7 +574,7 @@
       <FocusAdornerTemplate>
         <Border BorderBrush="{StaticResource AccentBrush}"
                 BorderThickness="2"
-                CornerRadius="14"
+                CornerRadius="10"
                 Margin="-3" />
       </FocusAdornerTemplate>
     </Setter>
@@ -732,40 +587,40 @@
                 CornerRadius="{TemplateBinding CornerRadius}">
           <Border.Transitions>
             <Transitions>
-              <BrushTransition Property="Background" Duration="0:0:0.18" />
-              <BrushTransition Property="BorderBrush" Duration="0:0:0.18" />
+              <BrushTransition Property="Background" Duration="0:0:0.14" />
+              <BrushTransition Property="BorderBrush" Duration="0:0:0.14" />
             </Transitions>
           </Border.Transitions>
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="Auto,*">
+            <Panel Grid.Column="0"
+                   Width="16"
+                   Height="16"
+                   Margin="14,14,0,0"
+                   VerticalAlignment="Top">
+              <Ellipse x:Name="Ring"
+                       Stroke="{StaticResource RadioRingBrush}"
+                       StrokeThickness="1.5" />
+              <Ellipse x:Name="Dot"
+                       Width="8"
+                       Height="8"
+                       Fill="{StaticResource AccentBrush}"
+                       Opacity="0"
+                       RenderTransform="scale(0.4)">
+                <Ellipse.Transitions>
+                  <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="0.16,1,0.3,1" />
+                  </Transitions>
+                </Ellipse.Transitions>
+              </Ellipse>
+            </Panel>
             <ContentPresenter x:Name="PART_ContentPresenter"
-                              Grid.Column="0"
+                              Grid.Column="1"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               Padding="{TemplateBinding Padding}"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-            <Border x:Name="Check"
-                    Grid.Column="1"
-                    Width="18"
-                    Height="18"
-                    CornerRadius="9"
-                    Margin="0,12,12,0"
-                    VerticalAlignment="Top"
-                    Background="{StaticResource AccentBrush}"
-                    Opacity="0"
-                    RenderTransform="scale(0.6)">
-              <Border.Transitions>
-                <Transitions>
-                  <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
-                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.28" Easing="0.16,1,0.3,1" />
-                </Transitions>
-              </Border.Transitions>
-              <Path Data="M4.6,9.2 L7.6,12.2 L13.4,6.2"
-                    Stroke="{StaticResource AccentForegroundBrush}"
-                    StrokeThickness="2"
-                    StrokeLineCap="Round"
-                    StrokeJoin="Round" />
-            </Border>
           </Grid>
         </Border>
       </ControlTemplate>
@@ -773,8 +628,11 @@
   </Style>
 
   <Style Selector="ListBox.tiles > ListBoxItem:pointerover /template/ Border#Tile">
-    <Setter Property="Background" Value="#131925" />
-    <Setter Property="BorderBrush" Value="{StaticResource HoverBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource HoverLineBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.tiles > ListBoxItem:pointerover /template/ Ellipse#Ring">
+    <Setter Property="Stroke" Value="#7A7E86" />
   </Style>
 
   <Style Selector="ListBox.tiles > ListBoxItem:selected /template/ Border#Tile">
@@ -782,32 +640,36 @@
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
 
-  <Style Selector="ListBox.tiles > ListBoxItem:selected /template/ Border#Check">
+  <Style Selector="ListBox.tiles > ListBoxItem:selected /template/ Ellipse#Ring">
+    <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.tiles > ListBoxItem:selected /template/ Ellipse#Dot">
     <Setter Property="Opacity" Value="1" />
     <Setter Property="RenderTransform" Value="scale(1)" />
   </Style>
 
   <Style Selector="ListBox.tiles > ListBoxItem TextBlock.tileTitle">
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="13.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="ListBox.tiles > ListBoxItem TextBlock.tileText">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="LineHeight" Value="18" />
     <Setter Property="Foreground" Value="{StaticResource DimTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="TextBox.field">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="MinHeight" Value="42" />
-    <Setter Property="FontSize" Value="14" />
-    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="Padding" Value="11,0" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
     <Setter Property="SelectionBrush" Value="{StaticResource AccentSelectionBrush}" />
   </Style>
@@ -816,9 +678,9 @@
     <Setter Property="BoxShadow" Value="{StaticResource NoFocusRingShadow}" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
-        <BrushTransition Property="Background" Duration="0:0:0.15" />
-        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.16" />
       </Transitions>
     </Setter>
   </Style>
@@ -835,23 +697,23 @@
 
   <Style Selector="TextBox.field.mismatch:focus-within /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
-    <Setter Property="BoxShadow" Value="0 0 0 3 #33F2707B" />
+    <Setter Property="BoxShadow" Value="{StaticResource DangerRingShadow}" />
   </Style>
 
   <Style Selector="TextBox.field StackPanel.fieldActions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="2" />
-    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="Spacing" Value="1" />
+    <Setter Property="Margin" Value="0,0,5,0" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Border.meterSegment">
     <Setter Property="Height" Value="4" />
-    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="CornerRadius" Value="1" />
     <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.24" />
+        <BrushTransition Property="Background" Duration="0:0:0.2" />
       </Transitions>
     </Setter>
   </Style>
@@ -872,27 +734,40 @@
     <Setter Property="Background" Value="{StaticResource SuccessBrush}" />
   </Style>
 
-  <Style Selector="ProgressBar">
-    <Setter Property="MinHeight" Value="6" />
-    <Setter Property="Height" Value="6" />
-    <Setter Property="CornerRadius" Value="3" />
-    <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
-    <Setter Property="Foreground" Value="{StaticResource ProgressFillBrush}" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Value" Duration="0:0:0.3" Easing="0.25,0.8,0.25,1" />
-      </Transitions>
+  <Style Selector="ItemsControl.chunks">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <UniformGrid Rows="1" ColumnSpacing="3" />
+      </ItemsPanelTemplate>
     </Setter>
+  </Style>
+
+  <Style Selector="Border.chunk">
+    <Setter Property="Height" Value="12" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
+  </Style>
+
+  <Style Selector="Border.chunk.lit">
+    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+  </Style>
+
+  <Style Selector="ProgressBar">
+    <Setter Property="MinHeight" Value="4" />
+    <Setter Property="Height" Value="4" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
   </Style>
 
   <Style Selector="Ellipse.spinnerTrack">
     <Setter Property="Stroke" Value="#1FFFFFFF" />
-    <Setter Property="StrokeThickness" Value="2.5" />
+    <Setter Property="StrokeThickness" Value="2" />
   </Style>
 
   <Style Selector="Arc.spinner">
     <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
-    <Setter Property="StrokeThickness" Value="2.5" />
+    <Setter Property="StrokeThickness" Value="2" />
     <Setter Property="StrokeLineCap" Value="Round" />
     <Setter Property="StartAngle" Value="-90" />
     <Setter Property="SweepAngle" Value="100" />

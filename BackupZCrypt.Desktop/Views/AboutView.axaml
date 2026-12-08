@@ -9,16 +9,16 @@
 
   <UserControl.Resources>
     <DataTemplate x:Key="AlgorithmTemplate" x:DataType="m:AlgorithmInfo">
-      <StackPanel Spacing="5">
+      <StackPanel Spacing="4">
         <TextBlock Text="{Binding Name}"
-                   FontSize="14"
+                   FontSize="13.5"
                    FontWeight="SemiBold"
                    Foreground="{StaticResource PrimaryTextBrush}" />
         <TextBlock Text="{Binding Summary}"
-                   FontSize="12"
-                   FontWeight="Medium"
+                   FontSize="13"
+                   LineHeight="19"
                    TextWrapping="Wrap"
-                   Foreground="{StaticResource AccentBrush}" />
+                   Foreground="{StaticResource PrimaryTextBrush}" />
         <TextBlock Classes="body" Text="{Binding Description}" />
       </StackPanel>
     </DataTemplate>
@@ -28,148 +28,116 @@
     <Style Selector="ItemsControl.algorithms > ContentPresenter">
       <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
       <Setter Property="BorderThickness" Value="0,1,0,0" />
-      <Setter Property="Padding" Value="0,16,0,0" />
+      <Setter Property="Padding" Value="0,14,0,0" />
     </Style>
 
     <Style Selector="ItemsControl.algorithms > ContentPresenter:nth-child(n+2)">
-      <Setter Property="Margin" Value="0,16,0,0" />
+      <Setter Property="Margin" Value="0,14,0,0" />
     </Style>
 
-    <Style Selector="Grid.guideItem TextBlock.body">
-      <Setter Property="Margin" Value="0,3,0,0" />
+    <Style Selector="Grid.guideItem PathIcon">
+      <Setter Property="Width" Value="15" />
+      <Setter Property="Height" Value="15" />
+      <Setter Property="Margin" Value="0,2,10,0" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+    </Style>
+
+    <Style Selector="Grid.guideItem TextBlock.label">
+      <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
   </UserControl.Styles>
 
   <ScrollViewer>
-    <StackPanel Margin="40,28,40,40" Spacing="16" MaxWidth="820">
+    <StackPanel Classes="page">
 
-      <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,8">
-        <Border Grid.Column="0" Classes="pageIcon">
-          <PathIcon Data="{x:Static assets:Icons.Info}" />
-        </Border>
-        <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="4" VerticalAlignment="Center">
-          <TextBlock Classes="h1" Text="{x:Static res:Strings.AboutTitle}" />
-          <TextBlock Classes="subtitle" Text="{x:Static res:Strings.AboutSubtitle}" />
-        </StackPanel>
-      </Grid>
+      <StackPanel Classes="pageHeader">
+        <TextBlock Classes="h1" Text="{x:Static res:Strings.AboutTitle}" />
+        <TextBlock Classes="subtitle" Text="{x:Static res:Strings.AboutSubtitle}" />
+      </StackPanel>
 
-      <Border Classes="card">
-        <StackPanel Spacing="20">
-          <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.HelpGuideSection}" />
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.HelpGuideSection}" />
 
-          <StackPanel Spacing="18">
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*">
-              <Border Grid.Column="0" Classes="helpBadge">
-                <PathIcon Data="{x:Static assets:Icons.ShieldLock}" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{x:Static res:Strings.HelpCreateTitle}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.HelpCreateText}" />
-              </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="18">
+            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldLock}" />
+              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpCreateTitle}" />
+              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpCreateText}" />
             </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*">
-              <Border Grid.Column="0" Classes="helpBadge">
-                <PathIcon Data="{x:Static assets:Icons.ArrowSync}" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{x:Static res:Strings.HelpUpdateTitle}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.HelpUpdateText}" />
-              </StackPanel>
+            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ArrowSync}" />
+              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpUpdateTitle}" />
+              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpUpdateText}" />
             </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*">
-              <Border Grid.Column="0" Classes="helpBadge">
-                <PathIcon Data="{x:Static assets:Icons.BoxArrowDown}" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{x:Static res:Strings.HelpRestoreTitle}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.HelpRestoreText}" />
-              </StackPanel>
+            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.BoxArrowDown}" />
+              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpRestoreTitle}" />
+              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpRestoreText}" />
             </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*">
-              <Border Grid.Column="0" Classes="helpBadge">
-                <PathIcon Data="{x:Static assets:Icons.ShieldCheck}" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{x:Static res:Strings.HelpVerifyTitle}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.HelpVerifyText}" />
-              </StackPanel>
+            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldCheck}" />
+              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpVerifyTitle}" />
+              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpVerifyText}" />
             </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*">
-              <Border Grid.Column="0" Classes="helpBadge">
-                <PathIcon Data="{x:Static assets:Icons.Settings}" />
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Classes="label" Text="{x:Static res:Strings.HelpSettingsTitle}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.HelpSettingsText}" />
-              </StackPanel>
+            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Settings}" />
+              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpSettingsTitle}" />
+              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpSettingsText}" />
             </Grid>
-          </StackPanel>
-        </StackPanel>
-      </Border>
 
-      <Border Classes="notice warning" Padding="18,16">
-        <Grid ColumnDefinitions="Auto,*">
-          <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Key}" Width="18" Height="18" Margin="0,1,14,0" />
-          <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{x:Static res:Strings.HelpPasswordTitle}" />
-            <TextBlock Foreground="{StaticResource PrimaryTextBrush}" Text="{x:Static res:Strings.HelpPasswordText}" />
+            <Border Classes="notice warning" Padding="14,12">
+              <Grid ColumnDefinitions="Auto,*">
+                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Key}" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.HelpPasswordTitle}" />
+                  <TextBlock Text="{x:Static res:Strings.HelpPasswordText}" />
+                </StackPanel>
+              </Grid>
+            </Border>
           </StackPanel>
         </Grid>
       </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="18">
-          <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="stepBadge">
-                <PathIcon Data="{x:Static assets:Icons.Lock}" />
-              </Border>
-              <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
-            </StackPanel>
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
+          <StackPanel Grid.Column="1" Spacing="16">
             <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionIntro}" />
+            <ItemsControl Classes="algorithms"
+                          ItemsSource="{Binding EncryptionAlgorithms}"
+                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
           </StackPanel>
-          <ItemsControl Classes="algorithms"
-                        ItemsSource="{Binding EncryptionAlgorithms}"
-                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
-        </StackPanel>
+        </Grid>
       </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="18">
-          <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="stepBadge">
-                <PathIcon Data="{x:Static assets:Icons.Key}" />
-              </Border>
-              <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
-            </StackPanel>
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
+          <StackPanel Grid.Column="1" Spacing="16">
             <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationIntro}" />
+            <ItemsControl Classes="algorithms"
+                          ItemsSource="{Binding KeyDerivationAlgorithms}"
+                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
           </StackPanel>
-          <ItemsControl Classes="algorithms"
-                        ItemsSource="{Binding KeyDerivationAlgorithms}"
-                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
-        </StackPanel>
+        </Grid>
       </Border>
 
-      <Border Classes="card">
-        <StackPanel Spacing="18">
-          <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="stepBadge">
-                <PathIcon Data="{x:Static assets:Icons.Archive}" />
-              </Border>
-              <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.CompressionLabel}" />
-            </StackPanel>
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.CompressionLabel}" />
+          <StackPanel Grid.Column="1" Spacing="16">
             <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionIntro}" />
+            <ItemsControl Classes="algorithms"
+                          ItemsSource="{Binding CompressionAlgorithms}"
+                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
           </StackPanel>
-          <ItemsControl Classes="algorithms"
-                        ItemsSource="{Binding CompressionAlgorithms}"
-                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
-        </StackPanel>
+        </Grid>
       </Border>
     </StackPanel>
   </ScrollViewer>

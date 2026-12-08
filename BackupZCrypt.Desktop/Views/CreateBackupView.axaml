@@ -11,167 +11,155 @@
 
   <Grid RowDefinitions="*,Auto">
     <ScrollViewer Grid.Row="0">
-      <StackPanel Margin="40,28,40,32" Spacing="16" MaxWidth="820">
+      <StackPanel Classes="page">
 
-        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,8">
-          <Border Grid.Column="0" Classes="pageIcon">
-            <PathIcon Data="{x:Static assets:Icons.ShieldLock}" />
-          </Border>
-          <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="4" VerticalAlignment="Center">
-            <TextBlock Classes="h1" Text="{x:Static res:Strings.CreateTitle}" />
-            <TextBlock Classes="subtitle" Text="{x:Static res:Strings.CreateSubtitle}" />
-          </StackPanel>
-        </Grid>
+        <StackPanel Classes="pageHeader">
+          <TextBlock Classes="h1" Text="{x:Static res:Strings.CreateTitle}" />
+          <TextBlock Classes="subtitle" Text="{x:Static res:Strings.CreateSubtitle}" />
+        </StackPanel>
 
-        <Border Classes="card">
-          <StackPanel Spacing="18">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="stepBadge">
-                <TextBlock Text="1" />
-              </Border>
-              <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.SectionLocations}" />
+        <Border Classes="section">
+          <Grid ColumnDefinitions="176,*">
+            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.SectionLocations}" />
+
+            <StackPanel Grid.Column="1" Classes="fields">
+              <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.SourceLabel}" />
+                <TextBox Classes="field"
+                         AutomationProperties.Name="{x:Static res:Strings.SourceLabel}"
+                         Text="{Binding SourcePath}"
+                         PlaceholderText="{x:Static res:Strings.SourceHint}">
+                  <TextBox.InnerRightContent>
+                    <StackPanel Classes="fieldActions">
+                      <Button Classes="ghost"
+                              ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
+                              Command="{Binding PickSourceFolderCommand}">
+                        <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
+                      </Button>
+                    </StackPanel>
+                  </TextBox.InnerRightContent>
+                </TextBox>
+              </StackPanel>
+
+              <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.DestinationLabel}" />
+                <TextBox Classes="field"
+                         AutomationProperties.Name="{x:Static res:Strings.DestinationLabel}"
+                         Text="{Binding DestinationPath}"
+                         PlaceholderText="{x:Static res:Strings.DestinationHint}">
+                  <TextBox.InnerRightContent>
+                    <StackPanel Classes="fieldActions">
+                      <Button Classes="ghost"
+                              ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
+                              Command="{Binding PickDestinationFolderCommand}">
+                        <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
+                      </Button>
+                    </StackPanel>
+                  </TextBox.InnerRightContent>
+                </TextBox>
+              </StackPanel>
             </StackPanel>
-
-            <StackPanel Spacing="8">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.SourceLabel}" />
-              <TextBox Classes="field"
-                       AutomationProperties.Name="{x:Static res:Strings.SourceLabel}"
-                       Text="{Binding SourcePath}"
-                       PlaceholderText="{x:Static res:Strings.SourceHint}">
-                <TextBox.InnerRightContent>
-                  <StackPanel Classes="fieldActions">
-                    <Button Classes="ghost"
-                            ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
-                            AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
-                            Command="{Binding PickSourceFolderCommand}">
-                      <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
-                    </Button>
-                  </StackPanel>
-                </TextBox.InnerRightContent>
-              </TextBox>
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.DestinationLabel}" />
-              <TextBox Classes="field"
-                       AutomationProperties.Name="{x:Static res:Strings.DestinationLabel}"
-                       Text="{Binding DestinationPath}"
-                       PlaceholderText="{x:Static res:Strings.DestinationHint}">
-                <TextBox.InnerRightContent>
-                  <StackPanel Classes="fieldActions">
-                    <Button Classes="ghost"
-                            ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
-                            AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
-                            Command="{Binding PickDestinationFolderCommand}">
-                      <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
-                    </Button>
-                  </StackPanel>
-                </TextBox.InnerRightContent>
-              </TextBox>
-            </StackPanel>
-          </StackPanel>
+          </Grid>
         </Border>
 
-        <Border Classes="card">
-          <StackPanel Spacing="18">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Border Classes="stepBadge">
-                <TextBlock Text="2" />
-              </Border>
-              <TextBlock Classes="cardTitle" Text="{x:Static res:Strings.SectionSecurity}" />
+        <Border Classes="section">
+          <Grid ColumnDefinitions="176,*">
+            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.SectionSecurity}" />
+
+            <StackPanel Grid.Column="1" Classes="fields">
+              <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
+                <controls:PasswordTextBox Classes="field"
+                         AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
+                         Text="{Binding Password}"
+                         PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
+                         RevealPassword="{Binding RevealPassword}"
+                         PlaceholderText="{x:Static res:Strings.PasswordHint}">
+                  <TextBox.InnerRightContent>
+                    <StackPanel Classes="fieldActions">
+                      <ToggleButton Classes="ghost"
+                                    IsChecked="{Binding RevealPassword}"
+                                    ToolTip.Tip="{x:Static res:Strings.RevealPasswordTooltip}"
+                                    AutomationProperties.Name="{x:Static res:Strings.RevealPasswordTooltip}">
+                        <PathIcon Data="{x:Static assets:Icons.Eye}" />
+                      </ToggleButton>
+                      <Button Classes="ghost"
+                              Command="{Binding GeneratePasswordCommand}"
+                              ToolTip.Tip="{x:Static res:Strings.GenerateButton}"
+                              AutomationProperties.Name="{x:Static res:Strings.GenerateButton}">
+                        <PathIcon Data="{x:Static assets:Icons.Sparkle}" />
+                      </Button>
+                      <Button Classes="ghost"
+                              Command="{Binding CheckPasswordBreachCommand}"
+                              ToolTip.Tip="{x:Static res:Strings.CheckBreachTooltip}"
+                              AutomationProperties.Name="{x:Static res:Strings.CheckBreachTooltip}">
+                        <PathIcon Data="{x:Static assets:Icons.Magnifier}" />
+                      </Button>
+                      <Button Classes="ghost"
+                              Command="{Binding CopyPasswordCommand}"
+                              ToolTip.Tip="{x:Static res:Strings.CopyPasswordTooltip}"
+                              AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}">
+                        <PathIcon Data="{x:Static assets:Icons.Clipboard}" />
+                      </Button>
+                    </StackPanel>
+                  </TextBox.InnerRightContent>
+                </controls:PasswordTextBox>
+
+                <Grid Classes="reveal"
+                      ColumnDefinitions="*,*,*,*,*"
+                      ColumnSpacing="4"
+                      Margin="0,3,0,0"
+                      IsVisible="{Binding HasStrength}"
+                      Classes.strength-danger="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=danger}"
+                      Classes.strength-warning="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=warning}"
+                      Classes.strength-good="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=good}"
+                      Classes.strength-strong="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=strong}">
+                  <Border Grid.Column="0" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=1}" />
+                  <Border Grid.Column="1" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=2}" />
+                  <Border Grid.Column="2" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=3}" />
+                  <Border Grid.Column="3" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=4}" />
+                  <Border Grid.Column="4" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=5}" />
+                </Grid>
+
+                <TextBlock Classes="caption reveal"
+                           Foreground="{StaticResource DangerBrush}"
+                           IsVisible="{Binding ShowPasswordRuleHint}"
+                           Text="{Binding PasswordRuleHint}" />
+                <TextBlock Classes="caption reveal"
+                           IsVisible="{Binding CheckPasswordBreachCommand.IsRunning}"
+                           Text="{x:Static res:Strings.PasswordBreachChecking}" />
+                <TextBlock Classes="caption reveal"
+                           Foreground="{StaticResource DangerBrush}"
+                           IsVisible="{Binding IsPasswordBreached}"
+                           Text="{x:Static res:Strings.PasswordBreached}" />
+                <TextBlock Classes="caption reveal"
+                           Foreground="{StaticResource SuccessBrush}"
+                           IsVisible="{Binding IsPasswordNotBreached}"
+                           Text="{x:Static res:Strings.PasswordNotBreached}" />
+                <TextBlock Classes="caption reveal"
+                           Foreground="{StaticResource WarningBrush}"
+                           IsVisible="{Binding IsBreachCheckUnavailable}"
+                           Text="{x:Static res:Strings.PasswordBreachUnavailable}" />
+              </StackPanel>
+
+              <StackPanel Classes="field">
+                <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmPasswordLabel}" />
+                <controls:PasswordTextBox Classes="field"
+                         AutomationProperties.Name="{x:Static res:Strings.ConfirmPasswordLabel}"
+                         Classes.mismatch="{Binding ShowPasswordMismatch}"
+                         Text="{Binding ConfirmPassword}"
+                         PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
+                         RevealPassword="{Binding RevealPassword}"
+                         PlaceholderText="{x:Static res:Strings.ConfirmPasswordHint}" />
+                <TextBlock Classes="caption reveal"
+                           Foreground="{StaticResource DangerBrush}"
+                           IsVisible="{Binding ShowPasswordMismatch}"
+                           Text="{x:Static res:Strings.PasswordMismatch}" />
+              </StackPanel>
             </StackPanel>
-
-            <StackPanel Spacing="8">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
-              <controls:PasswordTextBox Classes="field"
-                       AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
-                       Text="{Binding Password}"
-                       PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
-                       RevealPassword="{Binding RevealPassword}"
-                       PlaceholderText="{x:Static res:Strings.PasswordHint}">
-                <TextBox.InnerRightContent>
-                  <StackPanel Classes="fieldActions">
-                    <ToggleButton Classes="ghost"
-                                  IsChecked="{Binding RevealPassword}"
-                                  ToolTip.Tip="{x:Static res:Strings.RevealPasswordTooltip}"
-                                  AutomationProperties.Name="{x:Static res:Strings.RevealPasswordTooltip}">
-                      <PathIcon Data="{x:Static assets:Icons.Eye}" />
-                    </ToggleButton>
-                    <Button Classes="ghost"
-                            Command="{Binding GeneratePasswordCommand}"
-                            ToolTip.Tip="{x:Static res:Strings.GenerateButton}"
-                            AutomationProperties.Name="{x:Static res:Strings.GenerateButton}">
-                      <PathIcon Data="{x:Static assets:Icons.Sparkle}" />
-                    </Button>
-                    <Button Classes="ghost"
-                            Command="{Binding CheckPasswordBreachCommand}"
-                            ToolTip.Tip="{x:Static res:Strings.CheckBreachTooltip}"
-                            AutomationProperties.Name="{x:Static res:Strings.CheckBreachTooltip}">
-                      <PathIcon Data="{x:Static assets:Icons.Magnifier}" />
-                    </Button>
-                    <Button Classes="ghost"
-                            Command="{Binding CopyPasswordCommand}"
-                            ToolTip.Tip="{x:Static res:Strings.CopyPasswordTooltip}"
-                            AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}">
-                      <PathIcon Data="{x:Static assets:Icons.Clipboard}" />
-                    </Button>
-                  </StackPanel>
-                </TextBox.InnerRightContent>
-              </controls:PasswordTextBox>
-
-              <TextBlock Classes="caption reveal"
-                         Foreground="{StaticResource DangerBrush}"
-                         IsVisible="{Binding ShowPasswordRuleHint}"
-                         Text="{Binding PasswordRuleHint}" />
-
-              <Grid Classes="reveal"
-                    ColumnDefinitions="*,*,*,*,*"
-                    ColumnSpacing="6"
-                    Margin="0,4,0,0"
-                    IsVisible="{Binding HasStrength}"
-                    Classes.strength-danger="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=danger}"
-                    Classes.strength-warning="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=warning}"
-                    Classes.strength-good="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=good}"
-                    Classes.strength-strong="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthIsBand}, ConverterParameter=strong}">
-                <Border Grid.Column="0" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=1}" />
-                <Border Grid.Column="1" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=2}" />
-                <Border Grid.Column="2" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=3}" />
-                <Border Grid.Column="3" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=4}" />
-                <Border Grid.Column="4" Classes="meterSegment" Classes.lit="{Binding Strength, Converter={x:Static conv:PasswordConverters.StrengthReaches}, ConverterParameter=5}" />
-              </Grid>
-
-              <TextBlock Classes="caption reveal"
-                         IsVisible="{Binding CheckPasswordBreachCommand.IsRunning}"
-                         Text="{x:Static res:Strings.PasswordBreachChecking}" />
-              <TextBlock Classes="caption reveal"
-                         Foreground="{StaticResource DangerBrush}"
-                         IsVisible="{Binding IsPasswordBreached}"
-                         Text="{x:Static res:Strings.PasswordBreached}" />
-              <TextBlock Classes="caption reveal"
-                         Foreground="{StaticResource SuccessBrush}"
-                         IsVisible="{Binding IsPasswordNotBreached}"
-                         Text="{x:Static res:Strings.PasswordNotBreached}" />
-              <TextBlock Classes="caption reveal"
-                         Foreground="{StaticResource WarningBrush}"
-                         IsVisible="{Binding IsBreachCheckUnavailable}"
-                         Text="{x:Static res:Strings.PasswordBreachUnavailable}" />
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmPasswordLabel}" />
-              <controls:PasswordTextBox Classes="field"
-                       AutomationProperties.Name="{x:Static res:Strings.ConfirmPasswordLabel}"
-                       Classes.mismatch="{Binding ShowPasswordMismatch}"
-                       Text="{Binding ConfirmPassword}"
-                       PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
-                       RevealPassword="{Binding RevealPassword}"
-                       PlaceholderText="{x:Static res:Strings.ConfirmPasswordHint}" />
-              <TextBlock Classes="caption reveal"
-                         Foreground="{StaticResource DangerBrush}"
-                         IsVisible="{Binding ShowPasswordMismatch}"
-                         Text="{x:Static res:Strings.PasswordMismatch}" />
-            </StackPanel>
-          </StackPanel>
+          </Grid>
         </Border>
 
         <views:OperationStatusView />
@@ -179,29 +167,23 @@
     </ScrollViewer>
 
     <Border Grid.Row="1" Classes="actionBar">
-      <Grid MaxWidth="820" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <WrapPanel Grid.Column="0"
                    VerticalAlignment="Center"
-                   ItemSpacing="8"
-                   LineSpacing="8">
-          <Border Classes="chip" ToolTip.Tip="{x:Static res:Strings.EncryptionLabel}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{x:Static assets:Icons.Lock}" />
-              <TextBlock Text="{Binding EncryptionName}" />
-            </StackPanel>
-          </Border>
-          <Border Classes="chip" ToolTip.Tip="{x:Static res:Strings.KeyDerivationLabel}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{x:Static assets:Icons.Key}" />
-              <TextBlock Text="{Binding KeyDerivationName}" />
-            </StackPanel>
-          </Border>
-          <Border Classes="chip" ToolTip.Tip="{x:Static res:Strings.CompressionLabel}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{x:Static assets:Icons.Archive}" />
-              <TextBlock Text="{Binding CompressionName}" />
-            </StackPanel>
-          </Border>
+                   ItemSpacing="22"
+                   LineSpacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="specLabel" Text="{x:Static res:Strings.EncryptionLabel}" />
+            <TextBlock Classes="specValue" Text="{Binding EncryptionName}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="specLabel" Text="{x:Static res:Strings.KeyDerivationLabel}" />
+            <TextBlock Classes="specValue" Text="{Binding KeyDerivationName}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="specLabel" Text="{x:Static res:Strings.CompressionLabel}" />
+            <TextBlock Classes="specValue" Text="{Binding CompressionName}" />
+          </StackPanel>
         </WrapPanel>
 
         <Button Grid.Column="1"
@@ -209,12 +191,8 @@
                 AutomationProperties.Name="{x:Static res:Strings.StartBackup}"
                 VerticalAlignment="Center"
                 IsDefault="{Binding IsActivePage}"
-                Command="{Binding StartCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <PathIcon Data="{x:Static assets:Icons.ShieldLock}" />
-            <TextBlock Text="{x:Static res:Strings.StartBackup}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
+                Command="{Binding StartCommand}"
+                Content="{x:Static res:Strings.StartBackup}" />
       </Grid>
     </Border>
   </Grid>

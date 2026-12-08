@@ -246,6 +246,9 @@ opens one grouped `bump:` pull request against `develop` every Saturday.
 BackupZCrypt is released under the [GNU General Public License v3.0](LICENSE). You are free to use, study,
 modify and redistribute it, and any derivative work must carry the same license.
 
+The interface uses the IBM Plex Sans typeface, embedded under the SIL Open Font License 1.1
+([`OFL.txt`](BackupZCrypt.Desktop/Styles/Fonts/OFL.txt)).
+
 <p align="center">
   <img
     width="100%"

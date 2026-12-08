@@ -5,6 +5,7 @@
              xmlns:views="using:BackupZCrypt.Desktop.Views"
              xmlns:res="using:BackupZCrypt.Desktop.Resources"
              xmlns:assets="using:BackupZCrypt.Desktop.Assets"
+             xmlns:conv="using:BackupZCrypt.Desktop.Converters"
              x:Class="BackupZCrypt.Desktop.Views.OperationDialog"
              x:DataType="ops:OperationSession">
 
@@ -47,68 +48,35 @@
       <Setter Property="RenderTransform" Value="translateY(10px) scale(0.98)" />
     </Style>
 
-    <Style Selector="Border.statusBadge">
-      <Setter Property="Width" Value="40" />
-      <Setter Property="Height" Value="40" />
-      <Setter Property="CornerRadius" Value="12" />
+    <Style Selector="StackPanel.dialogHeader">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="10" />
+    </Style>
+
+    <Style Selector="StackPanel.dialogHeader > PathIcon">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <Style Selector="Border.statusBadge PathIcon">
-      <Setter Property="Width" Value="20" />
-      <Setter Property="Height" Value="20" />
-    </Style>
-
-    <Style Selector="Border.statusBadge.warning">
-      <Setter Property="Background" Value="{StaticResource WarningTintBrush}" />
-    </Style>
-
-    <Style Selector="Border.statusBadge.warning PathIcon">
-      <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
-    </Style>
-
-    <Style Selector="Border.resultBadge">
-      <Setter Property="Width" Value="64" />
-      <Setter Property="Height" Value="64" />
-      <Setter Property="CornerRadius" Value="32" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
-    </Style>
-
-    <Style Selector="Border.resultBadge PathIcon">
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Height" Value="32" />
-    </Style>
-
-    <Style Selector="Border.resultBadge.success">
-      <Setter Property="Background" Value="{StaticResource SuccessTintBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource SuccessOutlineBrush}" />
-    </Style>
-
-    <Style Selector="Border.resultBadge.success PathIcon">
-      <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
-    </Style>
-
-    <Style Selector="Border.resultBadge.danger">
-      <Setter Property="Background" Value="{StaticResource DangerTintBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource DangerOutlineBrush}" />
-    </Style>
-
-    <Style Selector="Border.resultBadge.danger PathIcon">
-      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    <Style Selector="TextBlock.dialogTitle">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LineHeight" Value="22" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
     </Style>
 
     <Style Selector="Border.resultStats">
-      <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,12" />
     </Style>
 
     <Style Selector="Border.resultStats PathIcon">
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="16" />
+      <Setter Property="Width" Value="15" />
+      <Setter Property="Height" Value="15" />
       <Setter Property="Margin" Value="0,0,12,0" />
       <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -134,23 +102,23 @@
                              Background="{StaticResource ScrimBrush}" />
 
     <Border x:Name="Card"
-            Width="460"
+            Width="480"
             Margin="24"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Background="{StaticResource RaisedBackgroundBrush}"
-            BorderBrush="{StaticResource CardOutlineBrush}"
+            BorderBrush="{StaticResource DialogLineBrush}"
             BorderThickness="1"
-            CornerRadius="16"
-            Padding="28"
+            CornerRadius="12"
+            Padding="26,24,26,26"
             BoxShadow="{StaticResource DialogShadow}"
             Focusable="True"
             KeyboardNavigation.TabNavigation="Cycle">
       <Panel>
 
-        <StackPanel x:Name="RunningPanel" Classes="reveal" Spacing="18" IsVisible="False">
+        <StackPanel x:Name="RunningPanel" Classes="reveal" Spacing="16" IsVisible="False">
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <Panel Grid.Column="0" Width="22" Height="22" VerticalAlignment="Center">
+            <Panel Grid.Column="0" Width="18" Height="18" VerticalAlignment="Center">
               <Ellipse Classes="spinnerTrack" />
               <Arc Classes="spinner">
                 <Arc.RenderTransform>
@@ -159,9 +127,8 @@
               </Arc>
             </Panel>
             <TextBlock Grid.Column="1"
-                       Classes="cardTitle"
-                       FontSize="16"
-                       Margin="12,0,12,0"
+                       Classes="dialogTitle"
+                       Margin="10,0,12,0"
                        Text="{x:Static res:Strings.ProgressTitle}" />
             <TextBlock Grid.Column="2"
                        Classes="numeric"
@@ -173,13 +140,26 @@
                        Text="{Binding ProgressValue, StringFormat={}{0:0}%}" />
           </Grid>
 
-          <ProgressBar Minimum="0"
-                       Maximum="100"
-                       IsIndeterminate="{Binding IsProgressIndeterminate}"
-                       Value="{Binding ProgressValue, Mode=OneWay}" />
+          <Panel Margin="0,2,0,0">
+            <ItemsControl Classes="chunks"
+                          IsVisible="{Binding !IsProgressIndeterminate}"
+                          ItemsSource="{Binding ProgressValue, Converter={x:Static conv:ProgressConverters.ToSegments}, ConverterParameter=32}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:Boolean">
+                  <Border Classes="chunk" Classes.lit="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ProgressBar Minimum="0"
+                         Maximum="100"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding IsProgressIndeterminate}"
+                         IsIndeterminate="{Binding IsProgressIndeterminate}"
+                         Value="{Binding ProgressValue, Mode=OneWay}" />
+          </Panel>
 
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2,0,0">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
               <TextBlock Classes="label numeric" Text="{Binding ProgressText}" />
               <TextBlock Classes="caption numeric" Text="{Binding ElapsedText}" />
             </StackPanel>
@@ -191,14 +171,10 @@
           </Grid>
         </StackPanel>
 
-        <StackPanel x:Name="WarningsPanel" Classes="reveal" Spacing="18" IsVisible="False">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Border Classes="statusBadge warning">
-              <PathIcon Data="{x:Static assets:Icons.Warning}" />
-            </Border>
-            <TextBlock Classes="cardTitle"
-                       FontSize="16"
-                       Text="{x:Static res:Strings.WarningsTitle}" />
+        <StackPanel x:Name="WarningsPanel" Classes="reveal" Spacing="16" IsVisible="False">
+          <StackPanel Classes="dialogHeader">
+            <PathIcon Data="{x:Static assets:Icons.Warning}" Foreground="{StaticResource WarningBrush}" />
+            <TextBlock Classes="dialogTitle" Text="{x:Static res:Strings.WarningsTitle}" />
           </StackPanel>
 
           <Border Classes="notice warning" Padding="14,10">
@@ -222,7 +198,7 @@
             </ScrollViewer>
           </Border>
 
-          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
             <Button Classes="secondary"
                     Content="{x:Static res:Strings.DismissButton}"
                     Command="{Binding DismissWarningsCommand}" />
@@ -232,27 +208,23 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel x:Name="ResultPanel" Classes="reveal" Spacing="20" IsVisible="False">
-          <StackPanel Spacing="14">
-            <Panel HorizontalAlignment="Center">
-              <Border Classes="resultBadge success" IsVisible="{Binding ResultIsSuccess}">
-                <PathIcon Data="{x:Static assets:Icons.CheckCircle}" />
-              </Border>
-              <Border Classes="resultBadge danger" IsVisible="{Binding !ResultIsSuccess}">
-                <PathIcon Data="{x:Static assets:Icons.ErrorCircle}" />
-              </Border>
+        <StackPanel x:Name="ResultPanel" Classes="reveal" Spacing="16" IsVisible="False">
+          <StackPanel Classes="dialogHeader">
+            <Panel>
+              <PathIcon Width="20" Height="20"
+                        Data="{x:Static assets:Icons.CheckCircle}"
+                        Foreground="{StaticResource SuccessBrush}"
+                        IsVisible="{Binding ResultIsSuccess}" />
+              <PathIcon Width="20" Height="20"
+                        Data="{x:Static assets:Icons.ErrorCircle}"
+                        Foreground="{StaticResource DangerBrush}"
+                        IsVisible="{Binding !ResultIsSuccess}" />
             </Panel>
-            <TextBlock HorizontalAlignment="Center"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap"
-                       FontSize="18"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource PrimaryTextBrush}"
-                       Text="{Binding ResultTitle}" />
+            <TextBlock Classes="dialogTitle" Text="{Binding ResultTitle}" />
           </StackPanel>
 
           <Border Classes="resultStats" IsVisible="{Binding HasResultDetails}">
-            <StackPanel Spacing="12">
+            <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*">
                 <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Document}" />
                 <TextBlock Grid.Column="1" Text="{Binding ResultFiles}" />
@@ -316,7 +288,9 @@
 
           <Button Classes.primary="{Binding ResultIsSuccess}"
                   Classes.secondary="{Binding !ResultIsSuccess}"
-                  HorizontalAlignment="Stretch"
+                  HorizontalAlignment="Right"
+                  MinWidth="96"
+                  Margin="0,4,0,0"
                   Content="{x:Static res:Strings.CloseButton}"
                   Command="{Binding DismissResultCommand}" />
         </StackPanel>

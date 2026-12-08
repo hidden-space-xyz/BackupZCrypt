@@ -9,125 +9,98 @@
   </Application.DataTemplates>
 
   <Application.Resources>
-    <Color x:Key="SystemAccentColor">#8AD65E</Color>
-    <Color x:Key="SystemAccentColorDark1">#76C34B</Color>
-    <Color x:Key="SystemAccentColorDark2">#62A93B</Color>
-    <Color x:Key="SystemAccentColorDark3">#4E8C2E</Color>
-    <Color x:Key="SystemAccentColorLight1">#A0E07B</Color>
-    <Color x:Key="SystemAccentColorLight2">#B6E999</Color>
-    <Color x:Key="SystemAccentColorLight3">#CDF1B8</Color>
+    <Color x:Key="SystemAccentColor">#4DB87F</Color>
+    <Color x:Key="SystemAccentColorDark1">#43A672</Color>
+    <Color x:Key="SystemAccentColorDark2">#399364</Color>
+    <Color x:Key="SystemAccentColorDark3">#2F7E55</Color>
+    <Color x:Key="SystemAccentColorLight1">#62C48F</Color>
+    <Color x:Key="SystemAccentColorLight2">#7FD1A4</Color>
+    <Color x:Key="SystemAccentColorLight3">#A3DFBE</Color>
 
-    <Color x:Key="AppBackgroundColor">#0C0F16</Color>
-    <Color x:Key="SidebarBackgroundColor">#10141C</Color>
-    <Color x:Key="SurfaceColor">#151A24</Color>
-    <Color x:Key="SurfaceRaisedColor">#1A202D</Color>
-    <Color x:Key="FieldBackgroundColor">#0E1219</Color>
-    <Color x:Key="FieldBackgroundHoverColor">#11161F</Color>
-    <Color x:Key="BorderColor">#222938</Color>
-    <Color x:Key="StrongBorderColor">#2B3344</Color>
-    <Color x:Key="HoverBorderColor">#3B455A</Color>
-    <Color x:Key="DividerColor">#1C2230</Color>
-    <Color x:Key="PrimaryTextColor">#ECEFF6</Color>
-    <Color x:Key="DimTextColor">#A3ACBD</Color>
-    <Color x:Key="MutedTextColor">#6F7A8E</Color>
+    <Color x:Key="AppBackgroundColor">#1A1C1F</Color>
+    <Color x:Key="SidebarBackgroundColor">#141618</Color>
+    <Color x:Key="SurfaceRaisedColor">#212327</Color>
+    <Color x:Key="FieldBackgroundColor">#212429</Color>
+    <Color x:Key="FieldBackgroundHoverColor">#25282D</Color>
+    <Color x:Key="LineColor">#2D3035</Color>
+    <Color x:Key="HoverLineColor">#464A51</Color>
+    <Color x:Key="DividerColor">#26292D</Color>
+    <Color x:Key="PrimaryTextColor">#ECEAE6</Color>
+    <Color x:Key="DimTextColor">#A4A3A0</Color>
+    <Color x:Key="MutedTextColor">#87888D</Color>
 
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
-    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource SurfaceColor}" />
     <SolidColorBrush x:Key="RaisedBackgroundBrush" Color="{StaticResource SurfaceRaisedColor}" />
     <SolidColorBrush x:Key="FieldBackgroundBrush" Color="{StaticResource FieldBackgroundColor}" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource BorderColor}" />
-    <SolidColorBrush x:Key="StrongBorderBrush" Color="{StaticResource StrongBorderColor}" />
-    <SolidColorBrush x:Key="HoverBorderBrush" Color="{StaticResource HoverBorderColor}" />
+    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
+    <SolidColorBrush x:Key="HoverLineBrush" Color="{StaticResource HoverLineColor}" />
     <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}" />
+    <SolidColorBrush x:Key="DialogLineBrush" Color="#34373D" />
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="DimTextBrush" Color="{StaticResource DimTextColor}" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
     <SolidColorBrush x:Key="TransparentBrush" Color="#00000000" />
 
-    <LinearGradientBrush x:Key="CardOutlineBrush" StartPoint="50%,0%" EndPoint="50%,100%">
-      <GradientStop Offset="0" Color="#293144" />
-      <GradientStop Offset="1" Color="#1D2330" />
-    </LinearGradientBrush>
-
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource SystemAccentColor}" />
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#07140A" />
-    <SolidColorBrush x:Key="AccentTintBrush" Color="#178AD65E" />
-    <SolidColorBrush x:Key="AccentTintStrongBrush" Color="#268AD65E" />
-    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#4D8AD65E" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource SystemAccentColorLight1}" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource SystemAccentColorDark1}" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0A140E" />
+    <SolidColorBrush x:Key="AccentTintBrush" Color="#124DB87F" />
+    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#594DB87F" />
+    <SolidColorBrush x:Key="DisabledButtonBrush" Color="#2A2D32" />
 
-    <LinearGradientBrush x:Key="PrimaryButtonBrush" StartPoint="50%,0%" EndPoint="50%,100%">
-      <GradientStop Offset="0" Color="#9FE276" />
-      <GradientStop Offset="1" Color="#79CA55" />
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="DisabledButtonBrush" Color="#212836" />
+    <SolidColorBrush x:Key="NavSelectedBrush" Color="#24272B" />
+    <SolidColorBrush x:Key="NavHoverBrush" Color="#1C1E21" />
+    <SolidColorBrush x:Key="NavPressedBrush" Color="#202226" />
+    <SolidColorBrush x:Key="GhostHoverBrush" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="GhostPressedBrush" Color="#0CFFFFFF" />
+    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#33363C" />
+    <SolidColorBrush x:Key="RadioRingBrush" Color="#5A5E66" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#B30E0F11" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="#2B2E33" />
 
-    <LinearGradientBrush x:Key="ProgressFillBrush" StartPoint="0%,50%" EndPoint="100%,50%">
-      <GradientStop Offset="0" Color="#2FBF95" />
-      <GradientStop Offset="1" Color="#A4E36E" />
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="ProgressTrackBrush" Color="#232A39" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#58C08A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#E3B455" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#E5736B" />
+    <SolidColorBrush x:Key="StrengthGoodBrush" Color="#A9C65A" />
+    <SolidColorBrush x:Key="SuccessTintBrush" Color="#1458C08A" />
+    <SolidColorBrush x:Key="WarningTintBrush" Color="#14E3B455" />
+    <SolidColorBrush x:Key="DangerTintBrush" Color="#16E5736B" />
+    <SolidColorBrush x:Key="DangerOutlineBrush" Color="#80E5736B" />
 
-    <LinearGradientBrush x:Key="IconTileBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-      <GradientStop Offset="0" Color="#338AD65E" />
-      <GradientStop Offset="1" Color="#0F22B79A" />
-    </LinearGradientBrush>
-
-    <LinearGradientBrush x:Key="NavSelectedBrush" StartPoint="0%,50%" EndPoint="100%,50%">
-      <GradientStop Offset="0" Color="#268AD65E" />
-      <GradientStop Offset="1" Color="#0A8AD65E" />
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="NavHoverBrush" Color="#0DFFFFFF" />
-    <SolidColorBrush x:Key="NavPressedBrush" Color="#08FFFFFF" />
-    <SolidColorBrush x:Key="GhostHoverBrush" Color="#12FFFFFF" />
-    <SolidColorBrush x:Key="GhostPressedBrush" Color="#0AFFFFFF" />
-    <SolidColorBrush x:Key="ScrimBrush" Color="#B8060910" />
-
-    <SolidColorBrush x:Key="SuccessBrush" Color="#45D08F" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#F2C14E" />
-    <SolidColorBrush x:Key="DangerBrush" Color="#F2707B" />
-    <SolidColorBrush x:Key="StrengthGoodBrush" Color="#B5D957" />
-    <SolidColorBrush x:Key="SuccessTintBrush" Color="#1A45D08F" />
-    <SolidColorBrush x:Key="WarningTintBrush" Color="#17F2C14E" />
-    <SolidColorBrush x:Key="DangerTintBrush" Color="#17F2707B" />
-    <SolidColorBrush x:Key="SuccessOutlineBrush" Color="#4045D08F" />
-    <SolidColorBrush x:Key="WarningOutlineBrush" Color="#3DF2C14E" />
-    <SolidColorBrush x:Key="DangerOutlineBrush" Color="#3DF2707B" />
-
-    <BoxShadows x:Key="CardShadow">0 1 2 0 #24000000, 0 8 24 0 #14000000</BoxShadows>
-    <BoxShadows x:Key="DialogShadow">0 8 24 0 #59000000, 0 32 80 0 #8C000000</BoxShadows>
-    <BoxShadows x:Key="ButtonShadow">0 1 2 0 #40000000, 0 2 6 0 #1F000000</BoxShadows>
-    <BoxShadows x:Key="ButtonHoverShadow">0 2 4 0 #40000000, 0 6 16 0 #2E000000</BoxShadows>
-    <BoxShadows x:Key="ButtonPressedShadow">0 1 1 0 #40000000, 0 1 3 0 #1F000000</BoxShadows>
-    <BoxShadows x:Key="NoButtonShadow">0 0 0 0 #00000000, 0 0 0 0 #00000000</BoxShadows>
-    <BoxShadows x:Key="FocusRingShadow">0 0 0 3 #408AD65E</BoxShadows>
-    <BoxShadows x:Key="NoFocusRingShadow">0 0 0 0 #008AD65E</BoxShadows>
+    <BoxShadows x:Key="DialogShadow">0 2 6 0 #40000000, 0 18 48 0 #73000000</BoxShadows>
+    <BoxShadows x:Key="FocusRingShadow">0 0 0 3 #384DB87F</BoxShadows>
+    <BoxShadows x:Key="NoFocusRingShadow">0 0 0 0 #004DB87F</BoxShadows>
+    <BoxShadows x:Key="DangerRingShadow">0 0 0 3 #33E5736B</BoxShadows>
 
     <FontFamily x:Key="MonoFontFamily">Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace</FontFamily>
+
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
 
     <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource FieldBackgroundColor}" />
     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource FieldBackgroundHoverColor}" />
     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource FieldBackgroundColor}" />
-    <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource StrongBorderColor}" />
-    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource HoverBorderColor}" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource LineColor}" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource HoverLineColor}" />
     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource SystemAccentColor}" />
     <SolidColorBrush x:Key="TextControlForeground" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{StaticResource PrimaryTextColor}" />
     <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource MutedTextColor}" />
-    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#4D8AD65E" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#594DB87F" />
     <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
     <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
 
-    <SolidColorBrush x:Key="ToolTipBackground" Color="{StaticResource SurfaceRaisedColor}" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#2A2D32" />
     <SolidColorBrush x:Key="ToolTipForeground" Color="{StaticResource PrimaryTextColor}" />
-    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="{StaticResource StrongBorderColor}" />
-    <Thickness x:Key="ToolTipBorderThemePadding">9,6</Thickness>
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#3A3D43" />
+    <Thickness x:Key="ToolTipBorderThemePadding">8,5</Thickness>
     <x:Double x:Key="ToolTipContentThemeFontSize">12</x:Double>
-    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
 
     <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{StaticResource SurfaceRaisedColor}" />
-    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="{StaticResource StrongBorderColor}" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#3A3D43" />
 
     <DrawingImage x:Key="AppLogoImage">
       <DrawingGroup>
