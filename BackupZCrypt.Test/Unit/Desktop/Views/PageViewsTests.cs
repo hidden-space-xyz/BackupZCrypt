@@ -27,6 +27,39 @@ namespace BackupZCrypt.Test.Unit.Desktop.Views;
 public sealed class PageViewsTests
 {
     [Fact]
+    internal Task SettingsView_TileLists_NeverClipTheTilesTheyLayOut()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var page = services.GetRequiredService<SettingsViewModel>();
+            await page.OnNavigatedToAsync();
+            var window = HeadlessUi.Show(new SettingsView { DataContext = page });
+
+            try
+            {
+                var lists = window.GetLogicalDescendants().OfType<ListBox>().Where(static l => l.Classes.Contains("tiles")).ToArray();
+                await HeadlessUi.WaitUntilAsync(() => lists.All(static l => l.GetRealizedContainers().Count() == l.ItemCount));
+
+                Assert.Multiple(
+                    () => Assert.Equal(3, lists.Length),
+                    () => Assert.All(
+                        lists.SelectMany(static l => l.GetRealizedContainers().Select(item => (List: l, Item: item))),
+                        static pair => Assert.DoesNotContain(
+                            pair.Item.GetVisualAncestors().TakeWhile(ancestor => !ReferenceEquals(ancestor, pair.List.GetVisualParent())),
+                            static ancestor => ancestor.ClipToBounds
+                        )
+                    )
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     internal Task SettingsView_ShowsEveryOptionTheSettingsOffer()
     {
         return HeadlessUi.RunAsync(async () =>
