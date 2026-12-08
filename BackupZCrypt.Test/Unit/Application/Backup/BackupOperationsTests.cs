@@ -891,7 +891,9 @@ public sealed class BackupOperationsTests
             CompressionMode.Full
         );
 
-        _ = await this.CreateSut().CreateAsync(request, this.progress, CancellationToken.None);
+        var result = await this.CreateSut().CreateAsync(request, this.progress, CancellationToken.None);
+
+        Assert.True(result.Value.Completion!.IsSuccess);
 
         await this.chunkedBackupService.Received(1)
             .CreateAsync(
@@ -917,7 +919,9 @@ public sealed class BackupOperationsTests
         _ = this.fileOperations.DirectoryExists(DestinationDir).Returns(true);
         this.StubOperationsSucceed();
 
-        _ = await this.RunAsync(Request(RunOperation.Create), null, CancellationToken.None);
+        var result = await this.RunAsync(Request(RunOperation.Create), null, CancellationToken.None);
+
+        Assert.True(result.Value.Completion!.IsSuccess);
 
         await this.chunkedBackupService.Received(1)
             .CreateAsync(

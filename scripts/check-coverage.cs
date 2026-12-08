@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 
+using Metric = (string Name, int Covered, int Total);
+
 if (args.Length is < 1 or > 2)
 {
-    Console.Error.WriteLine(
+    await Console.Error.WriteLineAsync(
         "Usage: dotnet run --file scripts/check-coverage.cs -- <Summary.json> [minimum]"
     );
     return 2;
@@ -20,7 +22,7 @@ string[] backEnd =
 ];
 string[] frontEnd = ["BackupZCrypt"];
 
-using var document = JsonDocument.Parse(File.ReadAllText(args[0]));
+using var document = JsonDocument.Parse(await File.ReadAllTextAsync(args[0]));
 var assemblies = document
     .RootElement.GetProperty("coverage")
     .GetProperty("assemblies")
@@ -38,7 +40,7 @@ failed |= !Print("Front end", Sum(frontEnd), enforced: true);
 
 if (failed)
 {
-    Console.Error.WriteLine(
+    await Console.Error.WriteLineAsync(
         string.Create(CultureInfo.InvariantCulture, $"Coverage is below the {minimum}% minimum.")
     );
     return 1;
@@ -58,11 +60,13 @@ Metric[] Sum(string[] names)
     [
         .. Enumerable
             .Range(0, 3)
-            .Select(i => new Metric(
-                assemblies[names[0]][i].Name,
-                names.Sum(name => assemblies[name][i].Covered),
-                names.Sum(name => assemblies[name][i].Total)
-            )),
+            .Select(i =>
+                (
+                    Name: assemblies[names[0]][i].Name,
+                    Covered: names.Sum(name => assemblies[name][i].Covered),
+                    Total: names.Sum(name => assemblies[name][i].Total)
+                )
+            ),
     ];
 }
 
@@ -92,9 +96,9 @@ static Metric[] Measure(JsonElement assembly)
 {
     return
     [
-        new("Lines", Count(assembly, "coveredlines"), Count(assembly, "coverablelines")),
-        new("Branches", Count(assembly, "coveredbranches"), Count(assembly, "totalbranches")),
-        new("Methods", Count(assembly, "coveredmethods"), Count(assembly, "totalmethods")),
+        ("Lines", Count(assembly, "coveredlines"), Count(assembly, "coverablelines")),
+        ("Branches", Count(assembly, "coveredbranches"), Count(assembly, "totalbranches")),
+        ("Methods", Count(assembly, "coveredmethods"), Count(assembly, "totalmethods")),
     ];
 }
 
@@ -104,5 +108,3 @@ static int Count(JsonElement element, string property)
         ? value.GetInt32()
         : 0;
 }
-
-internal sealed record Metric(string Name, int Covered, int Total);

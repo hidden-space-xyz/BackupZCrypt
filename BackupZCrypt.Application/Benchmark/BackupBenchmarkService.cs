@@ -276,6 +276,7 @@ internal sealed class BackupBenchmarkService(
             var chunk in chunkingStrategy
                 .ChunkAsync(stream, cancellationToken)
                 .Take(1)
+                .WithCancellation(cancellationToken)
                 .ConfigureAwait(false)
         )
         {

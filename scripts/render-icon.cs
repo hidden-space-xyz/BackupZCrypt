@@ -7,7 +7,7 @@ using Svg.Skia;
 
 if (args.Length > 1)
 {
-    Console.Error.WriteLine("Usage: dotnet run --file scripts/render-icon.cs -- [resources directory]");
+    await Console.Error.WriteLineAsync("Usage: dotnet run --file scripts/render-icon.cs -- [resources directory]");
     return 2;
 }
 
@@ -23,7 +23,7 @@ var picture = svg.Load(source);
 
 if (picture is null)
 {
-    Console.Error.WriteLine($"Could not read {source}.");
+    await Console.Error.WriteLineAsync($"Could not read {source}.");
     return 1;
 }
 
@@ -34,13 +34,13 @@ foreach (var size in iconSizes)
     images.Add((size, Render(picture, size)));
 }
 
-File.WriteAllBytes(
+await File.WriteAllBytesAsync(
     Path.Join(resources, "BackupZCrypt.png"),
     images.Single(image => image.Size == WindowIconSize).Png
 );
 
-using (var ico = File.Create(Path.Join(resources, "BackupZCrypt.ico")))
-using (BinaryWriter writer = new(ico))
+await using (var ico = File.Create(Path.Join(resources, "BackupZCrypt.ico")))
+await using (BinaryWriter writer = new(ico))
 {
     writer.Write((ushort)0);
     writer.Write((ushort)1);
@@ -68,7 +68,7 @@ using (BinaryWriter writer = new(ico))
     }
 }
 
-Console.WriteLine($"Rendered {source} into BackupZCrypt.png and a {images.Count}-size BackupZCrypt.ico.");
+await Console.Out.WriteLineAsync($"Rendered {source} into BackupZCrypt.png and a {images.Count}-size BackupZCrypt.ico.");
 return 0;
 
 static byte[] Render(SKPicture picture, int size)
