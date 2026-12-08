@@ -21,6 +21,18 @@
   </a>
 </p>
 
+<p align="center">
+  <a href="https://sonarcloud.io/summary/overall?id=hidden-space-xyz_BackupZCrypt">
+    <img alt="Security" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fproject_badges%2Fmeasure%3Fproject%3Dhidden-space-xyz_BackupZCrypt%26metric%3Dsecurity_rating&query=%2F%2F%2A%5Blocal-name%28%29%3D%27text%27%5D%5Blast%28%29%5D&label=Security&style=for-the-badge&logo=sonarqubecloud&logoColor=white&color=126ED3" />
+  </a>
+  <a href="https://sonarcloud.io/summary/overall?id=hidden-space-xyz_BackupZCrypt">
+    <img alt="Reliability" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fproject_badges%2Fmeasure%3Fproject%3Dhidden-space-xyz_BackupZCrypt%26metric%3Dreliability_rating&query=%2F%2F%2A%5Blocal-name%28%29%3D%27text%27%5D%5Blast%28%29%5D&label=Reliability&style=for-the-badge&logo=sonarqubecloud&logoColor=white&color=126ED3" />
+  </a>
+  <a href="https://sonarcloud.io/summary/overall?id=hidden-space-xyz_BackupZCrypt">
+    <img alt="Maintainability" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fsonarcloud.io%2Fapi%2Fproject_badges%2Fmeasure%3Fproject%3Dhidden-space-xyz_BackupZCrypt%26metric%3Dsqale_rating&query=%2F%2F%2A%5Blocal-name%28%29%3D%27text%27%5D%5Blast%28%29%5D&label=Maintainability&style=for-the-badge&logo=sonarqubecloud&logoColor=white&color=126ED3" />
+  </a>
+</p>
+
 # 🔐 BackupZCrypt
 
 **BackupZCrypt splits your files into chunks, deduplicates them, and encrypts every chunk individually under
