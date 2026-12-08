@@ -104,40 +104,17 @@
 
     <DrawingImage x:Key="AppLogoImage">
       <DrawingGroup>
-        <GeometryDrawing Geometry="M64,8 H192 A56,56 0 0 1 248,64 V192 A56,56 0 0 1 192,248 H64 A56,56 0 0 1 8,192 V64 A56,56 0 0 1 64,8 Z">
-          <GeometryDrawing.Brush>
-            <LinearGradientBrush StartPoint="11.67%,0%" EndPoint="88.33%,100%">
-              <GradientStop Offset="0" Color="#BDF05E" />
-              <GradientStop Offset="0.48" Color="#58C75A" />
-              <GradientStop Offset="1" Color="#0B9A80" />
-            </LinearGradientBrush>
-          </GeometryDrawing.Brush>
-        </GeometryDrawing>
-        <GeometryDrawing Geometry="M64,8 H192 A56,56 0 0 1 248,64 V192 A56,56 0 0 1 192,248 H64 A56,56 0 0 1 8,192 V64 A56,56 0 0 1 64,8 Z">
-          <GeometryDrawing.Brush>
-            <RadialGradientBrush Center="31.67%,11.67%" GradientOrigin="31.67%,11.67%" RadiusX="83.33%" RadiusY="83.33%">
-              <GradientStop Offset="0" Color="#4DFFFFFF" />
-              <GradientStop Offset="1" Color="#00FFFFFF" />
-            </RadialGradientBrush>
-          </GeometryDrawing.Brush>
-        </GeometryDrawing>
-        <GeometryDrawing Geometry="M64,9 H192 A55,55 0 0 1 247,64 V192 A55,55 0 0 1 192,247 H64 A55,55 0 0 1 9,192 V64 A55,55 0 0 1 64,9 Z">
+        <GeometryDrawing Brush="#202327"
+                         Geometry="M62,8 H194 A54,54 0 0 1 248,62 V194 A54,54 0 0 1 194,248 H62 A54,54 0 0 1 8,194 V62 A54,54 0 0 1 62,8 Z" />
+        <GeometryDrawing Geometry="M62,9 H194 A53,53 0 0 1 247,62 V194 A53,53 0 0 1 194,247 H62 A53,53 0 0 1 9,194 V62 A53,53 0 0 1 62,9 Z">
           <GeometryDrawing.Pen>
-            <Pen Brush="#33FFFFFF" Thickness="2" />
+            <Pen Brush="#17FFFFFF" Thickness="2" />
           </GeometryDrawing.Pen>
         </GeometryDrawing>
-        <GeometryDrawing Brush="#3D064E3B"
-                         Geometry="F1 M92,117 V95 A36,36 0 0 1 164,95 V117 H144 V95 A16,16 0 0 0 112,95 V117 Z M71,111 H185 A13,13 0 0 1 198,124 V211 A13,13 0 0 1 185,224 H71 A13,13 0 0 1 58,211 V124 A13,13 0 0 1 71,111 Z" />
-        <GeometryDrawing Geometry="F1 M92,110 V88 A36,36 0 0 1 164,88 V110 H144 V88 A16,16 0 0 0 112,88 V110 Z M69,104 H187 A11,11 0 0 1 198,115 V126 A11,11 0 0 1 187,137 H69 A11,11 0 0 1 58,126 V115 A11,11 0 0 1 69,104 Z M69,144 H187 A11,11 0 0 1 198,155 V166 A11,11 0 0 1 187,177 H69 A11,11 0 0 1 58,166 V155 A11,11 0 0 1 69,144 Z M69,184 H187 A11,11 0 0 1 198,195 V206 A11,11 0 0 1 187,217 H69 A11,11 0 0 1 58,206 V195 A11,11 0 0 1 69,184 Z">
-          <GeometryDrawing.Brush>
-            <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
-              <GradientStop Offset="0" Color="#FFFFFF" />
-              <GradientStop Offset="1" Color="#E2F6E8" />
-            </LinearGradientBrush>
-          </GeometryDrawing.Brush>
-        </GeometryDrawing>
-        <GeometryDrawing Brush="#16A34A"
-                         Geometry="M183.5,120.5 A6.5,6.5 0 1 1 170.5,120.5 A6.5,6.5 0 1 1 183.5,120.5 Z M183.5,160.5 A6.5,6.5 0 1 1 170.5,160.5 A6.5,6.5 0 1 1 183.5,160.5 Z M183.5,200.5 A6.5,6.5 0 1 1 170.5,200.5 A6.5,6.5 0 1 1 183.5,200.5 Z" />
+        <GeometryDrawing Brush="#ECEAE6"
+                         Geometry="M59,56 H197 A3,3 0 0 1 200,59 V77 A3,3 0 0 1 197,80 H59 A3,3 0 0 1 56,77 V59 A3,3 0 0 1 59,56 Z M142.25,86 H194.25 L171.25,110 H119.25 Z M84.75,146 H136.75 L113.75,170 H61.75 Z M59,176 H197 A3,3 0 0 1 200,179 V197 A3,3 0 0 1 197,200 H59 A3,3 0 0 1 56,197 V179 A3,3 0 0 1 59,176 Z" />
+        <GeometryDrawing Brush="#4DB87F"
+                         Geometry="M113.5,116 H165.5 L142.5,140 H90.5 Z" />
       </DrawingGroup>
     </DrawingImage>
   </Application.Resources>
