@@ -4,10 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 export function commitBump(subject) {
   const match = /^([a-z]+)(?:\([^\r\n()]+\))?(!)?: .+/.exec(subject);
-  if (!match) return 0;
-  if (match[2]) return 3;
-  if (match[1] === 'feat') return 2;
-  return ['fix', 'perf'].includes(match[1]) ? 1 : 0;
+  if (match?.[2]) return 3;
+  return match?.[1] === 'feat' ? 2 : 1;
 }
 
 export function nextVersion(version, bump) {
@@ -28,7 +26,8 @@ export function resolveRelease(cwd = process.cwd()) {
   }
   const version = previous ? previous.slice(1) : '0.0.0';
   const range = previous ? `${previous}..HEAD` : 'HEAD';
-  const subjects = git('log', '--format=%s', range).split('\n');
+  const log = git('log', '--format=%s', range);
+  const subjects = log ? log.split('\n') : [];
   const bump = subjects.reduce((highest, subject) => Math.max(highest, commitBump(subject)), 0);
   const next = nextVersion(version, bump);
   return { changed: bump > 0, version: next, tag: `v${next}`, previous };

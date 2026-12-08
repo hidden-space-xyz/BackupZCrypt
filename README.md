@@ -201,10 +201,9 @@ guide where this project goes next.
 3. Implement your changes, with XML documentation and tests.
 4. Open a pull request against `develop`; `master` only receives release merges.
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). The release workflow
-derives the next version from every commit since the latest stable tag: a breaking `!` bumps the major
-version, `feat:` bumps minor, and `fix:` or `perf:` bumps patch. Other commit types do not publish a release
-by themselves.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). Every merge or commit
+that reaches `master` publishes a release, whose version derives from every commit since the latest stable
+tag: a breaking `!` bumps the major version, `feat:` bumps minor, and any other commit bumps patch.
 
 The complete gate runs when changes land on `master`, immediately before any release. Run its local
 equivalents before opening a pull request:
@@ -223,7 +222,7 @@ UI and security improvements are especially welcome.
 
 ### For maintainers
 
-Landing a releasable Conventional Commit on `master` runs build, tests, the 95% back-end and front-end
+Every merge or commit that reaches `master` runs build, tests, the 95% back-end and front-end
 coverage gate and formatting before publishing the four desktop packages with signed build provenance. The
 workflow calculates the tag from the latest stable tag and stamps that exact version into every binary, so no
 source version needs to be edited. CodeQL scans `develop` and `master` independently and does not block releases, and Dependabot

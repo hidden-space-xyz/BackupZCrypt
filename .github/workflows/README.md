@@ -52,11 +52,12 @@ tag and inspects every commit after it. The highest applicable Conventional Comm
 | --- | --- |
 | `type!:` | major |
 | `feat:` | minor |
-| `fix:` or `perf:` | patch |
-| other types | none |
+| any other commit | patch |
 
-Scopes such as `feat(ui):` are supported. If there is no releasable commit, the release workflow
-stops after its short version job and succeeds without creating a tag. The previous tag must be an
+Scopes such as `feat(ui):` are supported. Every push that brings at least one commit after that tag
+publishes a release, even when none of its commits follows Conventional Commits. Only when there is
+nothing new since the tag, as in a rerun of the released commit, does the release workflow stop after
+its short version job and succeed without creating a tag. The previous tag must be an
 ancestor of the commit being built, which prevents an old workflow rerun from moving `latest`
 backwards.
 
@@ -84,14 +85,14 @@ to sign provenance, and validation is read-only.
 
 Dependabot ([`dependabot.yml`](../dependabot.yml)) checks NuGet packages and GitHub Actions and opens
 one grouped pull request against `develop` every Saturday at 00:00 (Europe/Madrid). Its commits use
-the `bump` prefix, which never publishes a release by itself.
+the `bump` prefix, which publishes a patch release once it reaches `master`.
 
 ## Cutting a release
 
 1. Merge normal work into `develop` using Conventional Commits.
 2. Merge `develop` into `master`.
-3. The workflow validates the exact `master` commit and publishes only if its unreleased history
-   contains a breaking, feature, fix or performance commit.
+3. The workflow validates the exact `master` commit and publishes a new version for every merge or
+   commit that reaches `master`.
 
 There is no version file to raise. `Directory.Build.props` uses `0.0.0-local` for developer builds;
 the release job supplies the calculated stable version to `dotnet publish`.
