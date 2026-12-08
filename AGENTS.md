@@ -20,6 +20,8 @@ Dependency rules, each pinned by a test under `Unit/Architecture`:
 - `DomainPurityTests` keeps Domain free of I/O.
 - `DesktopLayeringTests` pins the edges between the Desktop folders and the project root, read from both the compiled code and the `.axaml` markup, keeps `ViewModels`, `Models`, `Presentation`, and `Resources` free of Avalonia, and lets only the root reference Composition.
 
+The screenshots the README shows live in `docs/screenshots`; refresh them there when the interface changes.
+
 Treat `dist`, `bin`, and `obj` as generated output.
 
 ## Build, Test, and Development Commands

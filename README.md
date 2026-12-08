@@ -66,9 +66,12 @@ a key that only your password can produce.**
 ## 📸 Screenshots
 
 <p align="center">
-  <img width="32%" alt="BackupZCrypt desktop interface" src="https://github.com/user-attachments/assets/2fee1133-1831-4b1d-9c71-f3798471e505" />
-  <img width="32%" alt="BackupZCrypt desktop interface" src="https://github.com/user-attachments/assets/1d2b6c7b-16cd-4b6c-9604-642d058475a7" />
-  <img width="32%" alt="BackupZCrypt desktop interface" src="https://github.com/user-attachments/assets/516080e4-8fbc-44bc-bcf4-2ae825937ff4" />
+  <img width="49%" alt="Create Backup page with a generated password, its strength meter and a clean breach check" src="docs/screenshots/create-backup.png" />
+  <img width="49%" alt="A backup in progress, with the chunk progress meter" src="docs/screenshots/backup-progress.png" />
+</p>
+<p align="center">
+  <img width="49%" alt="Settings page with the encryption and key derivation defaults" src="docs/screenshots/settings.png" />
+  <img width="49%" alt="Help page with the quick guide" src="docs/screenshots/help.png" />
 </p>
 
 ## 🚀 Usage
