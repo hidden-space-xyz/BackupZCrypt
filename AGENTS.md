@@ -2,7 +2,25 @@
 
 ## Project Structure & Module Organization
 
-`BackupZCrypt.sln` contains six .NET 10 projects. `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher and key-derivation contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules). `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Benchmark`, `Passwords`, `Settings`, the strategy registry, the compression and chunking ports, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`. A contract lives in the innermost layer whose code consumes it: the cipher and key-derivation contracts the key schedule and manifest codec use stay in Domain, and every other port (compression, chunking, file system, settings, password strength estimation, breach checking and generation) lives in Application. `BackupZCrypt.Infrastructure` implements them, grouped like the ports it serves: `Algorithms`, `FileSystem`, `Passwords` (the Passium password service), and `Settings`. Dependency injection lives in `BackupZCrypt.Composition`. Project references point inward only: Domain references no project, Application references only Domain, Infrastructure references only Application, Composition references Application and Infrastructure, Desktop references Application and Composition, and the test project references all five; `LayerDependencyTests` enforces these rules. Inside Application, features depend only downward, with `Algorithms`, `Common`, and `FileSystem` at the bottom and `Engine` below the use-case features; `FeatureDependencyTests` pins these edges and the Application features and Domain areas Infrastructure and Desktop use, and `DomainPurityTests` keeps Domain free of I/O. The Avalonia/MVVM client is in `BackupZCrypt.Desktop`, with UI code split among `Views`, `ViewModels`, `Models`, `Controls`, `Behaviors`, `Converters`, `Animations`, `Styles`, `Assets` (icon geometries), `Platform` (Avalonia adapters for the clipboard and folder-picker ports the ViewModels own), `Presentation` (localization and display formatting), and `Resources`; `DesktopLayeringTests` pins the edges between these folders and the project root, read from both the compiled code and the `.axaml` markup, keeps `ViewModels`, `Models`, `Presentation`, and `Resources` free of Avalonia, and lets only the root reference Composition. Tests are centralized in `BackupZCrypt.Test/Unit` and `BackupZCrypt.Test/Integration`; shared fixtures belong in `Common`. Committed on-disk format archives live in `BackupZCrypt.Test/TestData/OnDiskFormatArchives`; `BackupZCrypt.Test/Tools` holds their shared definitions and the explicit-only generator that rewrites them. Treat `dist`, `bin`, and `obj` as generated output.
+`BackupZCrypt.sln` contains six .NET 10 projects:
+
+- `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher and key-derivation contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules).
+- `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Benchmark`, `Passwords`, `Settings`, the strategy registry, the compression and chunking ports, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`.
+- `BackupZCrypt.Infrastructure` implements the ports, grouped like the ports it serves: `Algorithms`, `FileSystem`, `Passwords` (the Passium generator, strength estimator, and breach checker), and `Settings`.
+- `BackupZCrypt.Composition` holds dependency injection.
+- `BackupZCrypt.Desktop` is the Avalonia/MVVM client, with UI code split among `Views`, `ViewModels`, `Models`, `Controls`, `Behaviors`, `Converters`, `Animations`, `Styles`, `Assets` (icon geometries), `Platform` (Avalonia adapters for the clipboard and folder-picker ports the ViewModels own), `Presentation` (localization and display formatting), and `Resources`.
+- `BackupZCrypt.Test` centralizes tests in `Unit` and `Integration`; shared fixtures belong in `Common`. Committed on-disk format archives live in `TestData/OnDiskFormatArchives`; `Tools` holds their shared definitions and the explicit-only generator that rewrites them.
+
+A contract lives in the innermost layer whose code consumes it: the cipher and key-derivation contracts the key schedule and manifest codec use stay in Domain, and every other port (compression, chunking, file system, settings, password strength estimation, breach checking and generation) lives in Application.
+
+Dependency rules, each pinned by a test under `Unit/Architecture`:
+
+- Project references point inward only: Domain references no project, Application references only Domain, Infrastructure references only Application, Composition references Application and Infrastructure, Desktop references Application and Composition, and the test project references all five; `LayerDependencyTests` enforces these rules.
+- Inside Application, features depend only downward, with `Algorithms`, `Common`, and `FileSystem` at the bottom and `Engine` below the use-case features; `FeatureDependencyTests` pins these edges and the Application features and Domain areas Infrastructure and Desktop use.
+- `DomainPurityTests` keeps Domain free of I/O.
+- `DesktopLayeringTests` pins the edges between the Desktop folders and the project root, read from both the compiled code and the `.axaml` markup, keeps `ViewModels`, `Models`, `Presentation`, and `Resources` free of Avalonia, and lets only the root reference Composition.
+
+Treat `dist`, `bin`, and `obj` as generated output.
 
 ## Build, Test, and Development Commands
 
@@ -10,6 +28,7 @@
 - `dotnet build BackupZCrypt.sln` compiles every project; analyzers, code style, nullable checks, and warnings-as-errors are enabled.
 - `dotnet run --project BackupZCrypt.Desktop` launches the desktop application locally.
 - `dotnet test BackupZCrypt.sln` runs the complete xUnit v3 suite.
+- `dotnet run --project BackupZCrypt.Test -- -class "*LayerDependencyTests"` runs a subset: invoked directly, the test executable uses xUnit's console runner (`-class`, `-method`, `-explicit`), while `dotnet test` goes through Microsoft Testing Platform, selected in `global.json`.
 - `dotnet format whitespace BackupZCrypt.sln --verify-no-changes` verifies formatting before review.
 - `dotnet run --file scripts/render-icon.cs` regenerates `BackupZCrypt.png` and `BackupZCrypt.ico` from `BackupZCrypt.Desktop/Resources/BackupZCrypt.svg`; edit the SVG, not the rasters. The sidebar logo is the `AppLogoImage` drawing in `App.axaml` and must be kept in step with the SVG by hand.
 
@@ -18,6 +37,8 @@ Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled
 ## Coding Style & Naming Conventions
 
 Follow standard C# formatting with four-space indentation, file-scoped organization where already used, nullable annotations, and implicit usings. Use PascalCase for types, methods, properties, and public members; camelCase for parameters and locals; prefix interfaces with `I`. Keep filenames aligned with their primary type (`ManifestService.cs`) and use descriptive suffixes such as `*Service`, `*Validator`, `*Strategy`, and `*ViewModel`. Add XML documentation to new public APIs. Do not suppress analyzer findings without a narrow, documented reason.
+
+User-facing text needs a property in `BackupZCrypt.Desktop/Resources/Strings.cs` (written by hand, not generated) and the same key in both `Strings.resx` and `Strings.es.resx`; `LocalizationParityTests` fails on any missing or orphaned key, message codes included.
 
 ## Testing Guidelines
 
