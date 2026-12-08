@@ -609,49 +609,34 @@ internal static class Strings
     public static string Argon2idSummary => Get();
 
     /// <summary>
-    /// Gets the Zstandard "fast" display name.
+    /// Gets the display name for the "full compression" option, which compresses every chunk.
     /// </summary>
-    public static string ZstdFastDisplayName => Get();
+    public static string FullCompressionName => Get();
 
     /// <summary>
-    /// Gets the Zstandard "fast" description.
+    /// Gets the short summary for the "full compression" option.
     /// </summary>
-    public static string ZstdFastDescription => Get();
+    public static string FullCompressionSummary => Get();
 
     /// <summary>
-    /// Gets the Zstandard "fast" short summary.
+    /// Gets the description for the "full compression" option.
     /// </summary>
-    public static string ZstdFastSummary => Get();
+    public static string FullCompressionDescription => Get();
 
     /// <summary>
-    /// Gets the Zstandard "default" display name.
+    /// Gets the display name for the "selective compression" option, which compresses only what shrinks.
     /// </summary>
-    public static string ZstdDisplayName => Get();
+    public static string SelectiveCompressionName => Get();
 
     /// <summary>
-    /// Gets the Zstandard "default" description.
+    /// Gets the short summary for the "selective compression" option.
     /// </summary>
-    public static string ZstdDescription => Get();
+    public static string SelectiveCompressionSummary => Get();
 
     /// <summary>
-    /// Gets the Zstandard "default" short summary.
+    /// Gets the description for the "selective compression" option.
     /// </summary>
-    public static string ZstdSummary => Get();
-
-    /// <summary>
-    /// Gets the Zstandard "best" display name.
-    /// </summary>
-    public static string ZstdBestDisplayName => Get();
-
-    /// <summary>
-    /// Gets the Zstandard "best" description.
-    /// </summary>
-    public static string ZstdBestDescription => Get();
-
-    /// <summary>
-    /// Gets the Zstandard "best" short summary.
-    /// </summary>
-    public static string ZstdBestSummary => Get();
+    public static string SelectiveCompressionDescription => Get();
 
     /// <summary>
     /// Gets the benchmark section heading.

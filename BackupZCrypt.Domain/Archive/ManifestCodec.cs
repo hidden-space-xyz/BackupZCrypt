@@ -24,7 +24,7 @@ public static class ManifestCodec
     /// <summary>
     /// The version of the archive format this build writes and reads.
     /// </summary>
-    public const byte FormatVersion = 3;
+    public const byte FormatVersion = 4;
 
     /// <summary>
     /// The number of leading bytes that tell whether this version can open a manifest: the

@@ -47,15 +47,13 @@ internal static class AlgorithmMetadataProvider
     /// Gets the localized display name for a compression mode.
     /// </summary>
     /// <param name="id">The compression mode.</param>
-    /// <returns>The localized name for a Zstandard level, or the "no compression" name for every other value.</returns>
+    /// <returns>The localized name, or the "no compression" name when the value is not a known mode.</returns>
     public static string GetName(CompressionMode id)
     {
         return id switch
         {
-            CompressionMode.ZstdFast => Strings.ZstdFastDisplayName,
-            CompressionMode.Zstd => Strings.ZstdDisplayName,
-            CompressionMode.ZstdBest => Strings.ZstdBestDisplayName,
-            CompressionMode.None => Strings.NoneCompressionName,
+            CompressionMode.Full => Strings.FullCompressionName,
+            CompressionMode.Selective => Strings.SelectiveCompressionName,
             _ => Strings.NoneCompressionName,
         };
     }
@@ -93,15 +91,13 @@ internal static class AlgorithmMetadataProvider
     /// Gets the localized short summary for a compression mode.
     /// </summary>
     /// <param name="id">The compression mode.</param>
-    /// <returns>The localized summary for a Zstandard level, or the "no compression" summary for every other value.</returns>
+    /// <returns>The localized summary, or the "no compression" summary when the value is not a known mode.</returns>
     public static string GetSummary(CompressionMode id)
     {
         return id switch
         {
-            CompressionMode.ZstdFast => Strings.ZstdFastSummary,
-            CompressionMode.Zstd => Strings.ZstdSummary,
-            CompressionMode.ZstdBest => Strings.ZstdBestSummary,
-            CompressionMode.None => Strings.NoneCompressionSummary,
+            CompressionMode.Full => Strings.FullCompressionSummary,
+            CompressionMode.Selective => Strings.SelectiveCompressionSummary,
             _ => Strings.NoneCompressionSummary,
         };
     }
@@ -139,15 +135,13 @@ internal static class AlgorithmMetadataProvider
     /// Gets the localized full description for a compression mode.
     /// </summary>
     /// <param name="id">The compression mode.</param>
-    /// <returns>The localized description for a Zstandard level, or the "no compression" description for every other value.</returns>
+    /// <returns>The localized description, or the "no compression" description when the value is not a known mode.</returns>
     public static string GetDescription(CompressionMode id)
     {
         return id switch
         {
-            CompressionMode.ZstdFast => Strings.ZstdFastDescription,
-            CompressionMode.Zstd => Strings.ZstdDescription,
-            CompressionMode.ZstdBest => Strings.ZstdBestDescription,
-            CompressionMode.None => Strings.NoneCompressionDescription,
+            CompressionMode.Full => Strings.FullCompressionDescription,
+            CompressionMode.Selective => Strings.SelectiveCompressionDescription,
             _ => Strings.NoneCompressionDescription,
         };
     }

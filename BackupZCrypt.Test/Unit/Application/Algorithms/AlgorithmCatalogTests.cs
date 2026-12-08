@@ -15,8 +15,8 @@ namespace BackupZCrypt.Test.Unit.Application.Algorithms;
 /// archive.
 /// </summary>
 /// <remarks>
-/// A front end shows these lists as they come, so the catalog owns the <see cref="CompressionMode.None"/>
-/// entry no strategy implements, and it must offer exactly what the engine's registries resolve.
+/// A front end shows these lists as they come, so the catalog must offer exactly what the engine's
+/// registries resolve, and every compression mode, which the one registered compressor serves.
 /// </remarks>
 public sealed class AlgorithmCatalogTests
 {
@@ -35,35 +35,22 @@ public sealed class AlgorithmCatalogTests
     }
 
     [Fact]
-    internal void Catalog_OffersWhatTheRegistriesHoldWithNoCompressionInFront()
+    internal void Catalog_OffersWhatTheRegistriesHoldAndEveryCompressionModeLedByNone()
     {
         AlgorithmCatalog catalog = new(
-            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305),
-            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
-            Registry<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast, CompressionMode.ZstdBest)
+            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.XChaCha20Poly1305),
+            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id)
         );
 
         Assert.Multiple(
-            () => Assert.Equal([EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305], catalog.EncryptionAlgorithms),
+            () => Assert.Equal([EncryptionAlgorithm.XChaCha20Poly1305], catalog.EncryptionAlgorithms),
             () => Assert.Equal([KeyDerivationAlgorithm.Argon2id], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(
-                    [CompressionMode.None, CompressionMode.ZstdFast, CompressionMode.ZstdBest],
+                    [CompressionMode.None, CompressionMode.Full, CompressionMode.Selective],
                     catalog.CompressionModes
                 )
         );
-    }
-
-    [Fact]
-    internal void CompressionRegistryClaimingNoCompression_DoesNotListItTwice()
-    {
-        AlgorithmCatalog catalog = new(
-            Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
-            Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
-            Registry<CompressionMode, ICompressionStrategy>(CompressionMode.None, CompressionMode.Zstd)
-        );
-
-        Assert.Equal([CompressionMode.None, CompressionMode.Zstd], catalog.CompressionModes);
     }
 
     [Fact]
@@ -83,13 +70,21 @@ public sealed class AlgorithmCatalogTests
     [Fact]
     internal void MissingRegistry_IsRejected()
     {
-        _ = Assert.Throws<ArgumentNullException>(
-            () =>
-                new AlgorithmCatalog(
-                    null!,
-                    Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id),
-                    Registry<CompressionMode, ICompressionStrategy>()
-                )
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(
+                () =>
+                    new AlgorithmCatalog(
+                        null!,
+                        Registry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>(KeyDerivationAlgorithm.Argon2id)
+                    )
+            ),
+            () => Assert.Throws<ArgumentNullException>(
+                () =>
+                    new AlgorithmCatalog(
+                        Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
+                        null!
+                    )
+            )
         );
     }
 

@@ -98,11 +98,7 @@ internal sealed class BackupWriter(
                 algorithms.EncryptionAlgorithm
             );
 
-            var cipher = cipherFactory.CreateChunkCipher(
-                keys,
-                algorithms.EncryptionAlgorithm,
-                algorithms.Compression
-            );
+            var cipher = cipherFactory.CreateChunkCipher(keys, algorithms.EncryptionAlgorithm);
 
             List<ChunkWorkItem> workItems = [.. snapshot.Files.Select(static f => new ChunkWorkItem(f, null))];
 
@@ -119,6 +115,7 @@ internal sealed class BackupWriter(
                     new ChunkTarget(
                         chunksDir,
                         cipher,
+                        algorithms.Compression,
                         new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
                     ),
                     context,
@@ -304,11 +301,7 @@ internal sealed class BackupWriter(
 
         var existingManifest = backup.Manifest;
         var keys = backup.Keys;
-        var cipher = cipherFactory.CreateChunkCipher(
-            keys,
-            backup.Preamble.Algorithm,
-            existingManifest.Header.Compression
-        );
+        var cipher = cipherFactory.CreateChunkCipher(keys, backup.Preamble.Algorithm);
 
         var chunksDir = await chunkStore.PrepareChunksDirectoryAsync(destinationPath, cancellationToken)
             .ConfigureAwait(false);
@@ -330,7 +323,7 @@ internal sealed class BackupWriter(
         );
 
         var plan = this.PlanUpdate(snapshot, existingFileIndex, storedChunks);
-        var target = new ChunkTarget(chunksDir, cipher, storedChunks);
+        var target = new ChunkTarget(chunksDir, cipher, existingManifest.Header.Compression, storedChunks);
 
         using ChunkWriteContext context = new(
             EngineLimits.MaximumChunksInFlight,

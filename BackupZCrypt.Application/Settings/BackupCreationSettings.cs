@@ -17,14 +17,15 @@ public sealed record class BackupCreationSettings(
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="BackupCreationSettings"/> class with the built-in
-    /// defaults: the cipher recommended for this computer's processor, Argon2id, and no compression.
+    /// defaults: the cipher recommended for this computer's processor, Argon2id, and selective
+    /// compression, which saves space on the data that compresses well for little extra time.
     /// </summary>
     /// <remarks>
     /// A settings file is deserialized through this constructor, so a choice the file leaves out
     /// keeps its built-in default.
     /// </remarks>
     public BackupCreationSettings()
-        : this(RecommendedEncryption.ForThisComputer, KeyDerivationAlgorithm.Argon2id, CompressionMode.None)
+        : this(RecommendedEncryption.ForThisComputer, KeyDerivationAlgorithm.Argon2id, CompressionMode.Selective)
     {
     }
 

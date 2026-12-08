@@ -1,11 +1,13 @@
-using BackupZCrypt.Domain.Algorithms;
-
 namespace BackupZCrypt.Application.Algorithms;
 
 /// <summary>
-/// Compresses and decompresses streams for a specific compression mode.
+/// Compresses chunks into Zstandard frames and decompresses them again.
 /// </summary>
-public interface ICompressionStrategy : IAlgorithmStrategy<CompressionMode>
+/// <remarks>
+/// An archive records whether each chunk is compressed but not with which settings, so a single
+/// compressor writes every compressed chunk and must read every one ever written.
+/// </remarks>
+public interface ICompressionStrategy
 {
     /// <summary>
     /// Compresses the input stream.

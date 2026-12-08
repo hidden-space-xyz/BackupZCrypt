@@ -12,7 +12,7 @@ namespace BackupZCrypt.Domain.Archive;
 /// the unencrypted preamble, which is bound into the ciphertext as associated data, so the document
 /// holds nothing the preamble already does.
 /// </remarks>
-/// <param name="Compression">The compression mode applied to chunks.</param>
+/// <param name="Compression">The compression mode new chunks are written with.</param>
 /// <param name="Files">The serialized file entries contained in the backup.</param>
 /// <param name="Directories">
 /// The relative paths of the empty folders a restore recreates, omitted when there are none.

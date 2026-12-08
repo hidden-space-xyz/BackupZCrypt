@@ -18,12 +18,12 @@ namespace BackupZCrypt.Application.Benchmark;
 /// applied so the measured throughput reflects unique (worst-case) data.
 /// </summary>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
-/// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
+/// <param name="compressionStrategy">The compressor chunks stored compressed are compressed with.</param>
 /// <param name="chunkingStrategy">The strategy used to split the synthetic stream into content-defined chunks.</param>
 /// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
 internal sealed class BackupBenchmarkService(
     IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
-    IStrategyRegistry<CompressionMode, ICompressionStrategy> compressionStrategies,
+    ICompressionStrategy compressionStrategy,
     IChunkingStrategy chunkingStrategy,
     IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
 ) : IBackupBenchmarkService
@@ -111,7 +111,7 @@ internal sealed class BackupBenchmarkService(
     )
     {
         var encryptionStrategy = encryptionStrategies.Resolve(request.EncryptionAlgorithm);
-        var compressionStrategy = compressionStrategies.ResolveOrNull(request.Compression);
+        var compression = CompressionPolicy.ForMode(request.Compression);
         var keyDerivationStrategy = keyDerivationStrategies.Resolve(
             request.KeyDerivationAlgorithm
         );
@@ -131,7 +131,7 @@ internal sealed class BackupBenchmarkService(
             );
             ChunkSealer sealer = new(keys.ChunkEncryptionKey, encryptionStrategy, compressionStrategy);
 
-            await WarmUpAsync(sample, sealer, cancellationToken).ConfigureAwait(false);
+            await WarmUpAsync(sample, sealer, compression, cancellationToken).ConfigureAwait(false);
 
             var chunkSlots = ComputeChunkSlotCount(Environment.ProcessorCount);
 
@@ -140,6 +140,7 @@ internal sealed class BackupBenchmarkService(
                     ComputeWorkerCount(Environment.ProcessorCount),
                     chunkSlots,
                     sealer,
+                    compression,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -149,6 +150,7 @@ internal sealed class BackupBenchmarkService(
                     1,
                     chunkSlots,
                     sealer,
+                    compression,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -258,9 +260,15 @@ internal sealed class BackupBenchmarkService(
     /// </summary>
     /// <param name="sample">The synthetic sample data to chunk.</param>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
+    /// <param name="compression">Whether chunks are compressed before they are encrypted.</param>
     /// <param name="cancellationToken">A token to cancel the warm-up.</param>
     /// <returns>A task that completes once one chunk has been processed.</returns>
-    private async Task WarmUpAsync(byte[] sample, ChunkSealer sealer, CancellationToken cancellationToken)
+    private async Task WarmUpAsync(
+        byte[] sample,
+        ChunkSealer sealer,
+        ChunkCompression compression,
+        CancellationToken cancellationToken
+    )
     {
         await using var stream = new MemoryStream(sample, 0, sample.Length, writable: false);
 
@@ -271,7 +279,7 @@ internal sealed class BackupBenchmarkService(
                 .ConfigureAwait(false)
         )
         {
-            await SealAndDiscardAsync(sealer, chunk, cancellationToken).ConfigureAwait(false);
+            await SealAndDiscardAsync(sealer, compression, chunk, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -284,6 +292,7 @@ internal sealed class BackupBenchmarkService(
     /// <param name="readers">The number of files read at once.</param>
     /// <param name="chunkSlots">The number of chunks compressed and encrypted at once.</param>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
+    /// <param name="compression">Whether chunks are compressed before they are encrypted.</param>
     /// <param name="cancellationToken">A token to cancel the measurement.</param>
     /// <returns>The measured throughput in source bytes per second.</returns>
     private async Task<double> MeasureThroughputAsync(
@@ -291,6 +300,7 @@ internal sealed class BackupBenchmarkService(
         int readers,
         int chunkSlots,
         ChunkSealer sealer,
+        ChunkCompression compression,
         CancellationToken cancellationToken
     )
     {
@@ -307,6 +317,7 @@ internal sealed class BackupBenchmarkService(
                         stopwatch,
                         slots,
                         sealer,
+                        compression,
                         cancellationToken
                     ),
                 cancellationToken
@@ -328,6 +339,7 @@ internal sealed class BackupBenchmarkService(
     /// <param name="stopwatch">The stopwatch shared by all readers that bounds the measure window.</param>
     /// <param name="slots">The chunk slots shared by all readers.</param>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
+    /// <param name="compression">Whether chunks are compressed before they are encrypted.</param>
     /// <param name="cancellationToken">A token to cancel the reader.</param>
     /// <returns>The number of source bytes this reader processed.</returns>
     private async Task<long> MeasureReaderAsync(
@@ -335,6 +347,7 @@ internal sealed class BackupBenchmarkService(
         Stopwatch stopwatch,
         SemaphoreSlim slots,
         ChunkSealer sealer,
+        ChunkCompression compression,
         CancellationToken cancellationToken
     )
     {
@@ -361,7 +374,7 @@ internal sealed class BackupBenchmarkService(
                             {
                                 try
                                 {
-                                    await SealAndDiscardAsync(sealer, chunk, cancellationToken)
+                                    await SealAndDiscardAsync(sealer, compression, chunk, cancellationToken)
                                         .ConfigureAwait(false);
                                 }
                                 finally
@@ -395,11 +408,13 @@ internal sealed class BackupBenchmarkService(
     /// benchmark leaves no derived material in memory; the sealer wipes its own intermediate buffers.
     /// </remarks>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
+    /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="chunk">The chunk produced by the chunking strategy.</param>
     /// <param name="cancellationToken">A token to cancel the compression step.</param>
     /// <returns>A task that completes when the chunk has been sealed and its buffers cleared.</returns>
     private static async Task SealAndDiscardAsync(
         ChunkSealer sealer,
+        ChunkCompression compression,
         ReadOnlyMemory<byte> chunk,
         CancellationToken cancellationToken
     )
@@ -409,7 +424,9 @@ internal sealed class BackupBenchmarkService(
 
         try
         {
-            storedChunk = await sealer.SealAsync(chunk, chunkHash, cancellationToken).ConfigureAwait(false);
+            (storedChunk, _) = await sealer
+                .SealAsync(chunk, chunkHash, compression, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {

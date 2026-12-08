@@ -4,6 +4,7 @@ using System.Text;
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Manifest;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Test.Common;
@@ -27,7 +28,8 @@ namespace BackupZCrypt.Test.Unit.Format;
 /// Two guards are combined. The <b>fixture archives</b> under <c>TestData/OnDiskFormatArchives</c> were
 /// written by an earlier build and are committed as binary; restoring them exercises the whole
 /// format end to end, so a change to the manifest JSON keys, the preamble layout, the HKDF labels,
-/// the pack layout, the stored chunk layout, or the compress-then-encrypt order breaks them. The
+/// the pack layout, the stored chunk layout, the per-chunk compression flag, or the
+/// compress-then-encrypt order breaks them. The
 /// <b>golden vectors</b> pin the key schedule arithmetically, so a changed KDF parameter is caught
 /// with a readable diff instead of an opaque "could not decrypt".
 /// </para>
@@ -164,15 +166,65 @@ public sealed class OnDiskFormatTests
                     "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
-            () => Assert.Equal(3, raw[3]),
+            () => Assert.Equal(4, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
             () => Assert.Equal(Convert.FromHexString("00000400"), raw[6..10]),
             () => Assert.Equal(Convert.FromHexString("04000000"), raw[10..14]),
             () => Assert.Equal(Convert.FromHexString("01000000"), raw[14..18]),
-            () => Assert.Equal(3, ManifestCodec.FormatVersion),
+            () => Assert.Equal(4, ManifestCodec.FormatVersion),
             () => Assert.Equal(18, ManifestCodec.IdentificationSize),
             () => Assert.Equal(34, ManifestCodec.PreambleHeaderSize)
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    internal async Task Manifest_OfCommittedFixture_RecordsItsCompressionModeAndWhichChunksAreCompressed(
+        string fixtureName
+    )
+    {
+        var fixture = FixtureNamed(fixtureName);
+        var archive = RequireFixture(fixture);
+
+        await using var provider = TestHost.CreateProvider();
+        var manifestService = provider.GetRequiredService<IManifestService>();
+        var preamble = await manifestService.ReadChunkManifestPreambleAsync(
+            archive,
+            TestContext.Current.CancellationToken
+        );
+        Assert.NotNull(preamble);
+
+        using var keys = ArchiveKeys.Derive(
+            Password,
+            preamble.MasterSalt,
+            provider
+                .GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
+                .Resolve(preamble.KeyDerivation),
+            preamble.KeyDerivationParameters,
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(preamble.Algorithm)
+        );
+        var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
+        Assert.NotNull(manifest);
+
+        string[] expectedCompressed = fixture.Compression switch
+        {
+            CompressionMode.Full => [.. OnDiskFormatFixtures.SourceTree.Select(static file => file.RelativePath)],
+            CompressionMode.Selective => ["repetitive.log"],
+            _ => [],
+        };
+
+        Assert.Multiple(
+            () => Assert.Equal(fixture.Compression, manifest.Header.Compression),
+            () => Assert.Equal(
+                expectedCompressed.Order(StringComparer.Ordinal),
+                manifest.Files
+                    .Where(static file => file.Chunks.Any(static chunk => chunk.Compressed))
+                    .Select(static file => file.OriginalPath)
+                    .Order(StringComparer.Ordinal)
+            )
         );
     }
 
@@ -319,6 +371,21 @@ public sealed class OnDiskFormatTests
                     Assert.Equal(length, PackPadding.GetPaddedLength(length));
                 }
             )
+        );
+    }
+
+    [Theory]
+    [InlineData(CompressionMode.None, 0)]
+    [InlineData(CompressionMode.Full, 1)]
+    [InlineData(CompressionMode.Selective, 2)]
+    internal void CompressionMode_KeepsTheIdentifierEveryArchiveWasWrittenWith(
+        CompressionMode mode,
+        int identifier
+    )
+    {
+        Assert.Multiple(
+            () => Assert.Equal(identifier, (int)mode),
+            () => Assert.Equal(3, Enum.GetValues<CompressionMode>().Length)
         );
     }
 

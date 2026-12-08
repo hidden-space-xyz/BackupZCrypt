@@ -38,15 +38,17 @@ public static class DependencyInjection
     /// <para>
     /// Every strategy is registered as a singleton against its shared interface, so the open generic
     /// <see cref="IStrategyRegistry{TId, TStrategy}"/> can resolve the whole <see cref="IEnumerable{T}"/>
-    /// of a family and index it by the strategy's enum <c>Id</c>.
+    /// of an encryption or key derivation family and index it by the strategy's enum <c>Id</c>.
     /// The Desktop-only platform services and the ViewModels are registered in
     /// <c>App.ConfigureServices</c> instead: this project must not reference Avalonia, since that
     /// would point a dependency arrow outward.
     /// </para>
     /// <para>
-    /// Chunking is the one family registered exactly once, by design. The manifest records no chunker
-    /// identifier, so a second implementation would change chunk boundaries with nothing on disk to
-    /// say which one produced them, destroying deduplication against every archive already written.
+    /// Chunking and compression are registered exactly once, by design. The manifest records no chunker
+    /// identifier, so a second chunker would change chunk boundaries with nothing on disk to say which
+    /// one produced them, destroying deduplication against every archive already written. It records
+    /// whether a chunk is compressed but not with what, so the one compressor must read every
+    /// compressed chunk ever written.
     /// </para>
     /// <para>
     /// A front end depends only on the use-case services: <see cref="IBackupOperations"/>,
@@ -66,9 +68,7 @@ public static class DependencyInjection
         _ = services.AddSingleton<IEncryptionAlgorithmStrategy, Aegis256EncryptionStrategy>();
         _ = services.AddSingleton<IEncryptionAlgorithmStrategy, XChaCha20Poly1305EncryptionStrategy>();
 
-        _ = services.AddSingleton<ICompressionStrategy, ZstdFastCompressionStrategy>();
         _ = services.AddSingleton<ICompressionStrategy, ZstdCompressionStrategy>();
-        _ = services.AddSingleton<ICompressionStrategy, ZstdBestCompressionStrategy>();
 
         _ = services.AddSingleton<IChunkingStrategy, FastCdcChunkingStrategy>();
 

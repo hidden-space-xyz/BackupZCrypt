@@ -8,11 +8,11 @@ namespace BackupZCrypt.Application.Engine;
 /// Resolves the algorithms an archive names into what its operations encrypt and decrypt with: the
 /// key schedule derived from the password, and the chunk sealer built from it.
 /// </summary>
-/// <param name="compressionStrategies">The registered compression strategies, looked up by mode.</param>
+/// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
 /// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
 internal sealed class ArchiveCipherFactory(
-    IStrategyRegistry<CompressionMode, ICompressionStrategy> compressionStrategies,
+    ICompressionStrategy compressionStrategy,
     IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
     IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
 )
@@ -49,18 +49,9 @@ internal sealed class ArchiveCipherFactory(
     /// </summary>
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
-    /// <param name="compression">The compression applied to the archive's chunks before encryption.</param>
     /// <returns>The set sharing the caller's chunk encryption key.</returns>
-    internal ChunkCipherSet CreateChunkCipher(
-        ArchiveKeys keys,
-        EncryptionAlgorithm algorithm,
-        CompressionMode compression
-    )
+    internal ChunkCipherSet CreateChunkCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
     {
-        return ChunkCipherSet.For(
-            keys,
-            encryptionStrategies.Resolve(algorithm),
-            compressionStrategies.ResolveOrNull(compression)
-        );
+        return ChunkCipherSet.For(keys, encryptionStrategies.Resolve(algorithm), compressionStrategy);
     }
 }

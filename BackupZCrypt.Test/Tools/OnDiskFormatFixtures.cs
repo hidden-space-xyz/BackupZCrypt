@@ -44,7 +44,8 @@ public static class OnDiskFormatFixtures
 
     /// <summary>
     /// The algorithm combinations covered by a committed fixture archive: AEGIS-256 plus Argon2id with
-    /// no compression, and XChaCha20-Poly1305 plus Argon2id with Zstandard.
+    /// no compression, XChaCha20-Poly1305 plus Argon2id with full compression, and AEGIS-256 plus
+    /// Argon2id with selective compression.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
@@ -55,10 +56,16 @@ public static class OnDiskFormatFixtures
             CompressionMode.None
         ),
         new(
-            "xchacha20poly1305-argon2-zstd",
+            "xchacha20poly1305-argon2-full",
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.Zstd
+            CompressionMode.Full
+        ),
+        new(
+            "aegis256-argon2-selective",
+            EncryptionAlgorithm.Aegis256,
+            KeyDerivationAlgorithm.Argon2id,
+            CompressionMode.Selective
         ),
     ];
 
@@ -67,9 +74,11 @@ public static class OnDiskFormatFixtures
     /// </summary>
     /// <remarks>
     /// It deliberately contains a nested directory (so entry-path portability is covered) and two
-    /// files with identical content (so chunk deduplication is exercised). The files are too small
-    /// for Zstandard to shrink, but the compressed fixtures still store every chunk as a Zstandard
-    /// frame, so the decompression path is covered all the same.
+    /// files with identical content (so chunk deduplication is exercised). Most files are too small
+    /// for Zstandard to shrink, so the selective fixture stores them as they are while the full one
+    /// stores every chunk as a Zstandard frame. The log and the photo shrink well, but only the log is
+    /// compressed in the selective fixture, which stores the photo as it is because of its extension;
+    /// that fixture therefore holds compressed and uncompressed chunks side by side.
     /// </remarks>
     public static readonly (string RelativePath, string Content)[] SourceTree =
     [
@@ -77,7 +86,8 @@ public static class OnDiskFormatFixtures
         ("docs/notes.md", "# notes\nsecond line\n"),
         ("docs/sub/deep.txt", "deep file contents"),
         ("duplicate.txt", "root file contents"),
-        ("repetitive.log", "the same line over and over\n"),
+        ("repetitive.log", string.Concat(Enumerable.Repeat("the same line over and over\n", 64))),
+        ("photo.jpg", string.Concat(Enumerable.Repeat("not really a photo\n", 64))),
     ];
 
     /// <summary>

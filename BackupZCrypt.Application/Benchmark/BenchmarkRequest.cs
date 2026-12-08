@@ -8,7 +8,7 @@ namespace BackupZCrypt.Application.Benchmark;
 /// </summary>
 /// <param name="EncryptionAlgorithm">The AEAD cipher whose chunk-encryption throughput is measured.</param>
 /// <param name="KeyDerivationAlgorithm">The key derivation function whose one-time cost is measured.</param>
-/// <param name="Compression">The compression mode applied to chunks before encryption.</param>
+/// <param name="Compression">The compression mode that decides which chunks are compressed before encryption.</param>
 /// <param name="DataBytes">The amount of source data to estimate for, in bytes; must be greater than zero.</param>
 public sealed record class BenchmarkRequest(
     EncryptionAlgorithm EncryptionAlgorithm,

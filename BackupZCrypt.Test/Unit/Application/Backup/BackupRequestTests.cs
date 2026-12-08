@@ -61,7 +61,7 @@ public sealed class BackupRequestTests
             "another-secret",
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.ZstdBest
+            CompressionMode.Full
         );
 
         var text = request.ToString();
@@ -71,7 +71,7 @@ public sealed class BackupRequestTests
             () => Assert.Contains("ConfirmPassword = ***", text, StringComparison.Ordinal),
             () => Assert.Contains("EncryptionAlgorithm = XChaCha20Poly1305", text, StringComparison.Ordinal),
             () => Assert.Contains("KeyDerivationAlgorithm = Argon2id", text, StringComparison.Ordinal),
-            () => Assert.Contains("Compression = ZstdBest", text, StringComparison.Ordinal)
+            () => Assert.Contains("Compression = Full", text, StringComparison.Ordinal)
         );
     }
 }

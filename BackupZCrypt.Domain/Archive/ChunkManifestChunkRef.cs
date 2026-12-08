@@ -1,11 +1,15 @@
+using System.Text.Json.Serialization;
+
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// References a stored chunk within a manifest file entry, and where in which pack it is stored.
+/// References a stored chunk within a manifest file entry, where in which pack it is stored, and
+/// whether it is stored compressed.
 /// </summary>
 /// <remarks>
 /// The chunk's nonce is not recorded here: the stored chunk carries it in front of its ciphertext.
-/// Every reference to the same chunk records the same location, so one chunk is stored once.
+/// Every reference to the same chunk records the same location and the same compression, so one
+/// chunk is stored once.
 /// </remarks>
 /// <param name="Hash">
 /// The Base64-encoded SHA-256 hash of the chunk's plaintext. It keys deduplication, is the associated
@@ -16,4 +20,15 @@ namespace BackupZCrypt.Domain.Archive;
 /// <param name="Pack">The name of the pack file the stored chunk is written in.</param>
 /// <param name="Offset">The position of the stored chunk within its pack, in bytes.</param>
 /// <param name="Length">The length of the stored chunk: its nonce, ciphertext, and tag.</param>
-public sealed record class ChunkManifestChunkRef(string Hash, int Size, string Pack, int Offset, int Length);
+/// <param name="Compressed">
+/// Whether the sealed content is a Zstandard frame of the plaintext rather than the plaintext itself;
+/// omitted from the manifest when it is not.
+/// </param>
+public sealed record class ChunkManifestChunkRef(
+    string Hash,
+    int Size,
+    string Pack,
+    int Offset,
+    int Length,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Compressed = false
+);

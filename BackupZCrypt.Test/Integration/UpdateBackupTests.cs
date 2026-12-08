@@ -282,7 +282,8 @@ public sealed class UpdateBackupTests
     }
 
     /// <summary>
-    /// Builds an AEGIS-256, Argon2id, and Zstd create request that proceeds past advisory warnings.
+    /// Builds an AEGIS-256, Argon2id, and full compression create request that proceeds past advisory
+    /// warnings.
     /// </summary>
     /// <param name="sourcePath">The tree to back up.</param>
     /// <param name="destinationPath">The directory the backup is written to.</param>
@@ -296,7 +297,7 @@ public sealed class UpdateBackupTests
             Password,
             EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.Zstd,
+            CompressionMode.Full,
             ProceedOnWarnings: true
         );
     }

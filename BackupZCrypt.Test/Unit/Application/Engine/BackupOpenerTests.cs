@@ -174,7 +174,7 @@ public sealed class BackupOpenerTests
         BackupOpener opener = new(
             this.manifestService,
             new ArchiveCipherFactory(
-                Substitute.For<IStrategyRegistry<CompressionMode, ICompressionStrategy>>(),
+                Substitute.For<ICompressionStrategy>(),
                 this.CreateEncryptions(),
                 CreateKeyDerivations()
             )

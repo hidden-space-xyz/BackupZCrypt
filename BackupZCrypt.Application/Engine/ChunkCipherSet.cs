@@ -35,12 +35,12 @@ internal sealed class ChunkCipherSet
     /// </summary>
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="encryptionStrategy">The cipher the archive's chunks are encrypted with.</param>
-    /// <param name="compressionStrategy">The compression applied before encryption, or <see langword="null"/> when disabled.</param>
+    /// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
     /// <returns>The set sharing the caller's key.</returns>
     public static ChunkCipherSet For(
         ArchiveKeys keys,
         IEncryptionAlgorithmStrategy encryptionStrategy,
-        ICompressionStrategy? compressionStrategy
+        ICompressionStrategy compressionStrategy
     )
     {
         ArgumentNullException.ThrowIfNull(keys);

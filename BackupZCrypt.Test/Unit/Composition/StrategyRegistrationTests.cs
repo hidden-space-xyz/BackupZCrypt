@@ -1,5 +1,6 @@
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Domain.Algorithms;
+using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Test.Common;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -40,23 +41,6 @@ public sealed class StrategyRegistrationTests
         return [.. Enum.GetValues<KeyDerivationAlgorithm>()];
     }
 
-    /// <summary>
-    /// Supplies every compression mode that is expected to resolve to a strategy.
-    /// <see cref="CompressionMode.None"/> is excluded on purpose: it is deliberately unregistered
-    /// and is covered by <see cref="Resolve_CompressionModeNone_IsDeliberatelyUnregistered"/>.
-    /// </summary>
-    /// <remarks>
-    /// The backup engine (through <c>CompressionStrategies.ResolveOrNull</c>) and <c>BackupBenchmarkService</c>
-    /// map <see cref="CompressionMode.None"/> to a null strategy before ever reaching the registry, so
-    /// registering a pass-through strategy for it would silently change the on-disk chunk layout. Leaving
-    /// it unregistered keeps that mapping the callers' job.
-    /// </remarks>
-    /// <returns>Every value of <see cref="CompressionMode"/> except <see cref="CompressionMode.None"/>.</returns>
-    public static TheoryData<CompressionMode> CompressionModes()
-    {
-        return [.. Enum.GetValues<CompressionMode>().Where(mode => mode is not CompressionMode.None)];
-    }
-
     [Theory]
     [MemberData(nameof(EncryptionAlgorithms))]
     internal void Resolve_EveryEncryptionAlgorithm_ResolvesStrategyWithMatchingId(
@@ -89,36 +73,19 @@ public sealed class StrategyRegistrationTests
         Assert.Equal(algorithm, strategy.Id);
     }
 
-    [Theory]
-    [MemberData(nameof(CompressionModes))]
-    internal void Resolve_EveryCompressionMode_ResolvesStrategyWithMatchingId(CompressionMode mode)
-    {
-        using var provider = TestHost.CreateProvider();
-        var registry = provider.GetRequiredService<
-            IStrategyRegistry<CompressionMode, ICompressionStrategy>
-        >();
-
-        var strategy = registry.Resolve(mode);
-
-        Assert.Equal(mode, strategy.Id);
-    }
-
-    [Fact]
-    internal void Resolve_CompressionModeNone_IsDeliberatelyUnregistered()
-    {
-        using var provider = TestHost.CreateProvider();
-        var registry = provider.GetRequiredService<
-            IStrategyRegistry<CompressionMode, ICompressionStrategy>
-        >();
-
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve(CompressionMode.None));
-    }
-
     [Fact]
     internal void Registrations_ContainExactlyOneChunkingStrategy()
     {
         using var provider = TestHost.CreateProvider();
 
         _ = Assert.Single(provider.GetServices<IChunkingStrategy>().ToList());
+    }
+
+    [Fact]
+    internal void Registrations_ContainExactlyOneCompressionStrategy_TheZstandardOne()
+    {
+        using var provider = TestHost.CreateProvider();
+
+        _ = Assert.IsType<ZstdCompressionStrategy>(Assert.Single(provider.GetServices<ICompressionStrategy>().ToList()));
     }
 }

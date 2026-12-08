@@ -6,7 +6,9 @@ using System.Security.Cryptography;
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
+using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
 using BackupZCrypt.Infrastructure.FileSystem;
 using BackupZCrypt.Test.Common;
@@ -196,6 +198,47 @@ public sealed class ChunkStoreTests : IDisposable
             () => Assert.Equal(entry.Chunks[0], entry.Chunks[2]),
             () => Assert.Equal(2, target.StoredChunks.Count),
             () => Assert.Empty(context.Packs.WrittenPacks)
+        );
+    }
+
+    [Fact]
+    internal async Task ChunkAndEncryptFile_Selective_CompressesOnlyChunksThatShrinkOfFilesNotAlreadyCompressed()
+    {
+        var fileOperations = CreateFileOperations();
+        var shrinks = CreateChunk(6);
+        var random = new byte[1024];
+        new Random(99).NextBytes(random);
+        var target = this.CreateTarget(null, mode: CompressionMode.Selective);
+        using var context = CreateContext(fileOperations);
+
+        var text = await ChunkAsync(new(fileOperations, ChunkingInto(CreateChunk(6), random)), target, context, "notes.txt");
+        var photo = await ChunkAsync(new(fileOperations, ChunkingInto(CreateChunk(7), CreateChunk(6))), target, context, "photo.JPG");
+
+        Assert.Multiple(
+            () => Assert.True(text.Chunks[0].Compressed),
+            () => Assert.True(text.Chunks[0].Length < shrinks.Length),
+            () => Assert.False(text.Chunks[1].Compressed),
+            () => Assert.Equal(random.Length + SealOverhead, text.Chunks[1].Length),
+            () => Assert.False(photo.Chunks[0].Compressed),
+            () => Assert.Equal(shrinks.Length + SealOverhead, photo.Chunks[0].Length),
+            () => Assert.Equal(text.Chunks[0], photo.Chunks[1])
+        );
+    }
+
+    [Fact]
+    internal async Task ChunkAndEncryptFile_Full_CompressesEveryChunkEvenOneThatGrows()
+    {
+        var fileOperations = CreateFileOperations();
+        var random = new byte[1024];
+        new Random(99).NextBytes(random);
+        var target = this.CreateTarget(null, mode: CompressionMode.Full);
+        using var context = CreateContext(fileOperations);
+
+        var entry = await ChunkAsync(new(fileOperations, ChunkingInto(random, CreateChunk(8))), target, context, "photo.jpg");
+
+        Assert.Multiple(
+            () => Assert.All(entry.Chunks, static chunk => Assert.True(chunk.Compressed)),
+            () => Assert.True(entry.Chunks[0].Length > random.Length + SealOverhead)
         );
     }
 
@@ -526,12 +569,18 @@ public sealed class ChunkStoreTests : IDisposable
     /// <param name="store">The chunk store under test.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache.</param>
     /// <param name="context">The run's chunk slots and pack writer.</param>
+    /// <param name="relativePath">The path the file is recorded under, whose extension selective compression reads.</param>
     /// <returns>The manifest entry the store produces.</returns>
-    private static Task<ChunkManifestFileEntry> ChunkAsync(ChunkStore store, ChunkTarget target, ChunkWriteContext context)
+    private static Task<ChunkManifestFileEntry> ChunkAsync(
+        ChunkStore store,
+        ChunkTarget target,
+        ChunkWriteContext context,
+        string relativePath = RelativePath
+    )
     {
         return store.ChunkAndEncryptFileAsync(
-            Path.Join(Path.GetTempPath(), RelativePath),
-            RelativePath,
+            Path.Join(Path.GetTempPath(), relativePath),
+            relativePath,
             new FileMetadata(0, DateTime.UnixEpoch, false, false, null),
             target,
             context,
@@ -657,10 +706,20 @@ public sealed class ChunkStoreTests : IDisposable
     /// Creates a target with an AEGIS-256 cipher under a fixed master key, whose keys are disposed of
     /// once the test ends, and an empty deduplication cache.
     /// </summary>
-    /// <param name="compression">The compression the cipher applies, or <see langword="null"/>.</param>
+    /// <param name="compression">
+    /// The compressor, with which every chunk is compressed, or <see langword="null"/> to store chunks
+    /// uncompressed.
+    /// </param>
     /// <param name="backupRoot">The backup folder, or <see langword="null"/> for the substituted one.</param>
+    /// <param name="mode">
+    /// The compression mode, with the Zstandard compressor, overriding what <paramref name="compression"/> selects.
+    /// </param>
     /// <returns>The chunk target.</returns>
-    private ChunkTarget CreateTarget(ICompressionStrategy? compression, string? backupRoot = null)
+    private ChunkTarget CreateTarget(
+        ICompressionStrategy? compression,
+        string? backupRoot = null,
+        CompressionMode? mode = null
+    )
     {
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x5A);
@@ -670,7 +729,8 @@ public sealed class ChunkStoreTests : IDisposable
 
         return new ChunkTarget(
             ChunksDirOf(backupRoot),
-            ChunkCipherSet.For(keys, encryption, compression),
+            ChunkCipherSet.For(keys, encryption, compression ?? new ZstdCompressionStrategy()),
+            mode ?? (compression is null ? CompressionMode.None : CompressionMode.Full),
             new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
         );
     }
@@ -700,9 +760,14 @@ public sealed class ChunkStoreTests : IDisposable
         foreach (var content in contents)
         {
             var hash = SHA256.HashData(content);
-            var stored = await target.Cipher.Sealer.SealAsync(content, hash, CancellationToken.None);
+            var (stored, compressed) = await target.Cipher.Sealer.SealAsync(
+                content,
+                hash,
+                CompressionPolicy.ForMode(target.Compression),
+                CancellationToken.None
+            );
             var (pack, offset) = await packs.AppendAsync(stored, CancellationToken.None);
-            chunks.Add(new ChunkManifestChunkRef(Convert.ToBase64String(hash), content.Length, pack, offset, stored.Length));
+            chunks.Add(new ChunkManifestChunkRef(Convert.ToBase64String(hash), content.Length, pack, offset, stored.Length, compressed));
         }
 
         await packs.CompleteAsync(CancellationToken.None);
@@ -736,6 +801,7 @@ public sealed class ChunkStoreTests : IDisposable
             stored,
             Convert.FromBase64String(chunk.Hash),
             chunk.Size,
+            chunk.Compressed,
             destination,
             CancellationToken.None
         );

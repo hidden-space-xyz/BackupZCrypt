@@ -429,7 +429,7 @@ public sealed class ManifestServiceTests
                 EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
-                CompressionMode.Zstd
+                CompressionMode.Selective
             ),
             masterSalt,
             [
@@ -439,7 +439,7 @@ public sealed class ManifestServiceTests
                     9001L,
                     [
                         Ref("chunkhashone", 4096),
-                        Ref("chunkhashtwo", 4905, 4096 + 64),
+                        Ref("chunkhashtwo", 4905, 4096 + 64) with { Length = 1200, Compressed = true },
                     ],
                     modified.AddDays(-3),
                     ManifestFileAttributes.ReadOnly | ManifestFileAttributes.Hidden,
@@ -653,7 +653,7 @@ public sealed class ManifestServiceTests
             key,
             preambleSalt,
             """
-            {"Compression":3,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h","Size":5,"Pack":"p","Offset":7,"Length":69}]}]}
+            {"Compression":2,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[{"Hash":"h","Size":5,"Pack":"p","Offset":7,"Length":69},{"Hash":"c","Size":5,"Pack":"p","Offset":76,"Length":62,"Compressed":true}]}]}
             """
         );
 
@@ -666,18 +666,22 @@ public sealed class ManifestServiceTests
                 EncryptionAlgorithm.Aegis256,
                 KeyDerivationAlgorithm.Argon2id,
                 KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
-                CompressionMode.ZstdBest
+                CompressionMode.Selective
             ),
                 manifest.Header
             ),
             () => Assert.Equal(Convert.ToBase64String(preambleSalt), manifest.MasterSalt),
-            () => Assert.Equal([new ChunkManifestChunkRef("h", 5, "p", 7, 69)], manifest.Files.Single().Chunks)
+            () => Assert.Equal(
+                [new ChunkManifestChunkRef("h", 5, "p", 7, 69), new ChunkManifestChunkRef("c", 5, "p", 76, 62, Compressed: true)],
+                manifest.Files.Single().Chunks
+            )
         );
     }
 
     [Theory]
     [InlineData("""{"Files":[]}""")]
     [InlineData("""{"Compression":0}""")]
+    [InlineData("""{"Compression":3,"Files":[]}""")]
     [InlineData("""{"Compression":99,"Files":[]}""")]
     [InlineData("""{"Compression":0,"Files":[{"OriginalPath":"a.txt","TotalSize":5,"Chunks":[]}]}""")]
     [InlineData("""{"Compression":0,"Files":[{"OriginalPath":null,"TotalSize":5,"LastWriteTimeUtc":"2026-01-01T00:00:00Z","Chunks":[]}]}""")]
@@ -732,9 +736,9 @@ public sealed class ManifestServiceTests
     }
 
     [Theory]
-    [InlineData("BZX", 3)]
-    [InlineData("BZC", 2)]
-    [InlineData("BZC", 4)]
+    [InlineData("BZX", 4)]
+    [InlineData("BZC", 3)]
+    [InlineData("BZC", 5)]
     internal async Task ReadChunkManifestPreambleAsync_ManifestOfAnotherFormat_ReturnsNull(string signature, int version)
     {
         await using var provider = TestHost.CreateProvider();

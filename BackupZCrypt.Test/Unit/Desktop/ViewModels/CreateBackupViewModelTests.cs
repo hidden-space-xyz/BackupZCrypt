@@ -353,7 +353,7 @@ public sealed class CreateBackupViewModelTests
                 new BackupCreationSettings(
                     (EncryptionAlgorithm)99,
                     KeyDerivationAlgorithm.Argon2id,
-                    CompressionMode.ZstdBest
+                    CompressionMode.Full
                 )
             );
 
@@ -372,7 +372,7 @@ public sealed class CreateBackupViewModelTests
             () => Assert.Single(requests),
             () => Assert.Equal(EncryptionAlgorithm.Aegis256, requests[0].EncryptionAlgorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
-            () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
+            () => Assert.Equal(CompressionMode.Full, requests[0].Compression),
             () => Assert.Equal("good-password", requests[0].Password),
             () => Assert.Equal("good-password", requests[0].ConfirmPassword),
             () => Assert.False(requests[0].ProceedOnWarnings),
@@ -478,7 +478,7 @@ public sealed class CreateBackupViewModelTests
         Assert.Multiple(
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), sut.EncryptionName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id), sut.KeyDerivationName),
-            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.None), sut.CompressionName)
+            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Selective), sut.CompressionName)
         );
     }
 
@@ -488,7 +488,7 @@ public sealed class CreateBackupViewModelTests
         this.algorithmCatalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
-            [CompressionMode.None, CompressionMode.Zstd]
+            [CompressionMode.None, CompressionMode.Full]
         );
         var sut = CreateSut();
         _ = this
@@ -497,7 +497,7 @@ public sealed class CreateBackupViewModelTests
                 new BackupCreationSettings(
                     EncryptionAlgorithm.XChaCha20Poly1305,
                     (KeyDerivationAlgorithm)77,
-                    CompressionMode.Zstd
+                    CompressionMode.Full
                 )
             );
 
@@ -506,7 +506,7 @@ public sealed class CreateBackupViewModelTests
         Assert.Multiple(
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), sut.EncryptionName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id), sut.KeyDerivationName),
-            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Zstd), sut.CompressionName)
+            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Full), sut.CompressionName)
         );
     }
 
@@ -520,7 +520,7 @@ public sealed class CreateBackupViewModelTests
                 new BackupCreationSettings(
                     EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
-                    CompressionMode.ZstdBest
+                    CompressionMode.Full
                 )
             );
 
@@ -536,7 +536,7 @@ public sealed class CreateBackupViewModelTests
                     [
                         AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256),
                         AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id),
-                        AlgorithmMetadataProvider.GetName(CompressionMode.None),
+                        AlgorithmMetadataProvider.GetName(CompressionMode.Selective),
                     ],
                     namesBeforeLoading
                 ),
@@ -552,7 +552,7 @@ public sealed class CreateBackupViewModelTests
                 ),
             () =>
                 Assert.Equal(
-                    AlgorithmMetadataProvider.GetName(CompressionMode.ZstdBest),
+                    AlgorithmMetadataProvider.GetName(CompressionMode.Full),
                     sut.CompressionName
                 ),
             () =>
@@ -578,7 +578,7 @@ public sealed class CreateBackupViewModelTests
                 new BackupCreationSettings(
                     EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
-                    CompressionMode.Zstd
+                    CompressionMode.Full
                 )
             );
 

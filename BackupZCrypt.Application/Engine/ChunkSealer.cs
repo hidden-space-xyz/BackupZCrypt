@@ -10,9 +10,10 @@ using BackupZCrypt.Domain.Archive;
 namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
-/// Turns a chunk's plaintext into the bytes an archive stores for it and back: optional compression
-/// followed by the authenticated encryption <see cref="ChunkCrypto"/> lays out, under a fresh nonce
-/// stored with the chunk and with the chunk hash bound in as associated data.
+/// Turns a chunk's plaintext into the bytes an archive stores for it and back: Zstandard compression
+/// when the chunk is to be stored compressed, followed by the authenticated encryption
+/// <see cref="ChunkCrypto"/> lays out, under a fresh nonce stored with the chunk and with the chunk
+/// hash bound in as associated data.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,11 +32,11 @@ namespace BackupZCrypt.Application.Engine;
 /// </remarks>
 /// <param name="encryptionKey">The sub-key chunk contents are encrypted with.</param>
 /// <param name="encryptionStrategy">The cipher chunks are encrypted with.</param>
-/// <param name="compressionStrategy">The compression applied before encryption, or <see langword="null"/> to store chunks uncompressed.</param>
+/// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
 internal sealed class ChunkSealer(
     IEncryptionKey encryptionKey,
     IEncryptionAlgorithmStrategy encryptionStrategy,
-    ICompressionStrategy? compressionStrategy
+    ICompressionStrategy compressionStrategy
 )
 {
     /// <summary>
@@ -53,13 +54,14 @@ internal sealed class ChunkSealer(
     /// plus the nonce and the tag.
     /// </remarks>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
+    /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
     /// <returns>The greatest stored length to accept and allocate for the chunk.</returns>
     /// <exception cref="OverflowException">The size cannot be represented with the nonce and the tag added.</exception>
-    internal int MaximumStoredSize(int chunkSize)
+    internal int MaximumStoredSize(int chunkSize, bool compressed)
     {
-        return compressionStrategy is null
-            ? checked(chunkSize + this.SealOverhead)
-            : EngineLimits.MaximumCompressedChunkSize + this.SealOverhead;
+        return compressed
+            ? EngineLimits.MaximumCompressedChunkSize + this.SealOverhead
+            : checked(chunkSize + this.SealOverhead);
     }
 
     /// <summary>
@@ -68,34 +70,43 @@ internal sealed class ChunkSealer(
     /// </summary>
     /// <param name="storedSize">The length of the stored chunk.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
+    /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
     /// <returns><see langword="true"/> when the length is possible for the chunk.</returns>
     /// <exception cref="OverflowException">The size cannot be represented with the nonce and the tag added.</exception>
-    internal bool IsPlausibleStoredSize(long storedSize, int chunkSize)
+    internal bool IsPlausibleStoredSize(long storedSize, int chunkSize, bool compressed)
     {
-        var maximumStoredSize = this.MaximumStoredSize(chunkSize);
+        var maximumStoredSize = this.MaximumStoredSize(chunkSize, compressed);
 
         return storedSize >= this.SealOverhead
             && storedSize <= maximumStoredSize
-            && (compressionStrategy is not null || storedSize == maximumStoredSize);
+            && (compressed || storedSize == maximumStoredSize);
     }
 
     /// <summary>
-    /// Compresses a chunk when compression is enabled and encrypts it into the bytes stored on disk.
+    /// Compresses a chunk as <paramref name="compression"/> asks and encrypts it into the bytes stored
+    /// on disk.
     /// </summary>
     /// <remarks>
-    /// Compression runs before encryption so ciphertext is never compressed. Every sealing draws a
-    /// fresh nonce, so the same chunk never yields the same stored bytes twice; identical content
-    /// still deduplicates, because a chunk is found by the content hash the manifest records for it
-    /// rather than by its ciphertext.
+    /// Compression runs before encryption so ciphertext is never compressed. Under
+    /// <see cref="ChunkCompression.WhenWorthwhile"/> a chunk compression does not shrink enough, as
+    /// <see cref="CompressionPolicy.IsWorthKeeping"/> judges, is sealed as its plaintext instead.
+    /// Every sealing draws a fresh nonce, so the same chunk never yields the same stored bytes twice;
+    /// identical content still deduplicates, because a chunk is found by the content hash the manifest
+    /// records for it rather than by its ciphertext.
     /// </remarks>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>
+    /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="cancellationToken">A token to cancel the compression.</param>
-    /// <returns>The stored bytes, which the caller owns and must zero.</returns>
+    /// <returns>
+    /// The stored bytes, which the caller owns and must zero, and whether they hold the chunk
+    /// compressed.
+    /// </returns>
     /// <exception cref="InvalidDataException">The compressed chunk would exceed the largest stored chunk the reader accepts.</exception>
-    internal async Task<byte[]> SealAsync(
+    internal async Task<(byte[] StoredChunk, bool Compressed)> SealAsync(
         ReadOnlyMemory<byte> chunk,
         byte[] chunkHash,
+        ChunkCompression compression,
         CancellationToken cancellationToken
     )
     {
@@ -103,20 +114,29 @@ internal sealed class ChunkSealer(
 
         try
         {
-            if (compressionStrategy is not null)
+            if (compression is not ChunkCompression.Never)
             {
                 compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
                     .ConfigureAwait(false);
+            }
 
+            if (
+                compressed is not null
+                && (
+                    compression is ChunkCompression.Always
+                    || CompressionPolicy.IsWorthKeeping(chunk.Length, compressed.Length)
+                )
+            )
+            {
                 if (compressed.Length > EngineLimits.MaximumCompressedChunkSize)
                 {
                     throw new InvalidDataException("Compressed chunk exceeds the supported size.");
                 }
+
+                return (ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy), true);
             }
 
-            return compressed is not null
-                ? ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy)
-                : ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy);
+            return (ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy), false);
         }
         finally
         {
@@ -128,8 +148,9 @@ internal sealed class ChunkSealer(
     }
 
     /// <summary>
-    /// Authenticates and decrypts stored chunk bytes, decompresses them when compression is enabled,
-    /// writes the plaintext to <paramref name="destination"/>, and checks it against the chunk's hash.
+    /// Authenticates and decrypts stored chunk bytes, decompresses them when the chunk is stored
+    /// compressed, writes the plaintext to <paramref name="destination"/>, and checks it against the
+    /// chunk's hash.
     /// </summary>
     /// <remarks>
     /// A tampered chunk fails authentication before any of it reaches <paramref name="destination"/>,
@@ -143,6 +164,7 @@ internal sealed class ChunkSealer(
     /// <param name="storedChunk">The stored bytes of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
+    /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
     /// <param name="destination">The stream the plaintext is written to.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The number of plaintext bytes written to <paramref name="destination"/>.</returns>
@@ -155,6 +177,7 @@ internal sealed class ChunkSealer(
         byte[] storedChunk,
         byte[] chunkHash,
         int chunkSize,
+        bool compressed,
         Stream destination,
         CancellationToken cancellationToken
     )
@@ -165,7 +188,7 @@ internal sealed class ChunkSealer(
         {
             decrypted = ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy);
 
-            if (compressionStrategy is not null)
+            if (compressed)
             {
                 await using MemoryStream compressedStream = new(decrypted, writable: false);
 

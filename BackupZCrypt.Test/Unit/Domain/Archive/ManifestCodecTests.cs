@@ -134,8 +134,8 @@ public sealed class ManifestCodecTests
     [Theory]
     [InlineData(0, (byte)'X')]
     [InlineData(2, (byte)'X')]
-    [InlineData(3, 2)]
-    [InlineData(3, 4)]
+    [InlineData(3, 3)]
+    [InlineData(3, 5)]
     internal void ReadPreamble_SignatureOrFormatVersionOfAnotherFormat_ReturnsNull(int offset, byte value)
     {
         var file = SignedFile((byte)EncryptionAlgorithm.Aegis256, (byte)KeyDerivationAlgorithm.Argon2id);

@@ -36,7 +36,8 @@ public sealed class BackupVerifyTests
 
     [Theory]
     [InlineData(CompressionMode.None)]
-    [InlineData(CompressionMode.Zstd)]
+    [InlineData(CompressionMode.Full)]
+    [InlineData(CompressionMode.Selective)]
     internal async Task Verify_IntactBackup_SucceedsWithoutTouchingTheArchive(
         CompressionMode compression
     )

@@ -888,7 +888,7 @@ public sealed class BackupOperationsTests
             "A-Different-Confirmation-7",
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.ZstdBest
+            CompressionMode.Full
         );
 
         _ = await this.CreateSut().CreateAsync(request, this.progress, CancellationToken.None);
@@ -902,7 +902,7 @@ public sealed class BackupOperationsTests
                     EncryptionAlgorithm.XChaCha20Poly1305,
                     KeyDerivationAlgorithm.Argon2id,
                     KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
-                    CompressionMode.ZstdBest
+                    CompressionMode.Full
                 ),
                 this.progress,
                 Arg.Any<CancellationToken>()

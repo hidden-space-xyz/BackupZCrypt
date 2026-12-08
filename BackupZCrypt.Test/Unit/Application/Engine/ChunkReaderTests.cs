@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
 
 using NSubstitute;
@@ -171,9 +172,9 @@ public sealed class ChunkReaderTests : IDisposable
         Aegis256EncryptionStrategy encryption = new();
         var keys = ArchiveKeys.FromMasterKey(masterKey, encryption);
         this.ownedKeys.Add(keys);
-        var cipher = ChunkCipherSet.For(keys, encryption, null);
+        var cipher = ChunkCipherSet.For(keys, encryption, new ZstdCompressionStrategy());
         var hash = SHA256.HashData(Content);
-        var stored = await cipher.Sealer.SealAsync(Content, hash, CancellationToken.None);
+        var (stored, _) = await cipher.Sealer.SealAsync(Content, hash, ChunkCompression.Never, CancellationToken.None);
 
         return (
             cipher,

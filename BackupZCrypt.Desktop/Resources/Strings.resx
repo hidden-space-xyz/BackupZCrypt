@@ -256,16 +256,16 @@
     <value>Turns your password into the encryption key. It is slow on purpose, so that every guess is costly for an attacker, but it runs only once per operation and adds a few seconds at most. Even so, what protects you most is a long, unique password.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Shrinks your data before it is encrypted. It saves a lot of space with text, code, databases, and programs, but photos, videos, music, ZIP files, and Office documents are already compressed and barely shrink.</value>
+    <value>Shrinks your data with Zstandard before it is encrypted, so your backups take up less space.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>None</value>
   </data>
   <data name="NoneCompressionSummary" xml:space="preserve">
-    <value>Default. The fastest; ideal for photos, video, and music.</value>
+    <value>The fastest, but saves no space.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Data is encrypted as is. It is the fastest option and the right one when most of your files are already compressed (photos, videos, music, ZIP files, or Office documents), because compressing them again would hardly save any space.</value>
+    <value>Data is encrypted as is. It is the fastest option, but a backup takes up as much space as your files.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Password</value>
@@ -408,32 +408,23 @@
   <data name="Argon2idSummary" xml:space="preserve">
     <value>Recommended (default). The best protection against attacks.</value>
   </data>
-  <data name="ZstdFastDisplayName" xml:space="preserve">
-    <value>Zstandard (Fast)</value>
+  <data name="FullCompressionName" xml:space="preserve">
+    <value>Full</value>
   </data>
-  <data name="ZstdFastDescription" xml:space="preserve">
-    <value>Zstandard at level 1. It saves almost as much space as Normal and compresses somewhat faster. Useful for large amounts of data when backup time matters more than space.</value>
+  <data name="FullCompressionSummary" xml:space="preserve">
+    <value>Compresses everything, even what will not shrink.</value>
   </data>
-  <data name="ZstdFastSummary" xml:space="preserve">
-    <value>Compresses faster than Normal, but saves a little less.</value>
+  <data name="FullCompressionDescription" xml:space="preserve">
+    <value>Compresses all your data, even data that barely shrinks, which takes longer for little extra savings.</value>
   </data>
-  <data name="ZstdDisplayName" xml:space="preserve">
-    <value>Zstandard (Normal)</value>
+  <data name="SelectiveCompressionName" xml:space="preserve">
+    <value>Selective</value>
   </data>
-  <data name="ZstdDescription" xml:space="preserve">
-    <value>Zstandard at level 3, its standard setting. It compresses well while staying fast, so it is the best choice when your data includes a good amount of text, code, databases, or programs.</value>
+  <data name="SelectiveCompressionSummary" xml:space="preserve">
+    <value>Recommended (default). Compresses only what really shrinks.</value>
   </data>
-  <data name="ZstdSummary" xml:space="preserve">
-    <value>Good balance of savings and speed. Recommended for text, code, and databases.</value>
-  </data>
-  <data name="ZstdBestDisplayName" xml:space="preserve">
-    <value>Zstandard (Best)</value>
-  </data>
-  <data name="ZstdBestDescription" xml:space="preserve">
-    <value>Zstandard at level 19. It produces the smallest backups, but compressing takes tens of times longer than with Normal, even for files that will not shrink. It is only worth it if storage space is very tight and your data compresses well. Restoring stays fast, because decompression speed barely depends on the level.</value>
-  </data>
-  <data name="ZstdBestSummary" xml:space="preserve">
-    <value>The smallest backups, but much slower compression.</value>
+  <data name="SelectiveCompressionDescription" xml:space="preserve">
+    <value>Compresses only the data that really benefits from it and stores the rest as it is. A backup takes only slightly longer than without compression and takes up less space.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
     <value>Select a source folder.</value>

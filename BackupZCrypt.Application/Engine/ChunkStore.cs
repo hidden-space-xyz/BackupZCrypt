@@ -10,7 +10,8 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// The chunk store of a backup folder on the write side: it splits files into content-defined
-/// chunks, compresses, encrypts, and appends each chunk once to the run's packs, deduplicating
+/// chunks, compresses them as the archive's compression mode decides for each file, encrypts, and
+/// appends each chunk once to the run's packs, deduplicating
 /// identical content, rewrites packs that hold mostly chunks no file needs any more, and prunes or
 /// deletes pack files a run no longer needs.
 /// </summary>
@@ -47,8 +48,9 @@ internal sealed class ChunkStore(
     /// <para>
     /// Chunks are deduplicated through the target's stored-chunk cache, so a chunk already being
     /// stored for this or another file is awaited instead of being encrypted and stored a second
-    /// time. The entry records the bytes actually read, so a file that grows or shrinks while it is
-    /// read is captured consistently rather than failing the run.
+    /// time, keeping the compression the file that stored it first chose. The entry records the bytes
+    /// actually read, so a file that grows or shrinks while it is read is captured consistently rather
+    /// than failing the run.
     /// </para>
     /// </remarks>
     /// <param name="filePath">The absolute path of the file to read.</param>
@@ -71,6 +73,7 @@ internal sealed class ChunkStore(
     {
         ManifestPathPolicy.ValidateRelative(relativePath);
         List<Task<ChunkManifestChunkRef>> pending = [];
+        var compression = CompressionPolicy.ForFile(target.Compression, relativePath);
 
         try
         {
@@ -100,7 +103,7 @@ internal sealed class ChunkStore(
 
                 pending.Add(
                     Task.Run(
-                        () => StoreChunkAsync(chunkData, target, context, cancellationToken),
+                        () => StoreChunkAsync(chunkData, compression, target, context, cancellationToken),
                         CancellationToken.None
                     )
                 );
@@ -141,12 +144,14 @@ internal sealed class ChunkStore(
     /// encryption of its chunks run in parallel.
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk, owned by this call.</param>
+    /// <param name="compression">Whether the chunk is compressed before it is encrypted, should it be stored.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk slots and pack writer.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The chunk's reference, with the location of its stored bytes.</returns>
     private static async Task<ChunkManifestChunkRef> StoreChunkAsync(
         ReadOnlyMemory<byte> chunkData,
+        ChunkCompression compression,
         ChunkTarget target,
         ChunkWriteContext context,
         CancellationToken cancellationToken
@@ -168,6 +173,7 @@ internal sealed class ChunkStore(
                         chunkData,
                         ownedHash,
                         chunkHashB64,
+                        compression,
                         target.Cipher.Sealer,
                         context.Packs,
                         cancellationToken
@@ -238,28 +244,37 @@ internal sealed class ChunkStore(
     /// <param name="chunkData">The plaintext bytes of the chunk.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
     /// <param name="chunkHashB64">The Base64 form of <paramref name="chunkHash"/> the manifest records.</param>
+    /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="sealer">The sealer that turns the chunk into its stored bytes.</param>
     /// <param name="packs">The pack writer of the run.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The chunk's reference, with the location of its stored bytes.</returns>
+    /// <returns>The chunk's reference, with the location of its stored bytes and whether they are compressed.</returns>
     private static async Task<ChunkManifestChunkRef> SealAndAppendChunkAsync(
         ReadOnlyMemory<byte> chunkData,
         byte[] chunkHash,
         string chunkHashB64,
+        ChunkCompression compression,
         ChunkSealer sealer,
         PackWriter packs,
         CancellationToken cancellationToken
     )
     {
-        var storedChunk = await sealer
-            .SealAsync(chunkData, chunkHash, cancellationToken)
+        var (storedChunk, compressed) = await sealer
+            .SealAsync(chunkData, chunkHash, compression, cancellationToken)
             .ConfigureAwait(false);
 
         try
         {
             var (pack, offset) = await packs.AppendAsync(storedChunk, cancellationToken).ConfigureAwait(false);
 
-            return new ChunkManifestChunkRef(chunkHashB64, chunkData.Length, pack, offset, storedChunk.Length);
+            return new ChunkManifestChunkRef(
+                chunkHashB64,
+                chunkData.Length,
+                pack,
+                offset,
+                storedChunk.Length,
+                compressed
+            );
         }
         finally
         {
@@ -541,7 +556,7 @@ internal sealed class ChunkStore(
         }
 
         return packSize >= (long)chunk.Offset + chunk.Length
-            && cipher.Sealer.IsPlausibleStoredSize(chunk.Length, chunk.Size);
+            && cipher.Sealer.IsPlausibleStoredSize(chunk.Length, chunk.Size, chunk.Compressed);
     }
 
     /// <summary>

@@ -65,7 +65,7 @@ public sealed class AboutViewModelTests
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.XChaCha20Poly1305, EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
-            [CompressionMode.Zstd, CompressionMode.None]
+            [CompressionMode.Selective, CompressionMode.None]
         );
 
         AboutViewModel sut = new(catalog);

@@ -124,7 +124,7 @@ public sealed class SettingsServiceTests
         _ = Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         await File.WriteAllTextAsync(
             filePath,
-            "{ \"EncryptionAlgorithm\": \"XChaCha20Poly1305\", \"KeyDerivationAlgorithm\": \"Argon2id\", \"CompressionMode\": \"Zstd\" }",
+            "{ \"EncryptionAlgorithm\": \"XChaCha20Poly1305\", \"KeyDerivationAlgorithm\": \"Argon2id\", \"CompressionMode\": \"Full\" }",
             new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true),
             TestContext.Current.CancellationToken
         );
@@ -137,7 +137,7 @@ public sealed class SettingsServiceTests
             new BackupCreationSettings(
                 EncryptionAlgorithm.XChaCha20Poly1305,
                 KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.Zstd
+                CompressionMode.Full
             ),
             settings
         );
@@ -153,7 +153,7 @@ public sealed class SettingsServiceTests
         _ = Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         await File.WriteAllTextAsync(
             filePath,
-            "{ \"CompressionMode\": \"Zstd\" }",
+            "{ \"CompressionMode\": \"Full\" }",
             TestContext.Current.CancellationToken
         );
 
@@ -162,7 +162,7 @@ public sealed class SettingsServiceTests
         );
 
         Assert.Equal(
-            BackupCreationSettings.DefaultValue with { CompressionMode = CompressionMode.Zstd },
+            BackupCreationSettings.DefaultValue with { CompressionMode = CompressionMode.Full },
             settings
         );
     }

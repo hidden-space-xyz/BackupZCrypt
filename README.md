@@ -51,7 +51,7 @@ a key that only your password can produce.**
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC) and stored in padded packs of up to 16 MiB
 - **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
 - **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
-- **🗜️ Optional Zstandard Compression** — Three presets (Fast, Normal, Best) applied per chunk before encryption
+- **🗜️ Selective Zstandard Compression** — By default, only the data that really benefits from it is compressed; compression can also be applied to everything or turned off
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
 - **🔍 Breach Check** — One click tells you whether your password appears in known data breaches, using Have I Been Pwned's k-anonymity range API: only the first 5 characters of its SHA-1 hash leave your computer
@@ -106,7 +106,7 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Key derivation**   | Your password and a 16-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 1 lane); the costs are recorded in the archive so later versions can raise them                                                        |
 | **Key separation**   | HKDF-SHA256 expands that master key into two sub-keys bound to the cipher and to their purpose, one for the chunks and one for the manifest                                                                                                      |
-| **Chunk encryption** | Each chunk is compressed, then sealed with the chosen AEAD cipher under a fresh random nonce stored with it (256-bit for AEGIS-256, 192-bit for XChaCha20-Poly1305), bound to its content hash                                                   |
+| **Chunk encryption** | Each chunk is compressed when the compression mode calls for it, then sealed with the chosen AEAD cipher under a fresh random nonce stored with it (256-bit for AEGIS-256, 192-bit for XChaCha20-Poly1305), bound to its content hash            |
 | **Packs**            | Sealed chunks are written together into pack files of up to 16 MiB with random names, padded with random bytes (Padmé), so your backup folder never shows the name or the exact size of any file or chunk                                      |
 | **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 34-byte header (signature, format version, cipher, key derivation function and costs, salt) is readable, and it is bound into the ciphertext so it cannot be swapped   |
 | **Durability**       | Every pack, and then the manifest, is flushed to the disk before it is put in place, so a crash or power cut leaves either the previous backup or the new one, never a broken mix                                                               |

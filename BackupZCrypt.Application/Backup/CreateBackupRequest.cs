@@ -14,7 +14,7 @@ namespace BackupZCrypt.Application.Backup;
 /// <param name="ConfirmPassword">The password confirmation, validated against <paramref name="Password"/>.</param>
 /// <param name="EncryptionAlgorithm">The AEAD cipher to encrypt chunks and the manifest with.</param>
 /// <param name="KeyDerivationAlgorithm">The key derivation function used to derive the master key.</param>
-/// <param name="Compression">The compression mode applied to chunks before encryption.</param>
+/// <param name="Compression">The compression mode that decides which chunks are compressed before encryption.</param>
 /// <param name="ProceedOnWarnings">Whether to continue when validation produces non-fatal warnings.</param>
 public sealed record class CreateBackupRequest(
     string SourcePath,
@@ -23,7 +23,7 @@ public sealed record class CreateBackupRequest(
     string ConfirmPassword,
     EncryptionAlgorithm EncryptionAlgorithm,
     KeyDerivationAlgorithm KeyDerivationAlgorithm,
-    CompressionMode Compression = CompressionMode.None,
+    CompressionMode Compression = CompressionMode.Selective,
     bool ProceedOnWarnings = false
 ) : BackupRequest(SourcePath, DestinationPath, Password, ProceedOnWarnings)
 {

@@ -100,7 +100,9 @@
                        SelectedItem="{Binding SelectedCompression}">
                 <ListBox.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10" />
+                    <UniformGrid Columns="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static conv:LayoutConverters.ColumnsForWidth}, ConverterParameter=230}"
+                                 ColumnSpacing="10"
+                                 RowSpacing="10" />
                   </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>

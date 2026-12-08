@@ -65,7 +65,7 @@ public sealed class BackupBenchmarkServiceTests
     /// <returns>A task that completes when the estimate has been checked.</returns>
     [Theory]
     [InlineData(CompressionMode.None, EncryptionAlgorithm.Aegis256)]
-    [InlineData(CompressionMode.Zstd, EncryptionAlgorithm.XChaCha20Poly1305)]
+    [InlineData(CompressionMode.Full, EncryptionAlgorithm.XChaCha20Poly1305)]
     internal async Task EstimateAsync_ForSupportedOptions_ReturnsSelfConsistentEstimate(
         CompressionMode compression,
         EncryptionAlgorithm encryption

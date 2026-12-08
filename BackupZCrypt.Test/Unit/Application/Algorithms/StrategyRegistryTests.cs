@@ -17,12 +17,12 @@ public sealed class StrategyRegistryTests
     [Fact]
     internal void Resolve_RegisteredIdentifier_ReturnsThatInstance()
     {
-        var zstd = Stub<CompressionMode, ICompressionStrategy>(CompressionMode.Zstd);
-        var registry = new StrategyRegistry<CompressionMode, ICompressionStrategy>(
-            [Stub<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast), zstd]
+        var xChaCha = Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.XChaCha20Poly1305);
+        var registry = new StrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(
+            [Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256), xChaCha]
         );
 
-        Assert.Same(zstd, registry.Resolve(CompressionMode.Zstd));
+        Assert.Same(xChaCha, registry.Resolve(EncryptionAlgorithm.XChaCha20Poly1305));
     }
 
     /// <summary>
@@ -47,14 +47,14 @@ public sealed class StrategyRegistryTests
     [Fact]
     internal void Ids_ListTheRegisteredIdentifiersInIdentifierOrder()
     {
-        var registry = new StrategyRegistry<CompressionMode, ICompressionStrategy>(
+        var registry = new StrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(
             [
-                Stub<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdBest),
-                Stub<CompressionMode, ICompressionStrategy>(CompressionMode.ZstdFast),
+                Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.XChaCha20Poly1305),
+                Stub<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.Aegis256),
             ]
         );
 
-        Assert.Equal([CompressionMode.ZstdFast, CompressionMode.ZstdBest], registry.Ids);
+        Assert.Equal([EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305], registry.Ids);
     }
 
     [Fact]

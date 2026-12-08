@@ -38,7 +38,7 @@ public sealed class SettingsViewModelTests
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.XChaCha20Poly1305, EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
-            [CompressionMode.Zstd, CompressionMode.None]
+            [CompressionMode.Selective, CompressionMode.None]
         );
 
         SettingsViewModel sut = new(this.settingsStore, this.benchmarkService, catalog);
@@ -54,7 +54,7 @@ public sealed class SettingsViewModelTests
     internal async Task OnNavigatedToAsync_StoredAlgorithmsThisBuildDoesNotOffer_SelectTheDefaults()
     {
         StubStoredSettings(
-            new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, (KeyDerivationAlgorithm)77, CompressionMode.ZstdBest),
+            new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, (KeyDerivationAlgorithm)77, CompressionMode.Full),
             LanguageSettings.DefaultValue
         );
         _ = this.settingsStore.GetFilePath<BackupCreationSettings>().Returns("settings-path.json");
@@ -64,7 +64,7 @@ public sealed class SettingsViewModelTests
             AlgorithmCatalogs.Offering(
                 [EncryptionAlgorithm.Aegis256],
                 [KeyDerivationAlgorithm.Argon2id],
-                [CompressionMode.None, CompressionMode.Zstd]
+                [CompressionMode.None, CompressionMode.Selective]
             )
         );
 
@@ -73,7 +73,7 @@ public sealed class SettingsViewModelTests
         Assert.Multiple(
             () => Assert.Equal(EncryptionAlgorithm.Aegis256, sut.SelectedEncryption.Id),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, sut.SelectedKeyDerivation.Id),
-            () => Assert.Equal(CompressionMode.None, sut.SelectedCompression.Id)
+            () => Assert.Equal(CompressionMode.Selective, sut.SelectedCompression.Id)
         );
     }
 
@@ -134,7 +134,7 @@ public sealed class SettingsViewModelTests
             new BackupCreationSettings(
                 EncryptionAlgorithm.XChaCha20Poly1305,
                 KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.ZstdBest
+                CompressionMode.Full
             ),
             new LanguageSettings("es")
         );
@@ -159,7 +159,7 @@ public sealed class SettingsViewModelTests
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, loadedKeyDerivation),
             () => Assert.Equal("es", loadedLanguage),
             () => Assert.True(unsavedWhileEdited),
-            () => Assert.Equal(CompressionMode.ZstdBest, sut.SelectedCompression.Id),
+            () => Assert.Equal(CompressionMode.Full, sut.SelectedCompression.Id),
             () => Assert.False(sut.HasUnsavedChanges)
         );
     }
@@ -209,7 +209,7 @@ public sealed class SettingsViewModelTests
         BackupCreationSettings stored = new(
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.ZstdBest
+            CompressionMode.Full
         );
         StubStoredSettings(stored, new LanguageSettings("en"));
 
@@ -376,7 +376,7 @@ public sealed class SettingsViewModelTests
             new BackupCreationSettings(
                 EncryptionAlgorithm.XChaCha20Poly1305,
                 KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.ZstdBest
+                CompressionMode.Full
             ),
             LanguageSettings.DefaultValue
         );
@@ -395,7 +395,7 @@ public sealed class SettingsViewModelTests
             () => Assert.Equal(expectedBytes, requests[0].DataBytes),
             () => Assert.Equal(EncryptionAlgorithm.XChaCha20Poly1305, requests[0].EncryptionAlgorithm),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
-            () => Assert.Equal(CompressionMode.ZstdBest, requests[0].Compression),
+            () => Assert.Equal(CompressionMode.Full, requests[0].Compression),
             () => Assert.True(sut.ShowBenchmarkResult),
             () => Assert.False(sut.HasBenchmarkError),
             () =>

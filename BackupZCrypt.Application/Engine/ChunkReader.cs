@@ -77,7 +77,7 @@ internal sealed class ChunkReader(
                     "Invalid chunk hash."
                 );
 
-                if (!cipher.Sealer.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size))
+                if (!cipher.Sealer.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size, chunkRef.Compressed))
                 {
                     throw new InvalidDataException("Stored chunk size is invalid.");
                 }
@@ -91,6 +91,7 @@ internal sealed class ChunkReader(
                         storedChunk,
                         chunkHash,
                         chunkRef.Size,
+                        chunkRef.Compressed,
                         destination,
                         cancellationToken
                     )

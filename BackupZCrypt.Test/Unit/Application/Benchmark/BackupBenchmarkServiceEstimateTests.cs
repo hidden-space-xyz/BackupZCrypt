@@ -19,7 +19,7 @@ public sealed class BackupBenchmarkServiceEstimateTests
         _ = encryption.Resolve(Arg.Any<EncryptionAlgorithm>()).Returns(_ => throw new InsufficientMemoryException());
         BackupBenchmarkService service = new(
             encryption,
-            Substitute.For<IStrategyRegistry<CompressionMode, ICompressionStrategy>>(),
+            Substitute.For<ICompressionStrategy>(),
             Substitute.For<IChunkingStrategy>(),
             Substitute.For<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
         );

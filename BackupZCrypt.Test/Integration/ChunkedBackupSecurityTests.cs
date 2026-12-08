@@ -522,7 +522,7 @@ public sealed class ChunkedBackupSecurityTests
         using var restored = new TempDir();
 
         _ = source.WriteText("bomb.txt", new string('z', 5000));
-        await CreateBackupAsync(operations, source.Path, destination.Path, CompressionMode.Zstd);
+        await CreateBackupAsync(operations, source.Path, destination.Path, CompressionMode.Full);
 
         var (preamble, masterKey, manifest) = await OpenManifestAsync(
             provider,

@@ -1,27 +1,28 @@
 namespace BackupZCrypt.Domain.Algorithms;
 
 /// <summary>
-/// Selects whether and how aggressively chunks are compressed before encryption.
+/// Selects which chunks of an archive are compressed before encryption.
 /// </summary>
+/// <remarks>
+/// Every compressed chunk is a Zstandard frame. The mode is the policy new chunks are written with,
+/// recorded so an update keeps applying it; whether a particular chunk was compressed is recorded on
+/// the chunk itself, so a reader never depends on the mode.
+/// </remarks>
 public enum CompressionMode
 {
     /// <summary>
-    /// No compression is applied.
+    /// No chunk is compressed.
     /// </summary>
     None = 0,
 
     /// <summary>
-    /// Zstandard compression tuned for speed over ratio.
+    /// Every chunk is compressed.
     /// </summary>
-    ZstdFast = 1,
+    Full = 1,
 
     /// <summary>
-    /// Zstandard compression at the default balance of speed and ratio.
+    /// Only chunks that compression makes clearly smaller are compressed, and files in formats that
+    /// are already compressed are not even tried.
     /// </summary>
-    Zstd = 2,
-
-    /// <summary>
-    /// Zstandard compression tuned for the best ratio over speed.
-    /// </summary>
-    ZstdBest = 3,
+    Selective = 2,
 }

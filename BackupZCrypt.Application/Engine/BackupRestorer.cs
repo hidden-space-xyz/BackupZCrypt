@@ -478,11 +478,7 @@ internal sealed class BackupRestorer(
         return new ChunkReader(
             fileOperationsService,
             Path.Join(backupRoot, BackupConstants.ChunksDirectoryName),
-            cipherFactory.CreateChunkCipher(
-                backup.Keys,
-                backup.Manifest.Header.EncryptionAlgorithm,
-                backup.Manifest.Header.Compression
-            )
+            cipherFactory.CreateChunkCipher(backup.Keys, backup.Manifest.Header.EncryptionAlgorithm)
         );
     }
 

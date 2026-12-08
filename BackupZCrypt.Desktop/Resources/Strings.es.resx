@@ -256,16 +256,16 @@
     <value>Convierte tu contraseña en la clave de cifrado. Es lenta a propósito, para que cada intento de adivinarla le resulte costoso a un atacante, pero solo se ejecuta una vez por operación y añade unos segundos como mucho. Aun así, lo que más te protege es una contraseña larga y única.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Reduce el tamaño de los datos antes de cifrarlos. Ahorra mucho espacio con texto, código, bases de datos o programas, pero las fotos, los vídeos, la música, los archivos ZIP y los documentos de Office ya vienen comprimidos y apenas se reducen.</value>
+    <value>Reduce el tamaño de los datos con Zstandard antes de cifrarlos, para que tus copias ocupen menos.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>Ninguna</value>
   </data>
   <data name="NoneCompressionSummary" xml:space="preserve">
-    <value>Predeterminada. La más rápida; ideal para fotos, vídeo y música.</value>
+    <value>La más rápida, pero no ahorra espacio.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Los datos se cifran tal cual, sin comprimir. Es la opción más rápida y la adecuada si la mayoría de tus archivos ya están comprimidos (fotos, vídeos, música, archivos ZIP o documentos de Office), porque volver a comprimirlos apenas ahorraría espacio.</value>
+    <value>Los datos se cifran tal cual, sin comprimir. Es la opción más rápida, pero la copia ocupa lo mismo que tus archivos.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Contraseña</value>
@@ -408,32 +408,23 @@
   <data name="Argon2idSummary" xml:space="preserve">
     <value>Recomendado (predeterminado). La mejor protección frente a ataques.</value>
   </data>
-  <data name="ZstdFastDisplayName" xml:space="preserve">
-    <value>Zstandard (Rápida)</value>
+  <data name="FullCompressionName" xml:space="preserve">
+    <value>Completa</value>
   </data>
-  <data name="ZstdFastDescription" xml:space="preserve">
-    <value>Zstandard en el nivel 1. Ahorra casi tanto espacio como Normal y comprime algo más deprisa. Útil con grandes volúmenes de datos cuando el tiempo de copia importa más que el espacio.</value>
+  <data name="FullCompressionSummary" xml:space="preserve">
+    <value>Lo comprime todo, incluso lo que no se reduce.</value>
   </data>
-  <data name="ZstdFastSummary" xml:space="preserve">
-    <value>Comprime más deprisa que Normal, pero ahorra algo menos.</value>
+  <data name="FullCompressionDescription" xml:space="preserve">
+    <value>Comprime todos los datos, incluso los que apenas se reducen, lo que lleva más tiempo a cambio de muy poco ahorro adicional.</value>
   </data>
-  <data name="ZstdDisplayName" xml:space="preserve">
-    <value>Zstandard (Normal)</value>
+  <data name="SelectiveCompressionName" xml:space="preserve">
+    <value>Selectiva</value>
   </data>
-  <data name="ZstdDescription" xml:space="preserve">
-    <value>Zstandard en el nivel 3, su ajuste estándar. Comprime bien sin dejar de ser rápido, así que es la mejor opción si tus datos incluyen bastante texto, código, bases de datos o programas.</value>
+  <data name="SelectiveCompressionSummary" xml:space="preserve">
+    <value>Recomendada (predeterminada). Comprime solo lo que de verdad se reduce.</value>
   </data>
-  <data name="ZstdSummary" xml:space="preserve">
-    <value>Buen equilibrio entre ahorro y velocidad. Recomendada para texto, código y bases de datos.</value>
-  </data>
-  <data name="ZstdBestDisplayName" xml:space="preserve">
-    <value>Zstandard (Máxima)</value>
-  </data>
-  <data name="ZstdBestDescription" xml:space="preserve">
-    <value>Zstandard en el nivel 19. Genera las copias más pequeñas, pero comprimir lleva decenas de veces más tiempo que con Normal, incluso con archivos que no se reducen. Solo compensa si el espacio es muy limitado y tus datos se comprimen bien. Restaurar sigue siendo rápido, porque la velocidad de descompresión apenas depende del nivel.</value>
-  </data>
-  <data name="ZstdBestSummary" xml:space="preserve">
-    <value>Las copias más pequeñas, pero comprime mucho más despacio.</value>
+  <data name="SelectiveCompressionDescription" xml:space="preserve">
+    <value>Comprime solo los datos que de verdad se benefician de ello y guarda el resto tal cual. La copia tarda solo un poco más que sin compresión y ocupa menos.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
     <value>Selecciona una carpeta de origen.</value>
