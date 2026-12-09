@@ -15,7 +15,8 @@ public static class EncryptionConstants
     public const int KeySize = 256;
 
     /// <summary>
-    /// The salt size in bytes used for key derivation: the 128 bits RFC 9106 recommends for Argon2id.
+    /// The salt size in bytes used for key derivation: the 128 bits RFC 9106 recommends for Argon2id,
+    /// which scrypt receives padded with zero bytes to <see cref="KeyDerivationPolicy.ScryptSaltSize"/>.
     /// </summary>
     public const int SaltSize = 16;
 

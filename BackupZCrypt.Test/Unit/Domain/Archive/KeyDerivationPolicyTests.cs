@@ -22,6 +22,18 @@ public sealed class KeyDerivationPolicyTests
     }
 
     [Fact]
+    internal void GetDefault_Scrypt_IsAcceptedAndUsesTheConstantsItNames()
+    {
+        var parameters = KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Scrypt);
+
+        Assert.Multiple(
+            () => Assert.Equal(KeyDerivationPolicy.ScryptMemorySize, parameters.MemorySize),
+            () => Assert.Equal(KeyDerivationPolicy.ScryptIterations, parameters.Iterations),
+            () => Assert.True(KeyDerivationPolicy.IsAccepted(KeyDerivationAlgorithm.Scrypt, parameters))
+        );
+    }
+
+    [Fact]
     internal void GetDefault_UndefinedAlgorithm_Throws()
     {
         _ = Assert.Throws<ArgumentOutOfRangeException>(
@@ -54,6 +66,39 @@ public sealed class KeyDerivationPolicyTests
         Assert.False(
             KeyDerivationPolicy.IsAccepted(
                 KeyDerivationAlgorithm.Argon2id,
+                new KeyDerivationParameters(memorySize, iterations)
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData(KeyDerivationPolicy.ScryptMinimumMemorySize, KeyDerivationPolicy.ScryptMinimumIterations)]
+    [InlineData(KeyDerivationPolicy.ScryptMaximumMemorySize, KeyDerivationPolicy.ScryptMaximumIterations)]
+    [InlineData(KeyDerivationPolicy.ScryptMaximumMemorySize, KeyDerivationPolicy.ScryptMinimumIterations)]
+    [InlineData(512 * 1024, 2)]
+    internal void IsAccepted_ScryptPowerOfTwoMemoryWithinTheRange_IsTrue(int memorySize, int iterations)
+    {
+        Assert.True(
+            KeyDerivationPolicy.IsAccepted(
+                KeyDerivationAlgorithm.Scrypt,
+                new KeyDerivationParameters(memorySize, iterations)
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData(KeyDerivationPolicy.ScryptMinimumMemorySize / 2, 1)]
+    [InlineData(KeyDerivationPolicy.ScryptMaximumMemorySize * 2, 1)]
+    [InlineData(KeyDerivationPolicy.ScryptMinimumMemorySize + 1, 1)]
+    [InlineData(3 * 64 * 1024, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(262144, KeyDerivationPolicy.ScryptMinimumIterations - 1)]
+    [InlineData(262144, KeyDerivationPolicy.ScryptMaximumIterations + 1)]
+    internal void IsAccepted_ScryptOutsideTheRangeOrNotAPowerOfTwo_IsFalse(int memorySize, int iterations)
+    {
+        Assert.False(
+            KeyDerivationPolicy.IsAccepted(
+                KeyDerivationAlgorithm.Scrypt,
                 new KeyDerivationParameters(memorySize, iterations)
             )
         );

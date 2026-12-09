@@ -168,8 +168,7 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(1, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
-            () => Assert.Equal(Convert.FromHexString("00000400"), raw[6..10]),
-            () => Assert.Equal(Convert.FromHexString("04000000"), raw[10..14]),
+            () => Assert.Equal(Convert.FromHexString(PinnedCostBytesHex(fixture.KeyDerivation)), raw[6..14]),
             () => Assert.Equal(1, ManifestCodec.FormatVersion),
             () => Assert.Equal(14, ManifestCodec.IdentificationSize),
             () => Assert.Equal(30, ManifestCodec.PreambleHeaderSize)
@@ -232,6 +231,7 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [InlineData(KeyDerivationAlgorithm.Argon2id, OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex)]
+    [InlineData(KeyDerivationAlgorithm.Scrypt, OnDiskFormatFixtures.GoldenScryptMasterKeyHex)]
     internal void DeriveKey_WithTheGoldenPasswordAndSalt_ReturnsThePinnedMasterKey(
         KeyDerivationAlgorithm algorithm,
         string expectedHex
@@ -260,7 +260,31 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(2 * 1024 * 1024, KeyDerivationPolicy.Argon2idMaximumMemorySize),
             () => Assert.Equal(1, KeyDerivationPolicy.Argon2idMinimumIterations),
             () => Assert.Equal(16, KeyDerivationPolicy.Argon2idMaximumIterations),
-            () => Assert.Equal(1, KeyDerivationPolicy.Argon2idParallelism)
+            () => Assert.Equal(1, KeyDerivationPolicy.Argon2idParallelism),
+            () => Assert.Equal(
+                new KeyDerivationParameters(256 * 1024, 1),
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Scrypt)
+            ),
+            () => Assert.Equal(128 * 1024, KeyDerivationPolicy.ScryptMinimumMemorySize),
+            () => Assert.Equal(2 * 1024 * 1024, KeyDerivationPolicy.ScryptMaximumMemorySize),
+            () => Assert.Equal(1, KeyDerivationPolicy.ScryptMinimumIterations),
+            () => Assert.Equal(4, KeyDerivationPolicy.ScryptMaximumIterations),
+            () => Assert.Equal(8, KeyDerivationPolicy.ScryptBlockSize),
+            () => Assert.Equal(32, KeyDerivationPolicy.ScryptSaltSize)
+        );
+    }
+
+    [Theory]
+    [InlineData(KeyDerivationAlgorithm.Argon2id, 0)]
+    [InlineData(KeyDerivationAlgorithm.Scrypt, 1)]
+    internal void KeyDerivationAlgorithm_KeepsTheIdentifierEveryArchiveWasWrittenWith(
+        KeyDerivationAlgorithm algorithm,
+        byte identifier
+    )
+    {
+        Assert.Multiple(
+            () => Assert.Equal(identifier, (byte)algorithm),
+            () => Assert.Equal(2, Enum.GetValues<KeyDerivationAlgorithm>().Length)
         );
     }
 
@@ -447,6 +471,22 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(30 + nonceSize + 8 + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
         );
     }
+
+    /// <summary>
+    /// Gets the key derivation costs a fixture written at the default parameters of a function
+    /// records, as the eight preamble bytes that hold them: the memory size in kibibytes and the
+    /// iteration count, each a little-endian 32-bit integer.
+    /// </summary>
+    /// <param name="algorithm">The key derivation function of the fixture.</param>
+    /// <returns>The eight bytes as hexadecimal.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="algorithm"/> has no pinned costs.</exception>
+    private static string PinnedCostBytesHex(KeyDerivationAlgorithm algorithm) =>
+        algorithm switch
+        {
+            KeyDerivationAlgorithm.Argon2id => "0000040004000000",
+            KeyDerivationAlgorithm.Scrypt => "0000040001000000",
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
+        };
 
     /// <summary>
     /// Finds the fixture definition a theory case names.

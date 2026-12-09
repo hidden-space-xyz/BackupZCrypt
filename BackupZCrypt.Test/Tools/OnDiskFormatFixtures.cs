@@ -51,8 +51,9 @@ public static class OnDiskFormatFixtures
 
     /// <summary>
     /// The algorithm combinations covered by a committed fixture archive: AEGIS-256 plus Argon2id with
-    /// no compression, XChaCha20-Poly1305 plus Argon2id with full compression, and AEGIS-256 plus
-    /// Argon2id with automatic compression.
+    /// no compression, XChaCha20-Poly1305 plus Argon2id with full compression, AEGIS-256 plus
+    /// Argon2id with automatic compression, and XChaCha20-Poly1305 plus scrypt with automatic
+    /// compression.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
@@ -72,6 +73,12 @@ public static class OnDiskFormatFixtures
             "aegis256-argon2-automatic",
             EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
+            CompressionMode.Automatic
+        ),
+        new(
+            "xchacha20poly1305-scrypt-automatic",
+            EncryptionAlgorithm.XChaCha20Poly1305,
+            KeyDerivationAlgorithm.Scrypt,
             CompressionMode.Automatic
         ),
     ];
@@ -109,6 +116,15 @@ public static class OnDiskFormatFixtures
     /// </summary>
     public const string GoldenArgon2idMasterKeyHex =
         "ca793492139ffad71a517210a071dae3a5f849aecb765bafe4d578f43bcd528a";
+
+    /// <summary>
+    /// The scrypt master key derived from the fixture password over <see cref="GoldenSalt"/> at the
+    /// default cost parameters. It was computed with an implementation independent of libsodium
+    /// (OpenSSL, through Node.js) as the scrypt of RFC 7914 with N = 2^18, r = 8, and p = 1 over the
+    /// salt padded with zero bytes to 32, so it pins every part of how scrypt archives derive their key.
+    /// </summary>
+    public const string GoldenScryptMasterKeyHex =
+        "394eb477685ec63dbd669c95d153ff2b205d5f4d2c570a0db54d8547040fed74";
 
     /// <summary>
     /// The AEGIS-256 chunk encryption sub-key expanded from <see cref="GoldenArgon2idMasterKeyHex"/>,

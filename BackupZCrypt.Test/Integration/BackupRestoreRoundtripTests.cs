@@ -37,9 +37,10 @@ public sealed class BackupRestoreRoundtripTests
 
     /// <summary>
     /// Supplies the algorithm combinations exercised by the round-trip test: every cipher paired with
-    /// every compression mode under Argon2id. Enumerating the enum members rather than listing them
-    /// means a newly added cipher or compression mode is round-tripped automatically instead of
-    /// silently escaping coverage.
+    /// every compression mode under Argon2id, and every other key derivation function under every
+    /// cipher with automatic compression. Enumerating the enum members rather than listing them
+    /// means a newly added cipher, compression mode, or key derivation function is round-tripped
+    /// automatically instead of silently escaping coverage.
     /// </summary>
     /// <returns>One case per encryption, compression, and key-derivation combination under test.</returns>
     public static TheoryData<EncryptionAlgorithm, CompressionMode, KeyDerivationAlgorithm> Configs()
@@ -51,6 +52,14 @@ public sealed class BackupRestoreRoundtripTests
             foreach (var compression in Enum.GetValues<CompressionMode>())
             {
                 configs.Add(encryption, compression, KeyDerivationAlgorithm.Argon2id);
+            }
+
+            foreach (
+                var keyDerivation in Enum.GetValues<KeyDerivationAlgorithm>()
+                    .Where(static kdf => kdf is not KeyDerivationAlgorithm.Argon2id)
+            )
+            {
+                configs.Add(encryption, CompressionMode.Automatic, keyDerivation);
             }
         }
 

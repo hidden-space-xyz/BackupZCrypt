@@ -6,5 +6,8 @@ namespace BackupZCrypt.Domain.Algorithms;
 /// to attack and still open the ones already written.
 /// </summary>
 /// <param name="MemorySize">The memory each derivation fills, in kibibytes.</param>
-/// <param name="Iterations">The number of passes the derivation makes over that memory.</param>
+/// <param name="Iterations">
+/// The time cost: the number of passes Argon2id makes over that memory, or the scrypt
+/// parallelization parameter p, the number of times scrypt fills that memory and reads it back.
+/// </param>
 public readonly record struct KeyDerivationParameters(int MemorySize, int Iterations);

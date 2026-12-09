@@ -58,6 +58,58 @@ public static class KeyDerivationPolicy
     public const int Argon2idMaximumIterations = 16;
 
     /// <summary>
+    /// The scrypt memory cost new archives use, in kibibytes (256 MiB): the cost parameter N of 2^18,
+    /// the same memory <see cref="Argon2idMemorySize"/> gives Argon2id.
+    /// </summary>
+    public const int ScryptMemorySize = 256 * 1024;
+
+    /// <summary>
+    /// The scrypt time cost new archives use: the parallelization parameter p. libsodium computes the
+    /// p lanes one after another over the same memory, so each lane repeats the memory-hard mix and
+    /// adds its time without adding memory.
+    /// </summary>
+    public const int ScryptIterations = 1;
+
+    /// <summary>
+    /// The scrypt block size parameter r every archive derives its master key with. It is fixed by the
+    /// format rather than recorded in the archive: at 8, each of the N blocks scrypt fills is
+    /// 128 × r bytes, one kibibyte, so the memory cost an archive records in kibibytes is the cost
+    /// parameter N itself.
+    /// </summary>
+    public const int ScryptBlockSize = 8;
+
+    /// <summary>
+    /// The length in bytes scrypt receives the master salt padded to with zero bytes: libsodium takes
+    /// a 32-byte scrypt salt, twice <see cref="EncryptionConstants.SaltSize"/>. It is fixed by the
+    /// format, because the padded salt is what the master key depends on.
+    /// </summary>
+    public const int ScryptSaltSize = 32;
+
+    /// <summary>
+    /// The least scrypt memory cost an archive may record, in kibibytes (128 MiB): the cost parameter
+    /// N of 2^17 OWASP lists as the minimum for scrypt with a parallelization of 1.
+    /// </summary>
+    public const int ScryptMinimumMemorySize = 128 * 1024;
+
+    /// <summary>
+    /// The greatest scrypt memory cost an archive may record, in kibibytes (2 GiB): the cost parameter
+    /// N of 2^21, the same ceiling <see cref="Argon2idMaximumMemorySize"/> sets for Argon2id.
+    /// </summary>
+    public const int ScryptMaximumMemorySize = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// The least scrypt time cost an archive may record.
+    /// </summary>
+    public const int ScryptMinimumIterations = 1;
+
+    /// <summary>
+    /// The greatest scrypt time cost an archive may record. Together with
+    /// <see cref="ScryptMaximumMemorySize"/> it caps a derivation at 32 times the work of the default
+    /// parameters.
+    /// </summary>
+    public const int ScryptMaximumIterations = 4;
+
+    /// <summary>
     /// Gets the cost parameters a new archive derives its master key with.
     /// </summary>
     /// <param name="algorithm">The key derivation function of the archive.</param>
@@ -68,6 +120,7 @@ public static class KeyDerivationPolicy
         return algorithm switch
         {
             KeyDerivationAlgorithm.Argon2id => new(Argon2idMemorySize, Argon2idIterations),
+            KeyDerivationAlgorithm.Scrypt => new(ScryptMemorySize, ScryptIterations),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(algorithm),
                 algorithm,
@@ -80,6 +133,9 @@ public static class KeyDerivationPolicy
     /// Determines whether this version derives keys with the given parameters: they lie within the
     /// floor and the ceiling of the function.
     /// </summary>
+    /// <remarks>
+    /// A scrypt memory cost must also be a power of two, because it is the cost parameter N.
+    /// </remarks>
     /// <param name="algorithm">The key derivation function the archive names.</param>
     /// <param name="parameters">The cost parameters the archive records.</param>
     /// <returns>
@@ -95,6 +151,12 @@ public static class KeyDerivationPolicy
                 MemorySize: >= Argon2idMinimumMemorySize and <= Argon2idMaximumMemorySize,
                 Iterations: >= Argon2idMinimumIterations and <= Argon2idMaximumIterations,
             },
+            KeyDerivationAlgorithm.Scrypt => parameters is
+            {
+                MemorySize: >= ScryptMinimumMemorySize and <= ScryptMaximumMemorySize,
+                Iterations: >= ScryptMinimumIterations and <= ScryptMaximumIterations,
+            }
+                && int.IsPow2(parameters.MemorySize),
             _ => false,
         };
     }

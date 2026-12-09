@@ -7,15 +7,15 @@ using BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Unit tests for the key-derivation strategies (Argon2id).
+/// Unit tests for the key-derivation strategies (Argon2id and scrypt).
 /// </summary>
 /// <remarks>
 /// Each strategy wraps its provider's failures in a <see cref="CryptographicException"/>, the only
 /// exception type the layers above expect from a key derivation: a raw provider exception escaping is
 /// mapped to "unexpected error" instead of a password or KDF problem, and the inner exception has to
 /// survive because a derivation failure is otherwise undiagnosable from the message alone. A null
-/// password is simply the cheapest way to make a derivation fail - it fails on the first statement
-/// inside the guarded block, so not a single round of Argon2id is computed.
+/// password is simply the cheapest way to make a derivation fail - it fails before the derivation
+/// starts, so not a single round of the function is computed.
 /// </remarks>
 public sealed class KeyDerivationStrategyTests
 {
@@ -58,6 +58,7 @@ public sealed class KeyDerivationStrategyTests
         return
         [
             new Argon2IdKeyDerivationStrategy(),
+            new ScryptKeyDerivationStrategy(),
         ];
     }
 
@@ -132,6 +133,75 @@ public sealed class KeyDerivationStrategyTests
             () => Assert.NotEqual(key, keyMoreIterations),
             () => Assert.NotEqual(keyMoreMemory, keyMoreIterations)
         );
+    }
+
+    [Theory]
+    [MemberData(nameof(Kdfs))]
+    internal void DeriveKey_WithASaltOtherThan16Bytes_ReportsACryptographicExceptionAndZeroesTheKey(
+        KeyDerivationAlgorithm algorithm
+    )
+    {
+        var kdf = KdfFor(algorithm);
+        int[] saltLengths =
+        [
+            0,
+            EncryptionConstants.SaltSize - 1,
+            EncryptionConstants.SaltSize + 1,
+            KeyDerivationPolicy.ScryptSaltSize,
+        ];
+
+        Assert.All(
+            saltLengths,
+            length =>
+            {
+                var key = Enumerable.Repeat((byte)0xAB, KeySizeBytes).ToArray();
+
+                _ = Assert.Throws<CryptographicException>(
+                    () => kdf.DeriveKey(Password, new byte[length], KeyDerivationPolicy.GetDefault(algorithm), key)
+                );
+                Assert.All(key, static b => Assert.Equal(0, b));
+            }
+        );
+    }
+
+    [Fact]
+    internal void DeriveKey_Scrypt_DependsOnTheMemoryAndIterationCosts()
+    {
+        var kdf = KdfFor(KeyDerivationAlgorithm.Scrypt);
+        KeyDerivationParameters cheapest = new(
+            KeyDerivationPolicy.ScryptMinimumMemorySize,
+            KeyDerivationPolicy.ScryptMinimumIterations
+        );
+
+        var key = Derive(kdf, Password, Salt, cheapest);
+        var keyMoreMemory = Derive(kdf, Password, Salt, cheapest with { MemorySize = cheapest.MemorySize * 2 });
+        var keyMoreIterations = Derive(kdf, Password, Salt, cheapest with { Iterations = cheapest.Iterations + 1 });
+
+        Assert.Multiple(
+            () => Assert.NotEqual(key, keyMoreMemory),
+            () => Assert.NotEqual(key, keyMoreIterations),
+            () => Assert.NotEqual(keyMoreMemory, keyMoreIterations)
+        );
+    }
+
+    /// <summary>
+    /// Pins the scrypt strategy to the scrypt of RFC 7914 with the memory cost as N, a block size r of
+    /// 8, the iteration cost as p, and the salt padded with zero bytes to 32. The expected keys were
+    /// computed with an implementation independent of libsodium (OpenSSL, through Node.js), so they
+    /// show that any scrypt implementation reproduces the keys these archives are written with.
+    /// </summary>
+    /// <param name="iterations">The iteration cost, which is the scrypt parallelization p.</param>
+    /// <param name="expectedHex">The key the independent implementation derives.</param>
+    [Theory]
+    [InlineData(1, "7f2d2bebf125971c2ba107aeed292addc98d54151956df62d9401b3987679371")]
+    [InlineData(2, "2783994d6cddbb25dd6198441ca12eaf4cbbabbcb61f438ae0f90470362bee84")]
+    internal void DeriveKey_Scrypt_MatchesAnIndependentScryptOverTheZeroPaddedSalt(int iterations, string expectedHex)
+    {
+        var kdf = KdfFor(KeyDerivationAlgorithm.Scrypt);
+
+        var key = Derive(kdf, Password, Salt, new(KeyDerivationPolicy.ScryptMinimumMemorySize, iterations));
+
+        Assert.Equal(expectedHex, Convert.ToHexStringLower(key));
     }
 
     /// <summary>

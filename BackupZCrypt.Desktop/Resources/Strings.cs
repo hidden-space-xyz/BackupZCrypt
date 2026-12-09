@@ -225,8 +225,9 @@ internal static class Strings
     public static string EncryptionIntro => Get();
 
     /// <summary>
-    /// Gets the explanation of what key derivation does, shown above the key-derivation algorithms on the
-    /// help page.
+    /// Gets the explanation of what key derivation does, what to weigh when choosing an option, and how
+    /// HKDF-SHA256 splits the derived key into the keys for chunks, the manifest, and chunk hashes, shown
+    /// above the key-derivation algorithms on the help page.
     /// </summary>
     public static string KeyDerivationIntro => Get();
 
@@ -622,8 +623,7 @@ internal static class Strings
     public static string Argon2idDisplayName => Get();
 
     /// <summary>
-    /// Gets the Argon2id description, which ends with how HKDF-SHA256 splits the derived key into the keys
-    /// for chunks, the manifest, and chunk hashes.
+    /// Gets the Argon2id description.
     /// </summary>
     public static string Argon2idDescription => Get();
 
@@ -631,6 +631,21 @@ internal static class Strings
     /// Gets the Argon2id short summary.
     /// </summary>
     public static string Argon2idSummary => Get();
+
+    /// <summary>
+    /// Gets the scrypt display name.
+    /// </summary>
+    public static string ScryptDisplayName => Get();
+
+    /// <summary>
+    /// Gets the scrypt description.
+    /// </summary>
+    public static string ScryptDescription => Get();
+
+    /// <summary>
+    /// Gets the scrypt short summary.
+    /// </summary>
+    public static string ScryptSummary => Get();
 
     /// <summary>
     /// Gets the display name for the "full compression" option, which compresses every chunk.
