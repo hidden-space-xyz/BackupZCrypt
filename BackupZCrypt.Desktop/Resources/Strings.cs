@@ -219,8 +219,8 @@ internal static class Strings
     public static string CompressionLabel => Get();
 
     /// <summary>
-    /// Gets the explanation of what encryption protects and how its options differ, shown above the
-    /// encryption options on the settings and help pages.
+    /// Gets the explanation of what encryption protects and what to weigh when choosing an option, shown
+    /// above the encryption options on the settings and help pages.
     /// </summary>
     public static string EncryptionIntro => Get();
 
@@ -604,7 +604,8 @@ internal static class Strings
     public static string Argon2idDisplayName => Get();
 
     /// <summary>
-    /// Gets the Argon2id description.
+    /// Gets the Argon2id description, which ends with how HKDF-SHA256 splits the derived key into the keys
+    /// for chunks, the manifest, and chunk hashes.
     /// </summary>
     public static string Argon2idDescription => Get();
 
