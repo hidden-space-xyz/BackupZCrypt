@@ -220,21 +220,39 @@ internal static class Strings
 
     /// <summary>
     /// Gets the explanation of what encryption protects and what to weigh when choosing an option, shown
-    /// above the encryption options on the settings and help pages.
+    /// above the encryption algorithms on the help page.
     /// </summary>
     public static string EncryptionIntro => Get();
 
     /// <summary>
-    /// Gets the explanation of what key derivation does, shown above the key-derivation options on the
-    /// settings and help pages.
+    /// Gets the explanation of what key derivation does, shown above the key-derivation algorithms on the
+    /// help page.
     /// </summary>
     public static string KeyDerivationIntro => Get();
 
     /// <summary>
     /// Gets the explanation of what compression does and what its options trade off, shown above the
-    /// compression options on the settings and help pages.
+    /// compression options on the help page.
     /// </summary>
     public static string CompressionIntro => Get();
+
+    /// <summary>
+    /// Gets the short summary of what encryption does, shown above the encryption options on the settings
+    /// page.
+    /// </summary>
+    public static string EncryptionSummary => Get();
+
+    /// <summary>
+    /// Gets the short summary of what key derivation does, shown above the key-derivation options on the
+    /// settings page.
+    /// </summary>
+    public static string KeyDerivationSummary => Get();
+
+    /// <summary>
+    /// Gets the short summary of what compression does, shown above the compression options on the
+    /// settings page.
+    /// </summary>
+    public static string CompressionSummary => Get();
 
     /// <summary>
     /// Gets the display name for the "no compression" option.

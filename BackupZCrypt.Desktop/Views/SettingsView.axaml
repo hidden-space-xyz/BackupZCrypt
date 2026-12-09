@@ -20,7 +20,7 @@
           <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
-              <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionIntro}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionSummary}" />
               <ListBox Classes="tiles"
                        AutomationProperties.Name="{x:Static res:Strings.EncryptionLabel}"
                        ItemsSource="{Binding EncryptionOptions}"
@@ -42,7 +42,7 @@
           <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
-              <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationIntro}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationSummary}" />
               <ListBox Classes="tiles"
                        AutomationProperties.Name="{x:Static res:Strings.KeyDerivationLabel}"
                        ItemsSource="{Binding KeyDerivationOptions}"
@@ -64,7 +64,7 @@
           <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.CompressionLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
-              <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionIntro}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionSummary}" />
               <ListBox Classes="tiles"
                        AutomationProperties.Name="{x:Static res:Strings.CompressionLabel}"
                        ItemsSource="{Binding CompressionOptions}"

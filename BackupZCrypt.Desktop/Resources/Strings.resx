@@ -157,7 +157,7 @@
     <value>Settings</value>
   </data>
   <data name="SettingsSubtitle" xml:space="preserve">
-    <value>Encryption, key derivation, compression, and password breach check for new backups, and the application language.</value>
+    <value>Options for new backups and the application language. Help explains each option in detail.</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Help</value>
@@ -246,11 +246,20 @@
   <data name="CompressionIntro" xml:space="preserve">
     <value>Compression reduces the size of the data before it is encrypted, using the Zstandard algorithm, which compresses and decompresses very quickly. It never alters the data: on restore, every file comes back identical to the original. Each option strikes a different balance between the space the backup takes up and the time needed to create and restore it, and with any of them repeated data is stored only once.</value>
   </data>
+  <data name="EncryptionSummary" xml:space="preserve">
+    <value>Makes the contents and names of the files unreadable to anyone without the password. Both options are very secure; each suits a different kind of processor.</value>
+  </data>
+  <data name="KeyDerivationSummary" xml:space="preserve">
+    <value>Turns the password into the encryption keys with a deliberately costly calculation that makes guessing it very slow.</value>
+  </data>
+  <data name="CompressionSummary" xml:space="preserve">
+    <value>Reduces the size of the data before it is encrypted, without altering it. Each option balances space and time differently.</value>
+  </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>None</value>
   </data>
   <data name="NoneCompressionSummary" xml:space="preserve">
-    <value>Stores the data encrypted without compressing it, to create and restore the backup in the least time. Suited to content that is already compressed, such as photos, video, or music.</value>
+    <value>The fastest option, with no space saved; suited to photos, video, or music.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
     <value>The data is encrypted directly, without being compressed. It is the option that demands the least work from the processor to create and restore a backup, which takes up about as much space as the source files.</value>
@@ -376,16 +385,16 @@
     <value>An authenticated cipher: it hides the data and adds an authentication code to it that reveals any alteration. It is built on the core operation of AES and computes it with the AES acceleration instructions that almost all current processors include to encrypt quickly and securely. As a result, it encrypts and decrypts large amounts of data at high speed, which shortens the time needed to create, update, restore, and verify backups.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
-    <value>A high-performance cipher that takes advantage of the AES acceleration built into almost all current processors. Suited to backups used on recent computers.</value>
+    <value>High performance on recent computers, which include AES acceleration.</value>
   </data>
   <data name="XChaCha20Poly1305DisplayName" xml:space="preserve">
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>An authenticated cipher: it combines XChaCha20, which hides the data, with Poly1305, which adds an authentication code to it that reveals any alteration. It uses only simple operations that any processor performs efficiently, without needing special instructions. As a result, it encrypts and decrypts data with consistent performance on any computer, from the most recent to older or low-power ones.</value>
+    <value>An authenticated cipher: it combines XChaCha20, which hides the data, with Poly1305, which adds an authentication code to it that reveals any alteration. It uses only simple operations that any processor performs efficiently, without needing special instructions. As a result, it encrypts and decrypts data with consistent performance on any computer, which also suits cases where it is not known which computers the backup will be used on.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
-    <value>A cipher with consistent performance on any processor, without relying on special instructions. Suited to older or low-power computers, or when it is not known which computers the backup will be used on.</value>
+    <value>Consistent performance on any computer, including older or low-power ones.</value>
   </data>
   <data name="Argon2idDisplayName" xml:space="preserve">
     <value>Argon2id</value>
@@ -394,13 +403,13 @@
     <value>A function designed to protect passwords against anyone trying to guess them. New backups use it with 256 MB of memory, which it goes through 4 times; that memory use prevents graphics cards or specialized chips from being used to test huge numbers of passwords at once. Each backup also has its own random value, so the same password produces different keys in each backup. A computer needs 256 MB of free memory to create or open a backup. It is the only key derivation function available in this version. HKDF-SHA256 then splits the resulting key into three independent keys, each dedicated to a single task: encrypting the data chunks, encrypting the list of files in the backup, and identifying chunks for deduplication.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
-    <value>Requires 256 MB of memory for every attempt to guess the password, which makes large-scale attacks very costly, even with specialized hardware.</value>
+    <value>Requires 256 MB of memory for every attempt to guess the password.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Full</value>
   </data>
   <data name="FullCompressionSummary" xml:space="preserve">
-    <value>Compresses all the data so the backup takes up as little space as possible. Suited to cases where space on the destination is the priority.</value>
+    <value>Takes up the least space at the cost of more time; suited to when space comes first.</value>
   </data>
   <data name="FullCompressionDescription" xml:space="preserve">
     <value>All the data is compressed, including files that are already compressed, to make the most of every saving in space, however small. In return, creating and restoring the backup takes somewhat longer.</value>
@@ -409,7 +418,7 @@
     <value>Automatic</value>
   </data>
   <data name="AutomaticCompressionSummary" xml:space="preserve">
-    <value>Compresses the files that benefit from it and stores those that are already compressed as they are. Suited to mixed content, such as documents alongside photos, video, or music.</value>
+    <value>Skips formats that are already compressed; suited to mixed content.</value>
   </data>
   <data name="AutomaticCompressionDescription" xml:space="preserve">
     <value>The extension of each file shows whether it is worth compressing. Formats that are already compressed (images, video, audio, compressed archives, and office documents) would barely shrink, so they are stored uncompressed; the rest are compressed. This saves almost all the space possible without spending time on files that would not shrink.</value>
@@ -634,7 +643,7 @@
     <value>Breached passwords</value>
   </data>
   <data name="BreachCheckSummary" xml:space="preserve">
-    <value>Prevents backups from being created with a password that appears in known data breaches, which are the first passwords an attack tries. Needs an internet connection; turned off, nothing is sent outside the computer.</value>
+    <value>Rejects passwords that appear in known data breaches. Needs an internet connection.</value>
   </data>
   <data name="BreachCheckDescription" xml:space="preserve">
     <value>Before a backup is created, the Have I Been Pwned service is used to check whether its password appears in known data breaches, since those are the first passwords an attack tries. The check protects the privacy of the password: its hash (a value obtained from it) is calculated, only a small fragment of that hash is sent, the service returns all the breached hashes that start the same way, and the comparison is made on this computer, so neither the password nor its full hash leaves it. A password that appears in a breach is not accepted. If the service does not respond, because there is no internet connection or it is unavailable, a prompt asks whether to create the backup without the check. With the check turned off in Settings no external query is made, which suits computers without an internet connection. Updating, restoring, and verifying a backup never query the service.</value>

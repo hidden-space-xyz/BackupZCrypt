@@ -346,6 +346,49 @@ public sealed class PageViewsTests
     }
 
     [Fact]
+    internal Task AlgorithmSections_AreSummarizedInSettingsAndExplainedInFullInHelp()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var settings = services.GetRequiredService<SettingsViewModel>();
+            await settings.OnNavigatedToAsync();
+            var settingsWindow = HeadlessUi.Show(new SettingsView { DataContext = settings });
+            var helpWindow = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
+
+            try
+            {
+                await ToggleSectionAsync(helpWindow, Strings.EncryptionLabel);
+                await ToggleSectionAsync(helpWindow, Strings.KeyDerivationLabel);
+                await ToggleSectionAsync(helpWindow, Strings.CompressionLabel);
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(helpWindow).Contains(Strings.CompressionIntro));
+                var inSettings = TextsShownIn(settingsWindow);
+                var inHelp = VisibleTextsIn(helpWindow);
+
+                Assert.Multiple(
+                    () => Assert.Contains(Strings.EncryptionSummary, inSettings),
+                    () => Assert.Contains(Strings.KeyDerivationSummary, inSettings),
+                    () => Assert.Contains(Strings.CompressionSummary, inSettings),
+                    () => Assert.DoesNotContain(Strings.EncryptionIntro, inSettings),
+                    () => Assert.DoesNotContain(Strings.KeyDerivationIntro, inSettings),
+                    () => Assert.DoesNotContain(Strings.CompressionIntro, inSettings),
+                    () => Assert.Contains(Strings.EncryptionIntro, inHelp),
+                    () => Assert.Contains(Strings.KeyDerivationIntro, inHelp),
+                    () => Assert.Contains(Strings.CompressionIntro, inHelp),
+                    () => Assert.DoesNotContain(Strings.EncryptionSummary, inHelp),
+                    () => Assert.DoesNotContain(Strings.KeyDerivationSummary, inHelp),
+                    () => Assert.DoesNotContain(Strings.CompressionSummary, inHelp)
+                );
+            }
+            finally
+            {
+                settingsWindow.Close();
+                helpWindow.Close();
+            }
+        });
+    }
+
+    [Fact]
     internal Task CreateBackupView_PasswordField_OffersRevealGenerateAndCopyOnly()
     {
         return HeadlessUi.RunAsync(async () =>
