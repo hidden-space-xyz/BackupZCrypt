@@ -69,107 +69,112 @@
         <TextBlock Classes="subtitle" Text="{x:Static res:Strings.AboutSubtitle}" />
       </StackPanel>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.HelpGuideSection}" />
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.HelpGuideSection}" />
+        </Expander.Header>
 
-          <StackPanel Grid.Column="1" Spacing="18">
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
-              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldLock}" />
-              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpCreateTitle}" />
-              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpCreateText}" />
-            </Grid>
+        <StackPanel Spacing="18">
+          <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldLock}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpCreateTitle}" />
+            <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpCreateText}" />
+          </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
-              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ArrowSync}" />
-              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpUpdateTitle}" />
-              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpUpdateText}" />
-            </Grid>
+          <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ArrowSync}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpUpdateTitle}" />
+            <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpUpdateText}" />
+          </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
-              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.BoxArrowDown}" />
-              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpRestoreTitle}" />
-              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpRestoreText}" />
-            </Grid>
+          <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.BoxArrowDown}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpRestoreTitle}" />
+            <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpRestoreText}" />
+          </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
-              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldCheck}" />
-              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpVerifyTitle}" />
-              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpVerifyText}" />
-            </Grid>
+          <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ShieldCheck}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpVerifyTitle}" />
+            <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpVerifyText}" />
+          </Grid>
 
-            <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
-              <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Settings}" />
-              <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpSettingsTitle}" />
-              <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpSettingsText}" />
-            </Grid>
-          </StackPanel>
-        </Grid>
-      </Border>
+          <Grid Classes="guideItem" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Settings}" />
+            <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpSettingsTitle}" />
+            <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpSettingsText}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
-          <StackPanel Grid.Column="1" Spacing="16">
-            <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionIntro}" />
-            <ItemsControl Classes="algorithms"
-                          ItemsSource="{Binding EncryptionAlgorithms}"
-                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
-          </StackPanel>
-        </Grid>
-      </Border>
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
+        </Expander.Header>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
-          <StackPanel Grid.Column="1" Spacing="16">
-            <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationIntro}" />
-            <ItemsControl Classes="algorithms"
-                          ItemsSource="{Binding KeyDerivationAlgorithms}"
-                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
-          </StackPanel>
-        </Grid>
-      </Border>
+        <StackPanel Spacing="16">
+          <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionIntro}" />
+          <ItemsControl Classes="algorithms"
+                        ItemsSource="{Binding EncryptionAlgorithms}"
+                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
+        </StackPanel>
+      </Expander>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.CompressionLabel}" />
-          <StackPanel Grid.Column="1" Spacing="16">
-            <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionIntro}" />
-            <ItemsControl Classes="algorithms"
-                          ItemsSource="{Binding CompressionAlgorithms}"
-                          ItemTemplate="{StaticResource AlgorithmTemplate}" />
-          </StackPanel>
-        </Grid>
-      </Border>
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
+        </Expander.Header>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.DeduplicationSection}" />
-          <StackPanel Grid.Column="1" Spacing="14">
-            <TextBlock Classes="body" Text="{x:Static res:Strings.DeduplicationIntro}" />
-            <Border Classes="topic">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkingName}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkingDescription}" />
-              </StackPanel>
-            </Border>
-            <Border Classes="topic">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkHashName}" />
-                <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkHashDescription}" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Grid>
-      </Border>
+        <StackPanel Spacing="16">
+          <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationIntro}" />
+          <ItemsControl Classes="algorithms"
+                        ItemsSource="{Binding KeyDerivationAlgorithms}"
+                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
+        </StackPanel>
+      </Expander>
 
-      <Border Classes="section">
-        <Grid ColumnDefinitions="176,*">
-          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
-          <TextBlock Grid.Column="1" Classes="body" Text="{x:Static res:Strings.BreachCheckDescription}" />
-        </Grid>
-      </Border>
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.CompressionLabel}" />
+        </Expander.Header>
+
+        <StackPanel Spacing="16">
+          <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionIntro}" />
+          <ItemsControl Classes="algorithms"
+                        ItemsSource="{Binding CompressionAlgorithms}"
+                        ItemTemplate="{StaticResource AlgorithmTemplate}" />
+        </StackPanel>
+      </Expander>
+
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.DeduplicationSection}" />
+        </Expander.Header>
+
+        <StackPanel Spacing="14">
+          <TextBlock Classes="body" Text="{x:Static res:Strings.DeduplicationIntro}" />
+          <Border Classes="topic">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkingName}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkingDescription}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="topic">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkHashName}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkHashDescription}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Expander>
+
+      <Expander Classes="section">
+        <Expander.Header>
+          <TextBlock Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
+        </Expander.Header>
+
+        <TextBlock Classes="body" Text="{x:Static res:Strings.BreachCheckDescription}" />
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

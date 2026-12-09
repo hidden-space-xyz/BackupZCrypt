@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -104,9 +105,12 @@ public sealed class PageViewsTests
                     .Select(static a => a.Name)
                     .ToArray();
 
-                await HeadlessUi.WaitUntilAsync(() => names.All(TextsShownIn(window).Contains));
+                await ToggleSectionAsync(window, Strings.EncryptionLabel);
+                await ToggleSectionAsync(window, Strings.KeyDerivationLabel);
+                await ToggleSectionAsync(window, Strings.CompressionLabel);
+                await HeadlessUi.WaitUntilAsync(() => names.All(VisibleTextsIn(window).Contains));
 
-                Assert.All(names, name => Assert.Contains(name, TextsShownIn(window)));
+                Assert.All(names, name => Assert.Contains(name, VisibleTextsIn(window)));
             }
             finally
             {
@@ -118,14 +122,16 @@ public sealed class PageViewsTests
     [Fact]
     internal Task AboutView_DescribesDeduplicationWithItsChunkingAndHashing()
     {
-        return HeadlessUi.RunAsync(() =>
+        return HeadlessUi.RunAsync(async () =>
         {
             using var services = DesktopShell.CreateServices();
             var window = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
 
             try
             {
-                var inHelp = TextsShownIn(window);
+                await ToggleSectionAsync(window, Strings.DeduplicationSection);
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(window).Contains(Strings.ChunkHashDescription));
+                var inHelp = VisibleTextsIn(window);
 
                 Assert.Multiple(
                     () => Assert.Contains(Strings.DeduplicationSection, inHelp),
@@ -140,8 +146,83 @@ public sealed class PageViewsTests
             {
                 window.Close();
             }
+        });
+    }
 
-            return Task.CompletedTask;
+    [Fact]
+    internal Task AboutView_OpensWithEverySectionCollapsed()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var window = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
+
+            try
+            {
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(window).Contains(Strings.BreachCheckSection));
+                var sections = window.GetLogicalDescendants().OfType<Expander>().ToArray();
+                var titles = sections.Select(static s => (s.Header as TextBlock)?.Text).ToArray();
+                var expanded = sections.Where(static s => s.IsExpanded).Select(static s => (s.Header as TextBlock)?.Text);
+                var shown = VisibleTextsIn(window);
+
+                Assert.Multiple(
+                    () => Assert.Equal(
+                        [
+                            Strings.HelpGuideSection,
+                            Strings.EncryptionLabel,
+                            Strings.KeyDerivationLabel,
+                            Strings.CompressionLabel,
+                            Strings.DeduplicationSection,
+                            Strings.BreachCheckSection,
+                        ],
+                        titles
+                    ),
+                    () => Assert.Empty(expanded),
+                    () => Assert.All(titles, title => Assert.Contains(title, shown)),
+                    () => Assert.DoesNotContain(Strings.HelpCreateText, shown),
+                    () => Assert.DoesNotContain(Strings.EncryptionIntro, shown),
+                    () => Assert.DoesNotContain(Strings.KeyDerivationIntro, shown),
+                    () => Assert.DoesNotContain(Strings.CompressionIntro, shown),
+                    () => Assert.DoesNotContain(Strings.DeduplicationIntro, shown),
+                    () => Assert.DoesNotContain(Strings.BreachCheckDescription, shown)
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    internal Task AboutView_SectionHeader_ExpandsAndCollapsesItsSectionFromTheKeyboard()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var window = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
+
+            try
+            {
+                await ToggleSectionAsync(window, Strings.EncryptionLabel);
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(window).Contains(Strings.EncryptionIntro));
+                var shownWhenExpanded = VisibleTextsIn(window);
+
+                await ToggleSectionAsync(window, Strings.EncryptionLabel);
+                await HeadlessUi.WaitUntilAsync(() => !VisibleTextsIn(window).Contains(Strings.EncryptionIntro));
+                var shownWhenCollapsed = VisibleTextsIn(window);
+
+                Assert.Multiple(
+                    () => Assert.Contains(Strings.EncryptionIntro, shownWhenExpanded),
+                    () => Assert.DoesNotContain(Strings.HelpCreateText, shownWhenExpanded),
+                    () => Assert.DoesNotContain(Strings.EncryptionIntro, shownWhenCollapsed),
+                    () => Assert.Contains(Strings.EncryptionLabel, shownWhenCollapsed)
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 
@@ -244,8 +325,10 @@ public sealed class PageViewsTests
 
             try
             {
+                await ToggleSectionAsync(helpWindow, Strings.BreachCheckSection);
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(helpWindow).Contains(Strings.BreachCheckDescription));
                 var inSettings = TextsShownIn(settingsWindow);
-                var inHelp = TextsShownIn(helpWindow);
+                var inHelp = VisibleTextsIn(helpWindow);
 
                 Assert.Multiple(
                     () => Assert.Contains(Strings.BreachCheckSummary, inSettings),
@@ -295,13 +378,40 @@ public sealed class PageViewsTests
     }
 
     /// <summary>
-    /// Collects the text of every text block below a control that is shown, together with its ancestors.
+    /// Presses Enter on the header of a help section, which expands a collapsed section and collapses an
+    /// expanded one, and waits for the section to change.
+    /// </summary>
+    /// <param name="window">The window showing the help page.</param>
+    /// <param name="title">The title the section shows in its header.</param>
+    /// <returns>A task that completes once the section has changed.</returns>
+    private static async Task ToggleSectionAsync(Window window, string title)
+    {
+        var section = window.GetLogicalDescendants()
+            .OfType<Expander>()
+            .Single(s => s.Header is TextBlock header && header.Text == title);
+        var expandedBefore = section.IsExpanded;
+        await HeadlessUi.WaitUntilAsync(() => section.GetVisualDescendants().OfType<ToggleButton>().Any());
+
+        _ = section.GetVisualDescendants().OfType<ToggleButton>().First().Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await HeadlessUi.WaitUntilAsync(() => section.IsExpanded != expandedBefore);
+    }
+
+    /// <summary>
+    /// Collects the text of every text block below a control that is shown, together with its ancestors. A
+    /// text block a collapsed section has never laid out is not part of the visual tree and is left out.
     /// </summary>
     /// <param name="root">The control whose descendants are read.</param>
     /// <returns>The texts shown.</returns>
     private static HashSet<string?> VisibleTextsIn(ILogical root)
     {
-        return [.. root.GetLogicalDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text)];
+        return
+        [
+            .. root.GetLogicalDescendants()
+                .OfType<TextBlock>()
+                .Where(static t => t.IsEffectivelyVisible && TopLevel.GetTopLevel(t) is not null)
+                .Select(static t => t.Text),
+        ];
     }
 
     /// <summary>
