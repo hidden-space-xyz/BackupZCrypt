@@ -35,56 +35,78 @@
 
 # 🔐 BackupZCrypt
 
-**BackupZCrypt splits your files into chunks, deduplicates them, and encrypts every chunk individually under
-a key that only your password can produce.**
+**Encrypted, deduplicated backups that only your password can open.**
 
-## 📋 What BackupZCrypt Does For You
+Keep your photos and documents on any disk or cloud folder with peace of mind: without the password, a backup
+reveals neither the contents nor the names of your files, nor the exact size of any single one.
 
-- **🛡️ Protect Sensitive Documents** — Encrypt financial records, personal photos, medical information and more
-- **☁️ Secure Cloud Storage** — Safely store encrypted backups on any cloud like Dropbox, Google Drive or OneDrive
-- **⚡ Efficient Updates** — Only changed chunks are re-encrypted and synced, saving time and bandwidth
-- **🔒 Control Your Privacy** — Keep your data private, even when sharing devices or storage
-- **✅ Peace of Mind** — Authenticated encryption means your files stay private _and_ tamper-evident
+<div align="center">
 
-## ⭐ Features
+| 🔒 Private | 🛡️ Tamper-evident | ⚡ Incremental | 🌍 Portable |
+| :--------------------------: | :-------------------------: | :-------------------------------: | :-------------------------------: |
+| Only your password opens it | Any alteration is detected | Only what changed is stored again | Restores on Windows, Linux, macOS |
 
-- **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC) and stored in padded packs of up to 16 MiB
-- **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
-- **🔑 Two Memory-Hard Key Derivation Functions** — Argon2id, the password hashing function RFC 9106 recommends, and Scrypt, standardized in RFC 7914, both from libsodium
-- **🗜️ Automatic Zstandard Compression** — By default, every file is compressed except those whose extension names a format that is already compressed, such as photos, video, music or archives; compression can also be turned off or applied to everything
-- **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
-- **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
-- **🔍 Breach Check** — Before a backup is created, its password is checked against known data breaches with Have I Been Pwned's k-anonymity range API, and a breached password is refused: only the first 5 characters of its SHA-1 hash leave your computer. If the service cannot be reached you choose whether to go on without the check, and Settings can turn it off
-- **🛡️ Integrity Verification** — Check that a backup is complete and undamaged without restoring it
-- **🌐 Portable Archives** — A backup written on one operating system restores identically on the other two
-- **🌍 Localized Interface** — Available in English and Spanish
-- **💻 Local Processing Only** — Your files and passwords never leave your computer, and nothing touches the network except the breach check, which Settings can turn off
-- **👁️ Zero Data Collection** — Nothing about you is tracked, collected or transmitted
-- **💯 Completely Free** — Open-source and free to use, forever
+</div>
+
+## 🧬 How Your Data Is Protected
+
+```mermaid
+flowchart TB
+    password(["🔑 Your password"]) --> kdf["<b>Argon2id</b> or <b>Scrypt</b><br/>turn it into a master key"]
+    kdf --> hkdf["<b>HKDF-SHA256</b><br/>derives one key per task"]
+
+    files(["📁 Your files"]) --> chunk["<b>FastCDC</b><br/>splits them into chunks"]
+    chunk --> hash["<b>Keyed BLAKE2b</b><br/>skips chunks already stored"]
+    hash --> zstd["<b>Zstandard</b><br/>compresses them"]
+
+    hkdf -.-> hash
+    hkdf --> cipher
+    zstd --> cipher["<b>AEGIS-256</b> or <b>XChaCha20-Poly1305</b><br/>encrypts and seals them"]
+    cipher --> backup[("🗄️ Encrypted backup")]
+```
+
+Each encryption and key derivation option is very secure and suits a different kind of computer; the Help page
+explains every algorithm in plain words.
+
+|                       | Algorithm          | What it does for you                                                                          |
+| --------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| 🔐 **Encryption**     | AEGIS-256          | High performance on recent computers with AES acceleration                                    |
+|                       | XChaCha20-Poly1305 | Consistent performance on any computer, including older or low-power ones                     |
+| 🔑 **Key derivation** | Argon2id           | Keeps the password safe on any computer, including those shared by several users              |
+|                       | Scrypt             | Demands all of its memory on every attempt, with no shortcut; suited to personal computers   |
+|                       | HKDF-SHA256        | Derives an independent key for every task, so no key is ever used for two things              |
+| 🗜️ **Compression**    | Zstandard          | Shrinks the data before it is encrypted, without ever altering it                             |
+| 🧩 **Deduplication**  | FastCDC            | Splits files by their content, so an edit only touches the chunks around it                   |
+|                       | Keyed BLAKE2b      | Recognizes chunks already stored, and means nothing to anyone without the password            |
+| 🔍 **Breach check**   | Have I Been Pwned  | Rejects passwords from known breaches; only a small fragment of its hash leaves your computer |
+
+## ✅ What You Can Count On
+
+- **🧱 Crash-safe** — A crash or power cut leaves either the previous backup or the new one, never a broken mix
+- **🔎 Verifiable** — Confirm that a backup is complete and intact without restoring it
+- **🎲 Strong passwords made easy** — One click generates a 50-character password, and a meter rates yours as you type
+- **📴 No tracking** — The breach check, which you can turn off, is the only network request: no telemetry, no account, no update check
+- **🌐 In your language** — English and Spanish
+- **💯 Free and open source** — Forever
 
 ## 📸 Screenshots
 
 <p align="center">
-  <img width="49%" alt="Create Backup page with a generated password and its strength meter" src="docs/screenshots/create-backup.png" />
+  <img width="49%" alt="Create backup page with a generated password and its strength meter" src="docs/screenshots/create-backup.png" />
   <img width="49%" alt="A backup in progress, with the chunk progress meter" src="docs/screenshots/backup-progress.png" />
 </p>
 <p align="center">
   <img width="49%" alt="Settings page with the encryption and key derivation options" src="docs/screenshots/settings.png" />
-  <img width="49%" alt="Help page with the user manual" src="docs/screenshots/help.png" />
+  <img width="49%" alt="Help page with the encryption section expanded" src="docs/screenshots/help.png" />
 </p>
 
 ## 🚀 Usage
 
-- **🔐 Create Backup** — Select a source folder, an empty destination folder (or one holding a previous backup, which is replaced only once the new one is complete) and a password to produce an encrypted backup. Only the previous backup's own files are ever removed from the destination
-- **🔄 Update Backup** — Re-scan the source: files whose size and modification time are unchanged are kept without being read, and only changed chunks are re-encrypted. Files deleted from the source are removed from the backup, and you are told which ones before anything changes
-- **📦 Restore Backup** — Point to an existing backup, enter its password and recover your files anywhere, with their modification times, read-only and hidden attributes on Windows or permission bits on Linux and macOS, and empty folders
-- **🛡️ Verify Backup** — Point to a backup and enter its password to confirm every chunk is intact and restorable, without restoring anything. Damaged chunks are set aside so the next update rebuilds them from the source
-- **⚙️ Settings** — Choose the encryption, key derivation and compression of new backups, plus the interface language
-
-> [!NOTE]
-> Settings are stored as plain JSON under `%LocalAppData%\BackupZCrypt` on Windows and the equivalent local
-> application data directory on Linux and macOS. They hold your preferences and the last source and destination
-> folders you chose, never your password.
+- **🔐 Create** — Choose a folder, an empty destination and a password. A previous backup in the destination is replaced only once the new one is complete
+- **🔄 Update** — Only new or changed data is encrypted again; you are told which deleted files will leave the backup before anything changes
+- **📦 Restore** — Recover your files anywhere, with their folders, dates and attributes
+- **🛡️ Verify** — Check every chunk without restoring anything; damaged chunks are set aside for the next update to rebuild
+- **⚙️ Settings** — Choose the encryption, key derivation and compression of new backups, the breach check and the language. They are stored as plain JSON in your local application data folder and never hold your password
 
 ## ⬇️ Download
 
@@ -100,48 +122,26 @@ Every asset is a self-contained single-file executable, so no .NET runtime is re
 
 On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 
-## 🔒 Security
-
-### How your data is protected
-
-| Layer                | What BackupZCrypt does                                                                                                                                                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Key derivation**   | Your password and a 16-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 1 lane) or Scrypt (N = 2^18, r = 8, p = 1, which is 256 MiB, over the salt zero-padded to the 32 bytes libsodium takes); the costs are recorded in the archive so later versions can raise them |
-| **Key separation**   | HKDF-SHA256 expands that master key into three sub-keys bound to their algorithm and purpose: one encrypts the chunks, one the manifest, and one keys the hash that identifies each chunk                                                       |
-| **Chunk hashes**     | Each chunk is identified, and deduplicated, by a BLAKE2b-256 hash keyed with that sub-key, so without your password nobody can work out the hash of a known file and look for it in a manifest                                                  |
-| **Chunk encryption** | Each chunk is compressed when the compression mode calls for it, then sealed with the chosen AEAD cipher under a fresh random nonce stored with it (256-bit for AEGIS-256, 192-bit for XChaCha20-Poly1305), bound to its keyed hash              |
-| **Packs**            | Sealed chunks are written together into pack files of up to 16 MiB with random names, padded with random bytes (Padmé), so your backup folder never shows the name or the exact size of any file or chunk                                      |
-| **Manifest**         | The file list is a separately encrypted, authenticated document, compressed and padded (Padmé) before it is encrypted so its size reveals only roughly how much it lists. Only its 30-byte header (signature, format version, cipher, key derivation function and costs, salt) is readable, and it is bound into the ciphertext so it cannot be swapped |
-| **Durability**       | Every pack, and then the manifest, is flushed to the disk before it is put in place, so a crash or power cut leaves either the previous backup or the new one, never a broken mix                                                               |
-| **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every chunk's keyed hash is re-checked against the manifest before any of it is written                                           |
-
-The master key is derived into a stack buffer and wiped as soon as the sub-keys are expanded from it. The
-sub-keys are held in libsodium's guarded memory, can never be exported, and are wiped when the operation ends;
-an operation derives them once for its preview and its run, and never holds them while a warning waits for
-your answer. Chunk hashes are compared in constant time, and the buffers the engine works on a chunk in, in
-any form, are wiped before they are reused.
-
-Backups are portable between operating systems: the manifest records paths with `/` separators and in Unicode
-composed form regardless of the platform that wrote it, so an archive created on Windows rebuilds the same
-directory tree on Linux and macOS. A name that is valid where the backup was created but not where it is
-restored, such as a colon in a Linux file name restored on Windows, is reported for that file while every other
-file is restored.
-
-The only request BackupZCrypt ever sends over the network is the breach check, only when a backup is created
-and only while it is turned on in Settings: Passium sends the first 5 hexadecimal characters of the
-password's SHA-1 hash to Have I Been Pwned over HTTPS and compares the matching hashes it receives on your
-computer, so neither the password nor its full hash leaves it. A breached password is refused, and if the service
-does not answer you are asked whether to create the backup without the check. Updating, restoring and verifying
-never send anything. There is no telemetry, no update check and no account.
-
-### Before you start
+## ⚠️ Before You Start
 
 > [!WARNING]
 > There is no password recovery and no back door. Lose the password and the backup is unreadable, permanently.
 
 - 🔑 Everything rests on your password: use the built-in generator, or a long passphrase kept somewhere safe
 - 🧪 Verify a fresh backup, and restore it once for real. A backup you have never restored is an assumption
-- 🔄 Keep your operating system and BackupZCrypt updated
+
+<details>
+<summary><b>🔬 Under the hood</b></summary>
+
+- **Keys** — The password and a random salt of the backup derive the master key, which is wiped as soon as HKDF-SHA256 has expanded it into sub-keys bound to their algorithm and purpose. The sub-keys live in guarded memory, can never be exported, and are wiped when the operation ends
+- **Chunks** — Each chunk is identified by its keyed hash, compressed when the mode calls for it, and sealed under a fresh random nonce bound to that hash
+- **Packs** — Sealed chunks are stored in packs of up to 16 MiB with random names, padded with random bytes (Padmé), so the backup folder never shows the name or exact size of any file
+- **Manifest** — The file list is encrypted and authenticated on its own, compressed and padded; only a short header with the format and algorithms is readable, and it is bound to the ciphertext
+- **Durability** — Every pack, and then the manifest, is flushed to the disk before it is put in place
+- **Restore** — Paths are confined to the destination, decompression is bounded, and every chunk is checked against its hash before any of it is written
+- **Portability** — Paths are recorded in one form on every platform, so a backup made on one system restores the same tree on the others
+
+</details>
 
 ## 🛠️ Building from Source
 
@@ -178,9 +178,6 @@ dotnet run --project BackupZCrypt.Desktop
 dotnet test BackupZCrypt.sln
 ```
 
-The suite is designed to run unattended on CI: no test depends on wall-clock timing, throughput or a specific
-locale, and every temporary file lives in a directory the test owns and deletes.
-
 ## 📁 Repository
 
 ```text
@@ -195,23 +192,13 @@ BackupZCrypt/
 └── .github/workflows/            CI, CodeQL and release pipelines
 ```
 
-Project references point inward only: Domain references no project, Application only Domain, Infrastructure
-only Application, Composition Application and Infrastructure, and Desktop Application and Composition.
-`LayerDependencyTests` enforces these rules. See [AGENTS.md](AGENTS.md) for the full layout and coding conventions.
+Project references point inward only, and architecture tests enforce it. See [AGENTS.md](AGENTS.md) for the
+full layout and coding conventions.
 
 ## 💡 How to Contribute
 
-Contributions are welcome from everyone, regardless of technical background. Community suggestions are what
-guide where this project goes next.
-
-### For non-developers
-
-- **🐛 Report Bugs** — Found something that doesn't work? Open an issue with your operating system and BackupZCrypt version
-- **💡 Suggest Features** — Ideas for new features or improvements are welcome as issues
-- **🌍 Translations** — Help translate the application into your language
-- **📝 Documentation** — Improve or clarify the documentation
-- **📣 Spread the Word** — Share the project, blog about it or tell your friends
-- **🧪 User Testing** — Try new features and give feedback
+Everyone is welcome: report bugs, suggest features, help translate the application, improve the documentation
+or simply share the project.
 
 ### For developers
 
@@ -237,16 +224,8 @@ dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summa
 dotnet format whitespace BackupZCrypt.sln --verify-no-changes
 ```
 
-UI and security improvements are especially welcome.
-
-### For maintainers
-
-Every merge or commit that reaches `master` runs build, tests, the 95% back-end and front-end
-coverage gate and formatting before publishing the four desktop packages with signed build provenance. The
-workflow calculates the tag from the latest stable tag and stamps that exact version into every binary, so no
-source version needs to be edited. CodeQL scans `develop` and `master` independently and does not block releases, and Dependabot
-opens one grouped `bump:` pull request against `develop` every Saturday.
-[`.github/workflows/README.md`](.github/workflows/README.md) documents the pipeline in full.
+UI and security improvements are especially welcome. The release pipeline is documented in
+[`.github/workflows/README.md`](.github/workflows/README.md).
 
 ## 📜 License
 
