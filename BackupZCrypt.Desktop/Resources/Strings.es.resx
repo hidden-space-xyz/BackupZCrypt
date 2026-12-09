@@ -163,7 +163,7 @@
     <value>Ayuda</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>Manual de uso y descripción de las opciones de cifrado, derivación de clave, compresión y contraseñas filtradas.</value>
+    <value>Manual de uso y descripción del cifrado, la derivación de clave, la compresión, la deduplicación y la comprobación de contraseñas filtradas.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
     <value>Manual de uso</value>
@@ -172,31 +172,31 @@
     <value>Crear una copia</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Selecciona la carpeta de origen y una carpeta de destino vacía. Introduce una contraseña y confírmala; «Generar contraseña» crea una aleatoria de 50 caracteres. Si la carpeta de destino ya contiene una copia, solo se sustituye cuando la nueva se ha escrito por completo.</value>
+    <value>Selecciona la carpeta de origen, con los archivos que se van a copiar, y una carpeta de destino vacía. Introduce una contraseña y confírmala; «Generar contraseña» crea una aleatoria de 50 caracteres. Sin la contraseña no es posible recuperar los archivos, así que guárdala en un lugar seguro. Si la carpeta de destino ya contiene una copia, la anterior solo se sustituye cuando la nueva se ha escrito por completo.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Actualizar una copia</value>
   </data>
   <data name="HelpUpdateText" xml:space="preserve">
-    <value>Selecciona la carpeta de origen con los archivos actuales y la carpeta de la copia, e introduce la contraseña de la copia. Los archivos cuyo tamaño y fecha de modificación no han cambiado no se vuelven a leer, y del resto solo se cifran los bloques nuevos. Los archivos eliminados de la carpeta de origen se eliminan también de la copia; una advertencia los indica antes de aplicar ningún cambio.</value>
+    <value>Selecciona la carpeta de origen, con la versión actual de los archivos, y la carpeta de la copia, e introduce la contraseña con la que se creó. Los archivos cuyo tamaño y fecha de modificación no han cambiado no se vuelven a leer; del resto solo se cifran y se escriben los bloques que la copia aún no contiene. Los archivos eliminados de la carpeta de origen se eliminan también de la copia, y una advertencia los enumera antes de aplicar ningún cambio.</value>
   </data>
   <data name="HelpRestoreTitle" xml:space="preserve">
     <value>Restaurar una copia</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Selecciona la carpeta de la copia, que es la que contiene manifest.bzc, y la carpeta de destino, e introduce la contraseña de la copia. Los archivos se restauran con su estructura de carpetas, sus fechas de modificación y sus atributos. Los archivos de la carpeta de destino que tengan el mismo nombre se sobrescriben; antes se muestra una advertencia.</value>
+    <value>Selecciona la carpeta de la copia, que es la que contiene el archivo manifest.bzc, y la carpeta de destino, e introduce la contraseña de la copia. Los archivos se recuperan con su estructura de carpetas, sus fechas de modificación y sus atributos. Los archivos de la carpeta de destino que tengan el mismo nombre se sobrescriben; una advertencia lo indica antes de empezar.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verificar una copia</value>
   </data>
   <data name="HelpVerifyText" xml:space="preserve">
-    <value>Selecciona la carpeta de la copia e introduce la contraseña de la copia. Se comprueba cada bloque y el resultado indica si la copia está completa e intacta; no se restaura ningún archivo. Los bloques dañados se apartan para que la siguiente actualización los reconstruya a partir de la carpeta de origen.</value>
+    <value>Selecciona la carpeta de la copia e introduce su contraseña. Se lee y se comprueba cada bloque sin restaurar ningún archivo, y el resultado indica si la copia está completa e intacta. Los bloques dañados se apartan para que la siguiente actualización los vuelva a crear a partir de la carpeta de origen. La verificación es útil después de mover una copia a otro disco o de descargarla.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configurar las copias nuevas</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión de las copias nuevas, si su contraseña se comprueba en filtraciones de datos conocidas y el idioma de la aplicación. Las secciones siguientes describen cada opción y los casos para los que es adecuada. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las copias existentes conservan los algoritmos con los que se crearon.</value>
+    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión con los que se crean las copias nuevas, si su contraseña se comprueba en filtraciones de datos conocidas y el idioma de la aplicación. Las copias existentes conservan las opciones con las que se crearon. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las secciones siguientes explican cada opción y los casos para los que es adecuada.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Ubicaciones</value>
@@ -238,13 +238,13 @@
     <value>Compresión</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protege el contenido y los nombres de los archivos. Las dos opciones usan claves de 256 bits y cifrado autenticado, que además detecta cualquier modificación de los datos, y ninguna tiene ataques prácticos conocidos. Se diferencian en la velocidad, que depende del procesador.</value>
+    <value>El cifrado protege el contenido y los nombres de los archivos. Las dos opciones usan claves de 256 bits y cifrado autenticado, que oculta los datos y además detecta cualquier modificación. Ninguna tiene ataques prácticos conocidos; se diferencian en la velocidad, que depende del procesador.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Obtiene la clave de cifrado a partir de la contraseña. El cálculo es deliberadamente costoso, de modo que cada intento de adivinar la contraseña requiere tiempo y memoria; se ejecuta una vez por operación y añade unos segundos como máximo. No compensa una contraseña corta o reutilizada.</value>
+    <value>La derivación de clave obtiene las claves de cifrado a partir de la contraseña. El cálculo es costoso a propósito, de modo que cada intento de adivinar la contraseña exige tiempo y memoria. Se ejecuta una vez por operación y añade unos segundos como máximo. No compensa una contraseña corta o reutilizada.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Reduce el tamaño de los datos con Zstandard antes de cifrarlos. La opción determina el equilibrio entre el espacio que ocupa una copia y el tiempo necesario para crearla y restaurarla. Los datos repetidos se guardan una sola vez con cualquiera de las opciones.</value>
+    <value>La compresión reduce el tamaño de los datos con Zstandard antes de cifrarlos. La opción seleccionada determina el equilibrio entre el espacio que ocupa una copia y el tiempo necesario para crearla y restaurarla. La deduplicación es independiente: los datos repetidos se guardan una sola vez con cualquiera de las opciones.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>Ninguna</value>
@@ -253,7 +253,7 @@
     <value>Sin compresión: es la opción más rápida y no ahorra espacio. Adecuada cuando el contenido ya está comprimido, como fotos, vídeo o música.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Los datos se cifran sin comprimir. Es la opción que menos tiempo de procesador requiere al crear y al restaurar una copia, que ocupa aproximadamente lo mismo que los archivos de origen.</value>
+    <value>Los datos se cifran sin comprimir. Es la opción que menos tiempo de procesador necesita para crear y restaurar una copia, que ocupa aproximadamente lo mismo que los archivos de origen.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Contraseña</value>
@@ -373,7 +373,7 @@
     <value>AEGIS-256</value>
   </data>
   <data name="Aegis256Description" xml:space="preserve">
-    <value>Cifrado autenticado basado en la función de ronda de AES. Con las instrucciones AES que incorporan casi todos los procesadores actuales, es el más rápido de los dos cifrados. Sin ellas se ejecuta por software: es más lento y no está protegido frente a ataques de canal lateral por temporización.</value>
+    <value>Cifrado autenticado construido sobre la función de ronda de AES. Usa las instrucciones AES que incorporan casi todos los procesadores actuales, y con ellas es el más rápido de los dos cifrados. En un procesador sin esas instrucciones se ejecuta por software: es más lento y no está protegido frente a ataques de canal lateral por temporización.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
     <value>El cifrado más rápido en procesadores con instrucciones AES. Adecuado cuando todos los equipos en los que se usa la copia las tienen.</value>
@@ -382,7 +382,7 @@
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>Variante de ChaCha20-Poly1305, el cifrado estandarizado en el RFC 8439 y usado en TLS 1.3 y WireGuard. Se ejecuta en tiempo constante sin depender de instrucciones especiales del procesador, por lo que es rápido y está protegido frente a ataques de temporización en cualquier equipo. En procesadores con instrucciones AES es más lento que AEGIS-256.</value>
+    <value>Cifrado autenticado que combina el cifrado de flujo XChaCha20 con el autenticador Poly1305; es la variante de nonce extendido de ChaCha20-Poly1305, especificado en el RFC 8439. Se ejecuta en tiempo constante sin depender de instrucciones especiales del procesador, por lo que su velocidad es uniforme y está protegido frente a ataques de temporización en cualquier equipo. En procesadores con instrucciones AES es más lento que AEGIS-256.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
     <value>Rápido en cualquier procesador, tenga o no instrucciones AES. Adecuado para equipos antiguos o de bajo consumo, o cuando no se sabe en qué equipos se usará la copia.</value>
@@ -391,7 +391,7 @@
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>Variante de Argon2, el algoritmo ganador de la Password Hashing Competition, especificada en el RFC 9106. Las copias nuevas la usan con 256 MB de memoria y 4 pasadas, y cada intento de adivinar la contraseña tiene ese mismo coste, lo que limita los ataques a gran escala con tarjetas gráficas o hardware especializado. El equipo necesita 256 MB de memoria libre para abrir una copia. Es la única función de derivación de clave disponible en esta versión.</value>
+    <value>Variante de Argon2, el algoritmo ganador de la Password Hashing Competition, especificada en el RFC 9106. Las copias nuevas la usan con 256 MB de memoria y 4 pasadas. Cada intento de adivinar la contraseña tiene ese mismo coste, lo que limita los ataques a gran escala con tarjetas gráficas o hardware especializado. Para abrir una copia, el equipo necesita 256 MB de memoria libre. Es la única función de derivación de clave disponible en esta versión.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
     <value>Exige 256 MB de memoria por cada intento de adivinar la contraseña, lo que encarece los ataques con tarjetas gráficas y hardware especializado.</value>
@@ -403,7 +403,7 @@
     <value>Comprime todos los datos: es la opción más lenta y la que menos espacio ocupa. Adecuada cuando la prioridad es el espacio en el destino.</value>
   </data>
   <data name="FullCompressionDescription" xml:space="preserve">
-    <value>Comprime todos los datos, incluidos los archivos de formatos ya comprimidos. La copia ocupa algo menos que con la opción Automática y tarda más en crearse y en restaurarse.</value>
+    <value>Se comprimen todos los datos, incluidos los archivos de formatos ya comprimidos. La copia ocupa algo menos que con la opción Automática y tarda más en crearse y en restaurarse.</value>
   </data>
   <data name="AutomaticCompressionName" xml:space="preserve">
     <value>Automática</value>
@@ -412,7 +412,7 @@
     <value>Comprime todos los datos salvo los archivos de formatos ya comprimidos. Adecuada para contenido variado, como documentos junto con fotos, vídeo o música.</value>
   </data>
   <data name="AutomaticCompressionDescription" xml:space="preserve">
-    <value>La decisión depende de la extensión del archivo: los de formatos ya comprimidos (imagen, vídeo, audio, archivos comprimidos y documentos de Office) se guardan sin comprimir y el resto se comprime. La copia ocupa casi lo mismo que con la opción Completa y tarda menos en crearse y en restaurarse.</value>
+    <value>La extensión de cada archivo determina si se comprime: los de formatos ya comprimidos (imagen, vídeo, audio, archivos comprimidos y documentos ofimáticos) se guardan sin comprimir y el resto se comprime. La copia ocupa casi lo mismo que con la opción Completa y tarda menos en crearse y en restaurarse.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
     <value>Selecciona la carpeta de origen.</value>
@@ -612,6 +612,24 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copiar contraseña (se borra del portapapeles a los 30 segundos)</value>
   </data>
+  <data name="DeduplicationSection" xml:space="preserve">
+    <value>Deduplicación</value>
+  </data>
+  <data name="DeduplicationIntro" xml:space="preserve">
+    <value>La deduplicación guarda una sola vez los datos que se repiten. Cada archivo se divide en bloques, cada bloque se identifica por un hash de su contenido y un bloque que la copia ya contiene no se vuelve a escribir. Se aplica siempre, sin ninguna opción que configurar, entre todos los archivos de una copia y en cada actualización: los archivos duplicados ocupan el espacio de uno solo y, de un archivo modificado, solo se guardan los bloques nuevos.</value>
+  </data>
+  <data name="ChunkingName" xml:space="preserve">
+    <value>División en bloques: FastCDC</value>
+  </data>
+  <data name="ChunkingDescription" xml:space="preserve">
+    <value>El algoritmo FastCDC determina los límites de cada bloque a partir del contenido, y no en posiciones fijas. Un hash rodante recorre los datos y marca un corte donde su valor cumple una condición, de modo que los mismos datos producen los mismos bloques aunque cambie su posición en el archivo. Por eso, al insertar o eliminar datos en mitad de un archivo solo cambian los bloques cercanos a la modificación, y el resto se reconoce como ya guardado. Los bloques miden entre 256 KB y 4 MB, con un tamaño objetivo de 1 MB; un archivo de menos de 256 KB forma un único bloque.</value>
+  </data>
+  <data name="ChunkHashName" xml:space="preserve">
+    <value>Identificación de bloques: BLAKE2b-256 con clave</value>
+  </data>
+  <data name="ChunkHashDescription" xml:space="preserve">
+    <value>Cada bloque se identifica por su hash BLAKE2b de 256 bits, calculado sobre el contenido antes de comprimirlo y cifrarlo, con una clave derivada de la contraseña. Dos bloques con el mismo contenido tienen el mismo hash, y así se detecta que un bloque ya está guardado; con 256 bits, que dos contenidos distintos compartan hash es imposible en la práctica. Al depender de una clave, los hashes solo tienen sentido dentro de su copia: no coinciden con los de otra copia ni con los que podría calcular alguien sin la contraseña, por lo que la deduplicación no se extiende de una copia a otra. Los hashes se guardan cifrados en el manifiesto, y cada bloque se comprueba con su hash al restaurar y al verificar una copia.</value>
+  </data>
   <data name="BreachCheckSection" xml:space="preserve">
     <value>Contraseñas filtradas</value>
   </data>
@@ -619,7 +637,7 @@
     <value>Impide crear copias con una contraseña que aparece en filtraciones de datos conocidas, que son las primeras que se prueban en un ataque. Necesita conexión a internet; desactivada, no se envía nada fuera del equipo.</value>
   </data>
   <data name="BreachCheckDescription" xml:space="preserve">
-    <value>Antes de crear una copia se consulta en Have I Been Pwned si su contraseña aparece en filtraciones de datos conocidas. La consulta usa k-anonimato: solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña, el servicio devuelve los hashes que empiezan igual y la comparación se hace en este equipo, de modo que ni la contraseña ni su hash completo salen de él. Una contraseña filtrada no se acepta. Si el servicio no responde, por falta de conexión a internet o porque no está disponible, se pregunta si crear la copia sin la comprobación. Desactivarla evita cualquier consulta externa, lo que es adecuado en equipos sin conexión a internet. Actualizar, restaurar y verificar una copia no consultan el servicio.</value>
+    <value>Antes de crear una copia se consulta al servicio Have I Been Pwned si su contraseña aparece en filtraciones de datos conocidas. La consulta usa k-anonimato: solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña, el servicio devuelve los hashes que empiezan igual y la comparación se hace en este equipo, de modo que ni la contraseña ni su hash completo salen de él. Una contraseña que aparece en una filtración no se acepta. Si el servicio no responde, por falta de conexión a internet o porque no está disponible, se pregunta si crear la copia sin la comprobación. Con la comprobación desactivada no se hace ninguna consulta externa, lo que es adecuado en equipos sin conexión a internet. Actualizar, restaurar y verificar una copia no consultan el servicio en ningún caso.</value>
   </data>
   <data name="BreachCheckLabel" xml:space="preserve">
     <value>Comprobar la contraseña de las copias nuevas en Have I Been Pwned</value>

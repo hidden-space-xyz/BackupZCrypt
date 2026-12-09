@@ -163,7 +163,7 @@
     <value>Help</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>User manual and description of the encryption, key derivation, compression, and breached password options.</value>
+    <value>User manual and description of encryption, key derivation, compression, deduplication, and the breached password check.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
     <value>User manual</value>
@@ -172,31 +172,31 @@
     <value>Create a backup</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Select the source folder and an empty destination folder. Enter a password and confirm it; “Generate password” creates a random one of 50 characters. If the destination folder already holds a backup, it is replaced only once the new one has been written completely.</value>
+    <value>Select the source folder, which holds the files to back up, and an empty destination folder. Enter a password and confirm it; “Generate password” creates a random one of 50 characters. The files cannot be recovered without the password, so keep it in a safe place. If the destination folder already holds a backup, the earlier one is replaced only once the new one has been written completely.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Update a backup</value>
   </data>
   <data name="HelpUpdateText" xml:space="preserve">
-    <value>Select the source folder with the current files and the backup folder, then enter the backup password. Files whose size and modification date have not changed are not read again, and only the new chunks of the other files are encrypted. Files deleted from the source folder are also removed from the backup; a warning lists them before anything is changed.</value>
+    <value>Select the source folder, which holds the current version of the files, and the backup folder, then enter the password the backup was created with. Files whose size and modification date have not changed are not read again; for the others, only the chunks the backup does not hold yet are encrypted and written. Files deleted from the source folder are also removed from the backup, and a warning lists them before anything is changed.</value>
   </data>
   <data name="HelpRestoreTitle" xml:space="preserve">
     <value>Restore a backup</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Select the backup folder, which is the one that contains manifest.bzc, and the destination folder, then enter the backup password. Files are restored with their folder structure, modification dates, and attributes. Files in the destination folder that have the same name are overwritten; a warning is shown first.</value>
+    <value>Select the backup folder, which is the one that contains the manifest.bzc file, and the destination folder, then enter the backup password. Files are recovered with their folder structure, modification dates, and attributes. Files in the destination folder that have the same name are overwritten; a warning says so before the restore starts.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verify a backup</value>
   </data>
   <data name="HelpVerifyText" xml:space="preserve">
-    <value>Select the backup folder and enter the backup password. Every chunk is checked and the result states whether the backup is complete and intact; no file is restored. Damaged chunks are set aside so that the next update rebuilds them from the source folder.</value>
+    <value>Select the backup folder and enter its password. Every chunk is read and checked without restoring any file, and the result states whether the backup is complete and intact. Damaged chunks are set aside so that the next update creates them again from the source folder. Verifying is useful after a backup has been moved to another disk or downloaded.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configure new backups</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>Settings is where the encryption, key derivation, and compression of new backups are selected, along with whether their password is checked against known data breaches and the application language. The sections below describe each option and the cases it is suited to. The benchmark estimates how long a backup would take on this computer with the selected options. Existing backups keep the algorithms they were created with.</value>
+    <value>Settings is where the encryption, key derivation, and compression that new backups are created with are selected, along with whether their password is checked against known data breaches and the application language. Existing backups keep the options they were created with. The benchmark estimates how long a backup would take on this computer with the selected options. The sections below explain each option and the cases it is suited to.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Locations</value>
@@ -238,13 +238,13 @@
     <value>Compression</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protects the contents and the names of the files. Both options use 256-bit keys and authenticated encryption, which also detects any modification of the data, and neither has a known practical attack. They differ in speed, which depends on the processor.</value>
+    <value>Encryption protects the contents and the names of the files. Both options use 256-bit keys and authenticated encryption, which hides the data and also detects any modification of it. Neither has known practical attacks; they differ in speed, which depends on the processor.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Derives the encryption key from the password. The calculation is deliberately costly, so that every attempt to guess the password takes time and memory; it runs once per operation and adds a few seconds at most. It does not make up for a short or reused password.</value>
+    <value>Key derivation obtains the encryption keys from the password. The calculation is costly on purpose, so every attempt to guess the password takes time and memory. It runs once per operation and adds a few seconds at most. It does not make up for a short or reused password.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Reduces the size of the data with Zstandard before it is encrypted. The option sets the balance between the space a backup takes up and the time needed to create and restore it. Repeated data is stored only once with any of the options.</value>
+    <value>Compression reduces the size of the data with Zstandard before it is encrypted. The selected option sets the balance between the space a backup takes up and the time needed to create and restore it. Deduplication is separate: repeated data is stored only once with any of the options.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>None</value>
@@ -253,7 +253,7 @@
     <value>No compression: the fastest option, with no space saved. Suited to content that is already compressed, such as photos, video, or music.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Data is encrypted without being compressed. It is the option that needs the least processor time to create and to restore a backup, which takes up about as much space as the source files.</value>
+    <value>The data is encrypted without being compressed. It is the option that needs the least processor time to create and restore a backup, which takes up about as much space as the source files.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Password</value>
@@ -373,7 +373,7 @@
     <value>AEGIS-256</value>
   </data>
   <data name="Aegis256Description" xml:space="preserve">
-    <value>Authenticated cipher built on the AES round function. With the AES instructions that almost every current processor includes, it is the faster of the two ciphers. Without them it runs in software: it is slower and is not protected against timing side-channel attacks.</value>
+    <value>Authenticated cipher built on the AES round function. It uses the AES instructions that almost all current processors include, and with them it is the faster of the two ciphers. On a processor without those instructions it runs in software: it is slower and is not protected against timing side-channel attacks.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
     <value>The faster cipher on processors with AES instructions. Suited to backups that are only used on computers that have them.</value>
@@ -382,7 +382,7 @@
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>Variant of ChaCha20-Poly1305, the cipher standardized in RFC 8439 and used in TLS 1.3 and WireGuard. It runs in constant time without relying on special processor instructions, so it is fast and protected against timing attacks on any computer. On processors with AES instructions it is slower than AEGIS-256.</value>
+    <value>Authenticated cipher that combines the XChaCha20 stream cipher with the Poly1305 authenticator; it is the extended-nonce variant of ChaCha20-Poly1305, which RFC 8439 specifies. It runs in constant time without relying on special processor instructions, so its speed is consistent and it is protected against timing attacks on any computer. On processors with AES instructions it is slower than AEGIS-256.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
     <value>Fast on any processor, with or without AES instructions. Suited to older or low-power computers, or when it is not known which computers the backup will be used on.</value>
@@ -391,7 +391,7 @@
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>Variant of Argon2, the winning algorithm of the Password Hashing Competition, specified in RFC 9106. New backups use it with 256 MB of memory and 4 passes, and every attempt to guess the password has that same cost, which limits large-scale attacks with graphics cards or specialized hardware. A computer needs 256 MB of free memory to open a backup. It is the only key derivation function available in this version.</value>
+    <value>Variant of Argon2, the winning algorithm of the Password Hashing Competition, specified in RFC 9106. New backups use it with 256 MB of memory and 4 passes. Every attempt to guess the password has that same cost, which limits large-scale attacks with graphics cards or specialized hardware. A computer needs 256 MB of free memory to open a backup. It is the only key derivation function available in this version.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
     <value>Requires 256 MB of memory for every attempt to guess the password, which makes attacks with graphics cards and specialized hardware costly.</value>
@@ -403,7 +403,7 @@
     <value>Compresses all data: the slowest option and the smallest backup. Suited to cases where space on the destination is the priority.</value>
   </data>
   <data name="FullCompressionDescription" xml:space="preserve">
-    <value>Compresses all data, including files in formats that are already compressed. The backup is slightly smaller than with Automatic and takes longer to create and to restore.</value>
+    <value>All the data is compressed, including files in formats that are already compressed. The backup takes up slightly less space than with the Automatic option and takes longer to create and restore.</value>
   </data>
   <data name="AutomaticCompressionName" xml:space="preserve">
     <value>Automatic</value>
@@ -412,7 +412,7 @@
     <value>Compresses all data except files in formats that are already compressed. Suited to mixed content, such as documents alongside photos, video, or music.</value>
   </data>
   <data name="AutomaticCompressionDescription" xml:space="preserve">
-    <value>The file extension decides: files in formats that are already compressed (images, video, audio, archives, and Office documents) are stored without compression, and all other files are compressed. The backup is almost as small as with Full and takes less time to create and to restore.</value>
+    <value>The extension of each file decides whether it is compressed: files in formats that are already compressed (images, video, audio, compressed archives, and office documents) are stored uncompressed, and the rest are compressed. The backup takes up almost the same space as with the Full option and takes less time to create and restore.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
     <value>Select the source folder.</value>
@@ -612,6 +612,24 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copy password (cleared from the clipboard after 30 seconds)</value>
   </data>
+  <data name="DeduplicationSection" xml:space="preserve">
+    <value>Deduplication</value>
+  </data>
+  <data name="DeduplicationIntro" xml:space="preserve">
+    <value>Deduplication stores repeated data only once. Every file is split into chunks, every chunk is identified by a hash of its contents, and a chunk the backup already holds is not written again. It is always applied, with no option to configure, across all the files of a backup and on every update: duplicate files take up the space of one, and only the new chunks of a modified file are stored.</value>
+  </data>
+  <data name="ChunkingName" xml:space="preserve">
+    <value>Chunking: FastCDC</value>
+  </data>
+  <data name="ChunkingDescription" xml:space="preserve">
+    <value>The FastCDC algorithm sets the boundaries of each chunk from the contents rather than at fixed positions. A rolling hash runs over the data and marks a cut where its value meets a condition, so the same data produces the same chunks even when its position in the file changes. That is why inserting or deleting data in the middle of a file changes only the chunks near the modification, and the rest is recognized as already stored. Chunks measure between 256 KB and 4 MB, with a target size of 1 MB; a file smaller than 256 KB forms a single chunk.</value>
+  </data>
+  <data name="ChunkHashName" xml:space="preserve">
+    <value>Chunk hashing: keyed BLAKE2b-256</value>
+  </data>
+  <data name="ChunkHashDescription" xml:space="preserve">
+    <value>Every chunk is identified by its 256-bit BLAKE2b hash, computed over the contents before they are compressed and encrypted, with a key derived from the password. Two chunks with the same contents have the same hash, which is how a chunk already stored is detected; with 256 bits, two different contents sharing a hash is not possible in practice. Because the hash depends on a key, the hashes are meaningful only inside their backup: they match neither those of another backup nor those anyone without the password could compute, so deduplication does not extend from one backup to another. The hashes are stored encrypted in the manifest, and each chunk is checked against its hash when a backup is restored or verified.</value>
+  </data>
   <data name="BreachCheckSection" xml:space="preserve">
     <value>Breached passwords</value>
   </data>
@@ -619,7 +637,7 @@
     <value>Prevents backups from being created with a password that appears in known data breaches, which are the first passwords an attack tries. Needs an internet connection; turned off, nothing is sent outside the computer.</value>
   </data>
   <data name="BreachCheckDescription" xml:space="preserve">
-    <value>Before a backup is created, Have I Been Pwned is queried to find out whether its password appears in known data breaches. The query uses k-anonymity: only the first five characters of the SHA-1 hash of the password are sent, the service returns the hashes that start the same way, and the comparison is made on this computer, so neither the password nor its full hash leaves it. A breached password is not accepted. If the service does not respond, because there is no internet connection or it is unavailable, a prompt asks whether to create the backup without the check. Turning the check off avoids any external query, which suits computers without an internet connection. Updating, restoring, and verifying a backup do not query the service.</value>
+    <value>Before a backup is created, the Have I Been Pwned service is asked whether its password appears in known data breaches. The query uses k-anonymity: only the first five characters of the SHA-1 hash of the password are sent, the service returns the hashes that start the same way, and the comparison is made on this computer, so neither the password nor its full hash leaves it. A password that appears in a breach is not accepted. If the service does not respond, because there is no internet connection or it is unavailable, a prompt asks whether to create the backup without the check. With the check turned off no external query is made, which suits computers without an internet connection. Updating, restoring, and verifying a backup never query the service.</value>
   </data>
   <data name="BreachCheckLabel" xml:space="preserve">
     <value>Check the password of new backups against Have I Been Pwned</value>

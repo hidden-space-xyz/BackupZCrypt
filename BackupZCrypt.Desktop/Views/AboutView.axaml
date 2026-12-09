@@ -35,6 +35,19 @@
       <Setter Property="Margin" Value="0,14,0,0" />
     </Style>
 
+    <Style Selector="Border.topic">
+      <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,14,0,0" />
+    </Style>
+
+    <Style Selector="TextBlock.topicName">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+    </Style>
+
     <Style Selector="Grid.guideItem PathIcon">
       <Setter Property="Width" Value="15" />
       <Setter Property="Height" Value="15" />
@@ -126,6 +139,27 @@
             <ItemsControl Classes="algorithms"
                           ItemsSource="{Binding CompressionAlgorithms}"
                           ItemTemplate="{StaticResource AlgorithmTemplate}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.DeduplicationSection}" />
+          <StackPanel Grid.Column="1" Spacing="14">
+            <TextBlock Classes="body" Text="{x:Static res:Strings.DeduplicationIntro}" />
+            <Border Classes="topic">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkingName}" />
+                <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkingDescription}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="topic">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="topicName" Text="{x:Static res:Strings.ChunkHashName}" />
+                <TextBlock Classes="body" Text="{x:Static res:Strings.ChunkHashDescription}" />
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Grid>
       </Border>

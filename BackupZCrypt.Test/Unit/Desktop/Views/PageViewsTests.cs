@@ -115,6 +115,36 @@ public sealed class PageViewsTests
         });
     }
 
+    [Fact]
+    internal Task AboutView_DescribesDeduplicationWithItsChunkingAndHashing()
+    {
+        return HeadlessUi.RunAsync(() =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var window = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
+
+            try
+            {
+                var inHelp = TextsShownIn(window);
+
+                Assert.Multiple(
+                    () => Assert.Contains(Strings.DeduplicationSection, inHelp),
+                    () => Assert.Contains(Strings.DeduplicationIntro, inHelp),
+                    () => Assert.Contains(Strings.ChunkingName, inHelp),
+                    () => Assert.Contains(Strings.ChunkingDescription, inHelp),
+                    () => Assert.Contains(Strings.ChunkHashName, inHelp),
+                    () => Assert.Contains(Strings.ChunkHashDescription, inHelp)
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
     [Theory]
     [InlineData(typeof(CreateBackupViewModel), 2)]
     [InlineData(typeof(UpdateBackupViewModel), 1)]

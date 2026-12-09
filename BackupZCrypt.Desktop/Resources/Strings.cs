@@ -382,6 +382,36 @@ internal static class Strings
     public static string CopyPasswordTooltip => Get();
 
     /// <summary>
+    /// Gets the heading of the help section about deduplication.
+    /// </summary>
+    public static string DeduplicationSection => Get();
+
+    /// <summary>
+    /// Gets the introduction of the help section about deduplication: what it stores once and when it applies.
+    /// </summary>
+    public static string DeduplicationIntro => Get();
+
+    /// <summary>
+    /// Gets the title of the help entry about how files are split into chunks.
+    /// </summary>
+    public static string ChunkingName => Get();
+
+    /// <summary>
+    /// Gets the text of the help entry about content-defined chunking and the chunk sizes.
+    /// </summary>
+    public static string ChunkingDescription => Get();
+
+    /// <summary>
+    /// Gets the title of the help entry about the hash that identifies a chunk.
+    /// </summary>
+    public static string ChunkHashName => Get();
+
+    /// <summary>
+    /// Gets the text of the help entry about the keyed hash that identifies a chunk.
+    /// </summary>
+    public static string ChunkHashDescription => Get();
+
+    /// <summary>
     /// Gets the heading of the settings section that turns the password breach check on or off.
     /// </summary>
     public static string BreachCheckSection => Get();
