@@ -225,9 +225,8 @@ internal static class Strings
     public static string EncryptionIntro => Get();
 
     /// <summary>
-    /// Gets the explanation of what key derivation does, what to weigh when choosing an option, and how
-    /// HKDF-SHA256 splits the derived key into the keys for chunks, the manifest, and chunk hashes, shown
-    /// above the key-derivation algorithms on the help page.
+    /// Gets the explanation of the two steps of key derivation and what to weigh when choosing the
+    /// password-based function, shown above the key-derivation algorithms on the help page.
     /// </summary>
     public static string KeyDerivationIntro => Get();
 
@@ -646,6 +645,21 @@ internal static class Strings
     /// Gets the Scrypt short summary.
     /// </summary>
     public static string ScryptSummary => Get();
+
+    /// <summary>
+    /// Gets the HKDF-SHA256 display name.
+    /// </summary>
+    public static string HkdfSha256DisplayName => Get();
+
+    /// <summary>
+    /// Gets the HKDF-SHA256 short summary, shown on the help page only because it is not an option.
+    /// </summary>
+    public static string HkdfSha256Summary => Get();
+
+    /// <summary>
+    /// Gets the HKDF-SHA256 description, which sets it apart from the password-based functions.
+    /// </summary>
+    public static string HkdfSha256Description => Get();
 
     /// <summary>
     /// Gets the display name for the "full compression" option, which compresses every chunk.

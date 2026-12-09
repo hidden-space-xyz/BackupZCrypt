@@ -40,6 +40,11 @@ internal sealed class AboutViewModel : ViewModelBase
                 AlgorithmMetadataProvider.GetSummary(id),
                 AlgorithmMetadataProvider.GetDescription(id)
             )),
+            new AlgorithmInfo(
+                Strings.HkdfSha256DisplayName,
+                Strings.HkdfSha256Summary,
+                Strings.HkdfSha256Description
+            ),
         ];
 
         CompressionAlgorithms =
@@ -62,7 +67,9 @@ internal sealed class AboutViewModel : ViewModelBase
     public ObservableCollection<AlgorithmInfo> EncryptionAlgorithms { get; }
 
     /// <summary>
-    /// Gets the available key-derivation algorithms with their descriptions.
+    /// Gets the key-derivation algorithms with their descriptions: the password-based functions a new
+    /// archive can be written with, in catalog order, followed by HKDF-SHA256, which every archive uses
+    /// to split the master key and which is therefore not an option on the settings page.
     /// </summary>
     public ObservableCollection<AlgorithmInfo> KeyDerivationAlgorithms { get; }
 

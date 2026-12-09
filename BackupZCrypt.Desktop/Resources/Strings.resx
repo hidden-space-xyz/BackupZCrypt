@@ -241,7 +241,7 @@
     <value>Encryption turns the contents and the names of the files into unreadable data for anyone without the password, and detects any alteration of the backup, whether accidental or deliberate. Both options offer very strong protection, with no known practical attacks: they use 256-bit keys, with so many possible combinations that trying them all is not feasible. When choosing, what matters is the processor of the computers the backup will be used on.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Key derivation turns the password into the keys that encrypt the backup. It is a deliberately slow, memory-intensive calculation: it runs only once per operation and adds just a few seconds, but anyone trying to guess the password by testing combinations has to pay that same cost on every attempt. It strengthens the protection of the password, but it does not replace a long password that is not used anywhere else. Both options offer very strong protection; when choosing, what matters is whether the backup will be used only on personal computers or also on computers shared by several users. Each backup also has its own random value, so the same password produces different keys in each backup. HKDF-SHA256 then splits the resulting key into three independent keys, each dedicated to a single task: encrypting the data chunks, encrypting the list of files in the backup, and identifying chunks for deduplication.</value>
+    <value>Key derivation obtains the keys that encrypt the backup from the password, in two steps. First, Argon2id or Scrypt, depending on the option chosen, turn the password and a random value unique to each backup into a master key, with a deliberately slow calculation that makes guessing the password very costly. Then HKDF-SHA256 derives an independent key for each task from that master key. Both options for the first step offer very strong protection; when choosing, what matters is whether the backup will be used only on personal computers or also on computers shared by several users.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
     <value>Compression reduces the size of the data before it is encrypted, using the Zstandard algorithm, which compresses and decompresses very quickly. It never alters the data: on restore, every file comes back identical to the original. Each option strikes a different balance between the space the backup takes up and the time needed to create and restore it, and with any of them repeated data is stored only once.</value>
@@ -413,6 +413,15 @@
   </data>
   <data name="ScryptSummary" xml:space="preserve">
     <value>Demands all of its memory on every attempt, with no shortcut that pays off; suited to personal computers.</value>
+  </data>
+  <data name="HkdfSha256DisplayName" xml:space="preserve">
+    <value>HKDF-SHA256</value>
+  </data>
+  <data name="HkdfSha256Summary" xml:space="preserve">
+    <value>Always applied after Argon2id or Scrypt: it derives an independent key for each task from the master key.</value>
+  </data>
+  <data name="HkdfSha256Description" xml:space="preserve">
+    <value>Argon2id and Scrypt start from the password, which someone could try to guess, so they are deliberately slow. HKDF-SHA256, on the other hand, starts from the master key they produce, which cannot be guessed by testing combinations, so it does not need to be slow and takes an instant to calculate. Its task is to derive three independent keys from the master key, each dedicated to a single use: encrypting the data chunks, encrypting the list of files in the backup, and identifying chunks for deduplication. This way no key is used for two different things, and knowing one does not reveal the others or the master key. It is not an option to choose, which is why it does not appear in Settings.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Full</value>

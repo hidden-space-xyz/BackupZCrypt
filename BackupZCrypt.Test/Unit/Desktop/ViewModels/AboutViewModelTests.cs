@@ -14,12 +14,19 @@ namespace BackupZCrypt.Test.Unit.Desktop.ViewModels;
 
 /// <summary>
 /// Unit tests for the about page. Its three algorithm lists are built by the same three-line
-/// expression repeated per family, so the risks worth locking down are a family described with
-/// another family's metadata, a list reordered away from the catalog's order, and a version
-/// caption that leaks the four-part assembly version.
+/// expression repeated per family, and the key-derivation list then adds HKDF-SHA256, which is not
+/// an option, so the risks worth locking down are a family described with another family's
+/// metadata, a list reordered away from the catalog's order, HKDF-SHA256 missing or out of place,
+/// and a version caption that leaks the four-part assembly version.
 /// </summary>
 public sealed class AboutViewModelTests
 {
+    /// <summary>
+    /// The row the page is expected to show for HKDF-SHA256 at the end of the key-derivation list.
+    /// </summary>
+    private static AlgorithmInfo Hkdf =>
+        new(Strings.HkdfSha256DisplayName, Strings.HkdfSha256Summary, Strings.HkdfSha256Description);
+
     [Fact]
     internal void Constructor_WithTheRegisteredCatalog_DescribesEachFamilyInCatalogOrder()
     {
@@ -35,12 +42,16 @@ public sealed class AboutViewModelTests
             static id => AlgorithmMetadataProvider.GetDescription(id)
         );
 
-        var expectedKeyDerivation = Describe(
-            catalog.KeyDerivationAlgorithms,
-            static id => AlgorithmMetadataProvider.GetName(id),
-            static id => AlgorithmMetadataProvider.GetSummary(id),
-            static id => AlgorithmMetadataProvider.GetDescription(id)
-        );
+        AlgorithmInfo[] expectedKeyDerivation =
+        [
+            .. Describe(
+                catalog.KeyDerivationAlgorithms,
+                static id => AlgorithmMetadataProvider.GetName(id),
+                static id => AlgorithmMetadataProvider.GetSummary(id),
+                static id => AlgorithmMetadataProvider.GetDescription(id)
+            ),
+            Hkdf,
+        ];
 
         var expectedCompression = Describe(
             catalog.CompressionModes,
@@ -78,7 +89,8 @@ public sealed class AboutViewModelTests
                 ),
             () =>
                 Assert.Equal(
-                    catalog.KeyDerivationAlgorithms.Select(static id => AlgorithmMetadataProvider.GetName(id)),
+                    catalog.KeyDerivationAlgorithms.Select(static id => AlgorithmMetadataProvider.GetName(id))
+                        .Append(Strings.HkdfSha256DisplayName),
                     sut.KeyDerivationAlgorithms.Select(static info => info.Name)
                 ),
             () =>
@@ -87,6 +99,15 @@ public sealed class AboutViewModelTests
                     sut.CompressionAlgorithms.Select(static info => info.Name)
                 )
         );
+    }
+
+    [Fact]
+    internal void Constructor_ListsHkdfSha256EvenWhenTheCatalogOffersNoKeyDerivationOption()
+    {
+        AboutViewModel sut = new(AlgorithmCatalogs.Offering([], [], []));
+        AlgorithmInfo[] expected = [Hkdf];
+
+        Assert.Equal(expected, sut.KeyDerivationAlgorithms);
     }
 
     [Fact]

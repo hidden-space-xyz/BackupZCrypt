@@ -241,7 +241,7 @@
     <value>El cifrado convierte el contenido y los nombres de los archivos en datos ilegibles para quien no tenga la contraseña, y detecta cualquier alteración de la copia, accidental o intencionada. Las dos opciones ofrecen una protección muy sólida, sin ataques prácticos conocidos: usan claves de 256 bits, con tantas combinaciones posibles que probarlas todas es inviable. Al elegir, lo que importa es el procesador de los equipos en los que se vaya a usar la copia.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>La derivación de clave transforma la contraseña en las claves que cifran la copia. Es un cálculo lento y exigente en memoria a propósito: se hace una sola vez en cada operación y apenas añade unos segundos, pero quien intente adivinar la contraseña probando combinaciones tiene que pagar ese mismo coste en cada intento. Refuerza la protección de la contraseña, aunque no sustituye a una contraseña larga y que no se use en ningún otro sitio. Las dos opciones ofrecen una protección muy sólida; al elegir, lo que importa es si la copia se va a usar solo en equipos personales o también en equipos que comparten varios usuarios. Cada copia tiene además un valor aleatorio propio, de modo que la misma contraseña produce claves distintas en cada copia. Después, HKDF-SHA256 divide la clave obtenida en tres claves independientes, cada una dedicada a una sola tarea: cifrar los bloques de datos, cifrar la lista de archivos de la copia e identificar los bloques para la deduplicación.</value>
+    <value>La derivación de clave obtiene de la contraseña las claves que cifran la copia, en dos pasos. Primero, Argon2id o Scrypt, según la opción elegida, transforman la contraseña y un valor aleatorio propio de cada copia en una clave maestra, con un cálculo lento a propósito que hace muy costoso intentar adivinar la contraseña. Después, HKDF-SHA256 obtiene de esa clave maestra una clave independiente para cada tarea. Las dos opciones del primer paso ofrecen una protección muy sólida; al elegir, lo que importa es si la copia se va a usar solo en equipos personales o también en equipos que comparten varios usuarios.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
     <value>La compresión reduce el tamaño de los datos antes de cifrarlos, con el algoritmo Zstandard, que comprime y descomprime muy deprisa. Nunca altera los datos: al restaurar, cada archivo se recupera idéntico al original. Cada opción ofrece un equilibrio distinto entre el espacio que ocupa la copia y el tiempo necesario para crearla y restaurarla, y con cualquiera de ellas los datos repetidos se guardan una sola vez.</value>
@@ -413,6 +413,15 @@
   </data>
   <data name="ScryptSummary" xml:space="preserve">
     <value>Obliga a usar toda su memoria en cada intento, sin atajos que compensen; adecuado para equipos personales.</value>
+  </data>
+  <data name="HkdfSha256DisplayName" xml:space="preserve">
+    <value>HKDF-SHA256</value>
+  </data>
+  <data name="HkdfSha256Summary" xml:space="preserve">
+    <value>Se aplica siempre, después de Argon2id o Scrypt: obtiene de la clave maestra una clave independiente para cada tarea.</value>
+  </data>
+  <data name="HkdfSha256Description" xml:space="preserve">
+    <value>Argon2id y Scrypt parten de la contraseña, que alguien podría intentar adivinar, y por eso son lentos a propósito. HKDF-SHA256 parte, en cambio, de la clave maestra que ellos obtienen, que es imposible de adivinar probando combinaciones; por eso no necesita ser lento y se calcula en un instante. Su tarea es obtener de la clave maestra tres claves independientes, cada una dedicada a un solo uso: cifrar los bloques de datos, cifrar la lista de archivos de la copia e identificar los bloques para la deduplicación. Así, ninguna clave se usa para dos cosas distintas, y conocer una no permite deducir las demás ni la clave maestra. No es una opción que se elija, y por eso no aparece en Ajustes.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Completa</value>
