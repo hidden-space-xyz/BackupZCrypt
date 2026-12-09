@@ -20,6 +20,7 @@ public sealed class BackupBenchmarkServiceEstimateTests
         BackupBenchmarkService service = new(
             encryption,
             Substitute.For<ICompressionStrategy>(),
+            Substitute.For<IChunkHashStrategy>(),
             Substitute.For<IChunkingStrategy>(),
             Substitute.For<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
         );

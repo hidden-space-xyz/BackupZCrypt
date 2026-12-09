@@ -409,7 +409,7 @@ public sealed class ChunkedBackupSecurityTests
                             [
                                 chunk with
                                 {
-                                    Hash = Convert.ToBase64String(new byte[SHA256.HashSizeInBytes - 1]),
+                                    Hash = Convert.ToBase64String(new byte[EncryptionConstants.ChunkHashSize - 1]),
                                 },
                             ],
                         },

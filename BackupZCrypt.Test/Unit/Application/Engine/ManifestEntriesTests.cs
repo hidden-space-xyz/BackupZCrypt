@@ -171,7 +171,7 @@ public sealed class ManifestEntriesTests
     internal void DecodeBase64FixedLength_ValueOfTheWrongShape_ThrowsWithTheGivenMessage(string value)
     {
         var exception = Assert.Throws<CryptographicException>(
-            () => ManifestEntries.DecodeBase64FixedLength(value, SHA256.HashSizeInBytes, "Invalid test hash.")
+            () => ManifestEntries.DecodeBase64FixedLength(value, EncryptionConstants.ChunkHashSize, "Invalid test hash.")
         );
 
         Assert.Equal("Invalid test hash.", exception.Message);

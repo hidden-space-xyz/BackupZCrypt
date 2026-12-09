@@ -5,6 +5,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 using BackupZCrypt.Test.Common;
 using BackupZCrypt.Test.Tools;
 
@@ -57,6 +58,17 @@ public sealed class ChunkSealerTests : IDisposable
     private readonly List<IEncryptionKey> ownedKeys = [];
 
     /// <summary>
+    /// The random chunk hash key the sealers in these tests hash chunks under, disposed of once the
+    /// test ends.
+    /// </summary>
+    private readonly IChunkHashKey hashKey = TestKeys.RandomChunkHashKey();
+
+    /// <summary>
+    /// The chunk hash strategy the sealers in these tests hash chunks with.
+    /// </summary>
+    private readonly Blake2bChunkHashStrategy hashStrategy = new();
+
+    /// <summary>
     /// Gets both storage modes, so every round-trip case runs with and without compression.
     /// </summary>
     public static TheoryData<bool> CompressionModes => new(false, true);
@@ -70,6 +82,65 @@ public sealed class ChunkSealerTests : IDisposable
         {
             key.Dispose();
         }
+
+        this.hashKey.Dispose();
+    }
+
+    [Fact]
+    internal void Hash_IsTheKeyedBlake2b256OfTheChunkUnderTheHashKey()
+    {
+        var rawKey = CreateFixedKey(0x40);
+        var chunk = OnDiskFormatFixtures.GoldenChunkContent;
+        using var hashKey = TestKeys.ImportChunkHashKey(rawKey);
+        ChunkSealer sealer = new(
+            this.CreateRandomKey(),
+            new Aegis256EncryptionStrategy(),
+            new ZstdCompressionStrategy(),
+            hashKey,
+            this.hashStrategy
+        );
+
+        using var oracleKey = NSec.Cryptography.Key.Import(
+            NSec.Cryptography.MacAlgorithm.Blake2b_256,
+            rawKey,
+            NSec.Cryptography.KeyBlobFormat.RawSymmetricKey
+        );
+
+        Assert.Equal(NSec.Cryptography.MacAlgorithm.Blake2b_256.Mac(oracleKey, chunk), sealer.Hash(chunk));
+    }
+
+    [Theory]
+    [MemberData(nameof(CompressionModes))]
+    internal void Open_ChunkHashedUnderAnotherHashKey_IsRejected(bool compressed)
+    {
+        var encryptionKey = this.CreateRandomKey();
+        using var otherHashKey = TestKeys.RandomChunkHashKey();
+        ChunkSealer writer = new(
+            encryptionKey,
+            new Aegis256EncryptionStrategy(),
+            new ZstdCompressionStrategy(),
+            otherHashKey,
+            this.hashStrategy
+        );
+        ChunkSealer reader = new(
+            encryptionKey,
+            new Aegis256EncryptionStrategy(),
+            new ZstdCompressionStrategy(),
+            this.hashKey,
+            this.hashStrategy
+        );
+        var chunk = CreateSample();
+        var chunkHash = writer.Hash(chunk);
+        var stored = Seal(writer, chunk, chunkHash, compressed);
+
+        var exception = Assert.Throws<CryptographicException>(
+            () => reader.Open(stored, chunkHash, chunk.Length, compressed)
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal("Chunk hash does not match the manifest.", exception.Message),
+            () => Assert.NotEqual(chunkHash, reader.Hash(chunk))
+        );
     }
 
     [Fact]
@@ -77,9 +148,9 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var key = CreateFixedKey(0x10);
         var chunk = OnDiskFormatFixtures.GoldenChunkContent;
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         using var sealerKey = TestKeys.Import(EncryptionAlgorithm.Aegis256, key);
-        ChunkSealer sealer = new(sealerKey, new Aegis256EncryptionStrategy(), new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(sealerKey, new Aegis256EncryptionStrategy(), new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
 
         var stored = Seal(sealer, chunk, chunkHash, false);
 
@@ -109,7 +180,7 @@ public sealed class ChunkSealerTests : IDisposable
             ? new Aegis256EncryptionStrategy()
             : new XChaCha20Poly1305EncryptionStrategy();
         using var key = TestKeys.Random(algorithm);
-        ChunkSealer sealer = new(key, encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(key, encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
         var overhead = ChunkCrypto.GetSealOverhead(algorithm);
 
         Assert.Multiple(
@@ -127,7 +198,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
 
         var stored = Seal(sealer, chunk, chunkHash, compressed);
 
@@ -141,7 +212,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var otherHash = SHA256.HashData([1, 2, 3]);
+        var otherHash = this.HashOf([1, 2, 3]);
         var stored = Seal(sealer, chunk, otherHash, compressed);
 
         var exception = Assert.Throws<CryptographicException>(
@@ -157,7 +228,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, compressed);
 
         using var resealedBuffer = sealer.Reseal(stored, chunkHash);
@@ -175,9 +246,9 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Reseal_TamperedChunk_FailsAuthenticationWithoutSealingAgain()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, false);
         stored[^1] ^= 0x01;
 
@@ -193,9 +264,9 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Reseal_StoredChunkShorterThanANonceAndATag_IsRefusedBeforeDecrypting()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
 
-        _ = Assert.Throws<CryptographicException>(() => sealer.Reseal(new byte[SealOverhead - 1], SHA256.HashData([1])));
+        _ = Assert.Throws<CryptographicException>(() => sealer.Reseal(new byte[SealOverhead - 1], this.HashOf([1])));
 
         Assert.Equal(0, encryption.Decryptions);
     }
@@ -206,7 +277,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
 
         var first = Seal(sealer, chunk, chunkHash, compressed);
         var second = Seal(sealer, chunk, chunkHash, compressed);
@@ -222,9 +293,9 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var key = this.CreateRandomKey();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
-        ChunkSealer before = new(key, new Aegis256EncryptionStrategy(), new FixedCompression([1, 2, 3, 4]));
-        ChunkSealer after = new(key, new Aegis256EncryptionStrategy(), new FixedCompression([4, 3, 2, 1]));
+        var chunkHash = this.HashOf(chunk);
+        ChunkSealer before = new(key, new Aegis256EncryptionStrategy(), new FixedCompression([1, 2, 3, 4]), this.hashKey, this.hashStrategy);
+        ChunkSealer after = new(key, new Aegis256EncryptionStrategy(), new FixedCompression([4, 3, 2, 1]), this.hashKey, this.hashStrategy);
 
         var first = Seal(before, chunk, chunkHash, true);
         var second = Seal(after, chunk, chunkHash, true);
@@ -238,7 +309,7 @@ public sealed class ChunkSealerTests : IDisposable
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
 
-        var stored = Seal(sealer, chunk, SHA256.HashData(chunk), false);
+        var stored = Seal(sealer, chunk, this.HashOf(chunk), false);
 
         Assert.Equal(chunk.Length + SealOverhead, stored.Length);
         Assert.Equal(stored.Length, sealer.MaximumStoredSize(chunk.Length, false));
@@ -250,7 +321,7 @@ public sealed class ChunkSealerTests : IDisposable
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
 
-        var stored = Seal(sealer, chunk, SHA256.HashData(chunk), true);
+        var stored = Seal(sealer, chunk, this.HashOf(chunk), true);
 
         Assert.True(stored.Length < chunk.Length);
         Assert.Equal(MaximumStoredChunkSize, sealer.MaximumStoredSize(chunk.Length, true));
@@ -262,7 +333,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, compressed);
         stored[stored.Length / 2] ^= 0x01;
 
@@ -275,8 +346,8 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var stored = Seal(sealer, chunk, SHA256.HashData(chunk), compressed);
-        var otherHash = SHA256.HashData([1, 2, 3]);
+        var stored = Seal(sealer, chunk, this.HashOf(chunk), compressed);
+        var otherHash = this.HashOf([1, 2, 3]);
 
         _ = Assert.ThrowsAny<CryptographicException>(() => sealer.Open(stored, otherHash, chunk.Length, compressed));
     }
@@ -287,7 +358,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, compressed);
 
         _ = Assert.Throws<CryptographicException>(() => sealer.Open(stored, chunkHash, chunk.Length + 1, compressed));
@@ -297,9 +368,9 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Open_Uncompressed_DeclaredSizeSmallerThanThePlaintext_IsRejectedBeforeDecrypting()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, false);
 
         var exception = Assert.Throws<CryptographicException>(
@@ -317,7 +388,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, true);
 
         _ = Assert.Throws<InvalidDataException>(() => sealer.Open(stored, chunkHash, chunk.Length - 1, true));
@@ -359,11 +430,13 @@ public sealed class ChunkSealerTests : IDisposable
         ChunkSealer sealer = new(
             this.CreateRandomKey(),
             new Aegis256EncryptionStrategy(),
-            new FixedCompression(new byte[LargestSealableCompressedSize])
+            new FixedCompression(new byte[LargestSealableCompressedSize]),
+            this.hashKey,
+            this.hashStrategy
         );
         var chunk = CreateSample();
 
-        var stored = Seal(sealer, chunk, SHA256.HashData(chunk), true);
+        var stored = Seal(sealer, chunk, this.HashOf(chunk), true);
 
         Assert.Equal(MaximumStoredChunkSize, stored.Length);
         Assert.True(sealer.IsPlausibleStoredSize(stored.Length, chunk.Length, true));
@@ -375,21 +448,23 @@ public sealed class ChunkSealerTests : IDisposable
         ChunkSealer sealer = new(
             this.CreateRandomKey(),
             new Aegis256EncryptionStrategy(),
-            new FixedCompression(new byte[LargestSealableCompressedSize + 1])
+            new FixedCompression(new byte[LargestSealableCompressedSize + 1]),
+            this.hashKey,
+            this.hashStrategy
         );
         var chunk = CreateSample();
 
-        _ = Assert.Throws<InvalidDataException>(() => Seal(sealer, chunk, SHA256.HashData(chunk), true));
+        _ = Assert.Throws<InvalidDataException>(() => Seal(sealer, chunk, this.HashOf(chunk), true));
     }
 
     [Fact]
     internal void Seal_Compressed_EncryptsExactlyTheCompressorsOutput()
     {
         byte[] compressedBytes = [9, 8, 7, 6, 5, 4, 3, 2, 1];
-        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), new FixedCompression(compressedBytes));
+        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), new FixedCompression(compressedBytes), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
 
-        var stored = Seal(sealer, chunk, SHA256.HashData(chunk), true);
+        var stored = Seal(sealer, chunk, this.HashOf(chunk), true);
 
         Assert.Equal(compressedBytes.Length + SealOverhead, stored.Length);
     }
@@ -398,9 +473,9 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Seal_BindsTheChunkHashAsAssociatedDataUnderTheNonceItStores()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
 
         var stored = Seal(sealer, chunk, chunkHash, false);
 
@@ -413,10 +488,10 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Open_StoredChunkShorterThanANonceAndATag_IsRefusedBeforeDecrypting()
     {
         RecordingEncryption encryption = new();
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
 
         _ = Assert.Throws<CryptographicException>(
-            () => sealer.Open(new byte[SealOverhead - 1], SHA256.HashData([1]), 1, false)
+            () => sealer.Open(new byte[SealOverhead - 1], this.HashOf([1]), 1, false)
         );
 
         Assert.Equal(0, encryption.Decryptions);
@@ -425,10 +500,10 @@ public sealed class ChunkSealerTests : IDisposable
     [Fact]
     internal void Seal_CompressionThatFails_PropagatesItsError()
     {
-        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), new FailingCompression());
+        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), new FailingCompression(), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
 
-        var exception = Assert.Throws<InvalidDataException>(() => Seal(sealer, chunk, SHA256.HashData(chunk), true));
+        var exception = Assert.Throws<InvalidDataException>(() => Seal(sealer, chunk, this.HashOf(chunk), true));
 
         Assert.Equal("compressor failed", exception.Message);
     }
@@ -437,20 +512,20 @@ public sealed class ChunkSealerTests : IDisposable
     internal void Seal_EncryptionThatFails_PropagatesItsError()
     {
         RecordingEncryption encryption = new() { FailEncryption = true };
-        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy());
+        ChunkSealer sealer = new(this.CreateRandomKey(), encryption, new ZstdCompressionStrategy(), this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
 
-        _ = Assert.Throws<CryptographicException>(() => Seal(sealer, chunk, SHA256.HashData(chunk), false));
+        _ = Assert.Throws<CryptographicException>(() => Seal(sealer, chunk, this.HashOf(chunk), false));
     }
 
     [Fact]
     internal void Seal_Never_StoresThePlaintextWithoutCallingTheCompressor()
     {
         FixedCompression compression = new([1]);
-        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), compression);
+        ChunkSealer sealer = new(this.CreateRandomKey(), new Aegis256EncryptionStrategy(), compression, this.hashKey, this.hashStrategy);
         var chunk = CreateSample();
 
-        var (stored, compressed) = sealer.Seal(chunk, SHA256.HashData(chunk), ChunkCompression.Never);
+        var (stored, compressed) = sealer.Seal(chunk, this.HashOf(chunk), ChunkCompression.Never);
 
         using (stored)
         {
@@ -467,7 +542,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateIncompressibleSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
 
         var (storedBuffer, compressed) = sealer.Seal(chunk, chunkHash, ChunkCompression.Always);
         var stored = storedBuffer.Span.ToArray();
@@ -486,7 +561,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         var sealer = this.CreateSealer();
         var chunk = CreateSample();
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = this.HashOf(chunk);
         var stored = Seal(sealer, chunk, chunkHash, compressed);
 
         _ = Assert.ThrowsAny<Exception>(() => sealer.Open(stored, chunkHash, chunk.Length, !compressed));
@@ -497,7 +572,7 @@ public sealed class ChunkSealerTests : IDisposable
     /// </summary>
     /// <param name="sealer">The sealer the chunk was sealed with.</param>
     /// <param name="stored">The stored bytes of the chunk.</param>
-    /// <param name="chunkHash">The content hash of the chunk.</param>
+    /// <param name="chunkHash">The keyed hash of the chunk.</param>
     /// <param name="chunkSize">The plaintext length of the chunk.</param>
     /// <param name="compressed">Whether the chunk is stored compressed.</param>
     /// <returns>The plaintext.</returns>
@@ -514,7 +589,7 @@ public sealed class ChunkSealerTests : IDisposable
     /// </summary>
     /// <param name="sealer">The sealer under test.</param>
     /// <param name="chunk">The plaintext of the chunk.</param>
-    /// <param name="chunkHash">The content hash the chunk is sealed under.</param>
+    /// <param name="chunkHash">The keyed hash the chunk is sealed under.</param>
     /// <param name="compressed">Whether the chunk is compressed before it is encrypted.</param>
     /// <returns>The stored bytes.</returns>
     private static byte[] Seal(ChunkSealer sealer, byte[] chunk, byte[] chunkHash, bool compressed)
@@ -543,8 +618,22 @@ public sealed class ChunkSealerTests : IDisposable
         return new ChunkSealer(
             this.CreateRandomKey(),
             new Aegis256EncryptionStrategy(),
-            new ZstdCompressionStrategy()
+            new ZstdCompressionStrategy(),
+            this.hashKey,
+            this.hashStrategy
         );
+    }
+
+    /// <summary>
+    /// Computes the keyed hash of a chunk under the hash key the sealers in these tests share.
+    /// </summary>
+    /// <param name="chunk">The plaintext of the chunk.</param>
+    /// <returns>The hash.</returns>
+    private byte[] HashOf(byte[] chunk)
+    {
+        var hash = new byte[EncryptionConstants.ChunkHashSize];
+        this.hashStrategy.ComputeHash(chunk, this.hashKey, hash);
+        return hash;
     }
 
     /// <summary>

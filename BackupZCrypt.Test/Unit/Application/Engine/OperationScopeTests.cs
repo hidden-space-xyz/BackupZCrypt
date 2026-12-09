@@ -221,7 +221,11 @@ public sealed class OperationScopeTests
     private static (List<RecordingEncryptionKey> SubKeys, ArchiveKeys Keys) RecordedKeys()
     {
         RecordingKeyExpansionStrategy expansion = new();
-        var keys = ArchiveKeys.FromMasterKey(new byte[EncryptionConstants.KeySize / 8], expansion);
+        var keys = ArchiveKeys.FromMasterKey(
+            new byte[EncryptionConstants.KeySize / 8],
+            expansion,
+            new RecordingChunkHashStrategy()
+        );
         return ([.. expansion.Expansions.Select(static expanded => expanded.Key)], keys);
     }
 }

@@ -43,6 +43,13 @@ public static class OnDiskFormatFixtures
     ];
 
     /// <summary>
+    /// The HKDF context label that binds the chunk hash sub-key to its purpose, the same whatever
+    /// cipher the archive is encrypted with. It is part of the on-disk format: changing it makes the
+    /// chunk hashes every existing archive records impossible to reproduce.
+    /// </summary>
+    public const string ChunkHashSubKeyLabel = "BackupZCrypt/v1/blake2b-256/chunk-hash";
+
+    /// <summary>
     /// The algorithm combinations covered by a committed fixture archive: AEGIS-256 plus Argon2id with
     /// no compression, XChaCha20-Poly1305 plus Argon2id with full compression, and AEGIS-256 plus
     /// Argon2id with automatic compression.
@@ -119,13 +126,28 @@ public static class OnDiskFormatFixtures
         "a121eae908227a8e0002d92bd39fbe7cf2b8e1fe4320cffc39e63710f8565a22";
 
     /// <summary>
+    /// The chunk hash sub-key expanded from <see cref="GoldenArgon2idMasterKeyHex"/> under
+    /// <see cref="ChunkHashSubKeyLabel"/>, which the golden chunk hash is computed under.
+    /// </summary>
+    public const string GoldenChunkHashKeyHex =
+        "df6417a8fc21109049b8321738a15c204b0620cb8472baba429beb43b5ef43d9";
+
+    /// <summary>
+    /// The keyed BLAKE2b-256 hash of <see cref="GoldenChunkContent"/> under
+    /// <see cref="GoldenChunkHashKeyHex"/>: the hash a manifest records for the golden chunk, and the
+    /// associated data its stored bytes are authenticated against.
+    /// </summary>
+    public const string GoldenChunkHashHex =
+        "93fed79961382903adf52e316465967994a84012d0313732cbc7b92d049dbb8b";
+
+    /// <summary>
     /// The golden chunk as AEGIS-256 stores it: the cipher's <see cref="GoldenChunkNonce"/> followed by
     /// <see cref="GoldenChunkContent"/> encrypted under <see cref="GoldenAegis256ChunkEncryptionKeyHex"/>
-    /// and authenticated against its content hash. It pins the cipher's stored chunk layout: where the
-    /// nonce sits, how long the nonce and the tag are, and what the associated data is.
+    /// and authenticated against <see cref="GoldenChunkHashHex"/>. It pins the cipher's stored chunk
+    /// layout: where the nonce sits, how long the nonce and the tag are, and what the associated data is.
     /// </summary>
     public const string GoldenAegis256StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf30deadc1f7951d5ab6603c022aa122eab058ddb082b855af11708a2277562ed20860ae1e52c5dae3e26585fa500fccbf4a34be218a7f853cc9";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfd5648c44ccc9700eeac8d7a345d0794ba77a6b16c73e3d58509efea13424a1e66ac46207dfebbdb32628cfa39424c145852e4cec7866c07348";
 
     /// <summary>
     /// The golden chunk as XChaCha20-Poly1305 stores it under
@@ -133,7 +155,7 @@ public static class OnDiskFormatFixtures
     /// <see cref="GoldenAegis256StoredChunkHex"/>.
     /// </summary>
     public const string GoldenXChaCha20Poly1305StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7d0b760d2f3eed9998c489a8552e3648c1210a278ff32509855c64061a1d397204b9ac808dbd2e24686";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7d0b760d2f3eed9998c489a8552e3648c1210a278ff32509855bb1eb8410ea29d3339023aad9695d31d";
 
     /// <summary>
     /// Gets the golden chunk encryption sub-key of a cipher.
@@ -150,7 +172,7 @@ public static class OnDiskFormatFixtures
         };
 
     /// <summary>
-    /// The fixed chunk payload the golden chunk hash, name, and stored bytes are computed over.
+    /// The fixed chunk payload the golden chunk hash and stored bytes are computed over.
     /// </summary>
     public static byte[] GoldenChunkContent => "BackupZCrypt golden chunk"u8.ToArray();
 

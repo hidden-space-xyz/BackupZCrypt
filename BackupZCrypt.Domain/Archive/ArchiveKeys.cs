@@ -6,16 +6,16 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// The key schedule of an archive: the purpose-bound sub-keys expanded for chunk encryption and the
-/// manifest from the master key derived from the password, the master salt, and the key derivation
-/// cost parameters. Disposing the set wipes every key it holds.
+/// The key schedule of an archive: the purpose-bound sub-keys expanded for chunk encryption, the
+/// manifest, and chunk hashing from the master key derived from the password, the master salt, and
+/// the key derivation cost parameters. Disposing the set wipes every key it holds.
 /// </summary>
 /// <remarks>
 /// Every archive is keyed this way, so the sub-key labels, the HKDF-Expand over SHA-256 they are
 /// expanded with, and the password normalization are part of the format and are pinned by the
 /// committed format fixtures. The master key only lives on the stack while the sub-keys are
-/// expanded from it, and the sub-keys are created by the archive's cipher, which keeps their bytes
-/// out of reach of the rest of the application.
+/// expanded from it, and the sub-keys are created by the archive's cipher and by the chunk hash
+/// strategy, which keep their bytes out of reach of the rest of the application.
 /// </remarks>
 public sealed class ArchiveKeys : IDisposable
 {
@@ -32,14 +32,22 @@ public sealed class ArchiveKeys : IDisposable
     private const string SubKeyLabelPrefix = "BackupZCrypt/v1/";
 
     /// <summary>
+    /// The label of the chunk hash sub-key, after <see cref="SubKeyLabelPrefix"/>: the hash function
+    /// and the purpose, the same whatever cipher the archive is encrypted with.
+    /// </summary>
+    private const string ChunkHashLabel = "blake2b-256/chunk-hash";
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ArchiveKeys"/> class, taking ownership of every key.
     /// </summary>
     /// <param name="chunkEncryptionKey">The sub-key chunk contents are encrypted with.</param>
     /// <param name="manifestEncryptionKey">The sub-key the manifest is encrypted with.</param>
-    private ArchiveKeys(IEncryptionKey chunkEncryptionKey, IEncryptionKey manifestEncryptionKey)
+    /// <param name="chunkHashKey">The sub-key chunk hashes are computed under.</param>
+    private ArchiveKeys(IEncryptionKey chunkEncryptionKey, IEncryptionKey manifestEncryptionKey, IChunkHashKey chunkHashKey)
     {
         this.ChunkEncryptionKey = chunkEncryptionKey;
         this.ManifestEncryptionKey = manifestEncryptionKey;
+        this.ChunkHashKey = chunkHashKey;
     }
 
     /// <summary>
@@ -51,6 +59,11 @@ public sealed class ArchiveKeys : IDisposable
     /// Gets the sub-key used to encrypt and decrypt the manifest.
     /// </summary>
     public IEncryptionKey ManifestEncryptionKey { get; }
+
+    /// <summary>
+    /// Gets the sub-key the hash that identifies each chunk is computed under.
+    /// </summary>
+    public IChunkHashKey ChunkHashKey { get; }
 
     /// <summary>
     /// Derives the key set of an archive from the password the user typed.
@@ -65,7 +78,8 @@ public sealed class ArchiveKeys : IDisposable
     /// <param name="masterSalt">The master salt generated for or read from the archive.</param>
     /// <param name="keyDerivation">The strategy implementing the archive's key derivation function.</param>
     /// <param name="parameters">The cost parameters the archive records for its key derivation function.</param>
-    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
+    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the encryption sub-keys.</param>
+    /// <param name="chunkHash">The strategy that computes chunk hashes, which creates the chunk hash sub-key.</param>
     /// <returns>The derived key set, owned by the caller.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -77,13 +91,15 @@ public sealed class ArchiveKeys : IDisposable
         byte[] masterSalt,
         IKeyDerivationAlgorithmStrategy keyDerivation,
         KeyDerivationParameters parameters,
-        IEncryptionAlgorithmStrategy encryption
+        IEncryptionAlgorithmStrategy encryption,
+        IChunkHashStrategy chunkHash
     )
     {
         ArgumentNullException.ThrowIfNull(password);
         ArgumentNullException.ThrowIfNull(masterSalt);
         ArgumentNullException.ThrowIfNull(keyDerivation);
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(chunkHash);
 
         if (!KeyDerivationPolicy.IsAccepted(keyDerivation.Id, parameters))
         {
@@ -99,7 +115,7 @@ public sealed class ArchiveKeys : IDisposable
         try
         {
             keyDerivation.DeriveKey(NormalizePassword(password), masterSalt, parameters, masterKey);
-            return FromMasterKey(masterKey, encryption);
+            return FromMasterKey(masterKey, encryption, chunkHash);
         }
         finally
         {
@@ -113,32 +129,47 @@ public sealed class ArchiveKeys : IDisposable
     /// <remarks>
     /// Only the expand step is applied because the master key is already a full-length output of a
     /// password-based KDF. The context label names the application, the version of the key schedule,
-    /// the cipher, and the purpose, as in <c>BackupZCrypt/v1/aegis-256/chunk-encryption</c>, which
-    /// keeps each sub-key bound to one purpose of one cipher and independent of the others. A sub-key
-    /// already expanded is disposed of if a later one fails, so no key survives an error.
+    /// the algorithm, and the purpose, as in <c>BackupZCrypt/v1/aegis-256/chunk-encryption</c> or
+    /// <c>BackupZCrypt/v1/blake2b-256/chunk-hash</c>, which keeps each sub-key bound to one purpose of
+    /// one algorithm and independent of the others. A sub-key already expanded is disposed of if a
+    /// later one fails, so no key survives an error.
     /// </remarks>
     /// <param name="masterKey">The master key, which stays owned by the caller.</param>
-    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the sub-keys.</param>
+    /// <param name="encryption">The strategy implementing the archive's cipher, which creates the encryption sub-keys.</param>
+    /// <param name="chunkHash">The strategy that computes chunk hashes, which creates the chunk hash sub-key.</param>
     /// <returns>The key set holding the sub-keys.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="encryption"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">A strategy is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="masterKey"/> is too short to expand.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The cipher implements no defined algorithm.</exception>
-    internal static ArchiveKeys FromMasterKey(ReadOnlySpan<byte> masterKey, IEncryptionAlgorithmStrategy encryption)
+    internal static ArchiveKeys FromMasterKey(
+        ReadOnlySpan<byte> masterKey,
+        IEncryptionAlgorithmStrategy encryption,
+        IChunkHashStrategy chunkHash
+    )
     {
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(chunkHash);
 
-        var chunkEncryptionKey = encryption.ExpandKey(masterKey, SubKeyLabel(encryption.Id, "chunk-encryption"));
+        var chunkEncryptionLabel = SubKeyLabel(encryption.Id, "chunk-encryption");
+        var manifestEncryptionLabel = SubKeyLabel(encryption.Id, "manifest-encryption");
+        IEncryptionKey? chunkEncryptionKey = null;
+        IEncryptionKey? manifestEncryptionKey = null;
 
         try
         {
+            chunkEncryptionKey = encryption.ExpandKey(masterKey, chunkEncryptionLabel);
+            manifestEncryptionKey = encryption.ExpandKey(masterKey, manifestEncryptionLabel);
+
             return new ArchiveKeys(
                 chunkEncryptionKey,
-                encryption.ExpandKey(masterKey, SubKeyLabel(encryption.Id, "manifest-encryption"))
+                manifestEncryptionKey,
+                chunkHash.ExpandKey(masterKey, Encoding.UTF8.GetBytes(SubKeyLabelPrefix + ChunkHashLabel))
             );
         }
         catch
         {
-            chunkEncryptionKey.Dispose();
+            manifestEncryptionKey?.Dispose();
+            chunkEncryptionKey?.Dispose();
             throw;
         }
     }
@@ -161,6 +192,7 @@ public sealed class ArchiveKeys : IDisposable
     {
         this.ChunkEncryptionKey.Dispose();
         this.ManifestEncryptionKey.Dispose();
+        this.ChunkHashKey.Dispose();
     }
 
     /// <summary>

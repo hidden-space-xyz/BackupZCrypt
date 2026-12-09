@@ -1,6 +1,7 @@
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 using BackupZCrypt.Test.Common;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -87,5 +88,13 @@ public sealed class StrategyRegistrationTests
         using var provider = TestHost.CreateProvider();
 
         _ = Assert.IsType<ZstdCompressionStrategy>(Assert.Single(provider.GetServices<ICompressionStrategy>().ToList()));
+    }
+
+    [Fact]
+    internal void Registrations_ContainExactlyOneChunkHashStrategy_TheKeyedBlake2bOne()
+    {
+        using var provider = TestHost.CreateProvider();
+
+        _ = Assert.IsType<Blake2bChunkHashStrategy>(Assert.Single(provider.GetServices<IChunkHashStrategy>().ToList()));
     }
 }

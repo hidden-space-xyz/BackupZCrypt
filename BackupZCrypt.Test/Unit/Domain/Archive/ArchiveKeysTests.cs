@@ -7,10 +7,10 @@ using BackupZCrypt.Test.Common;
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
-/// Unit tests for <see cref="ArchiveKeys"/>: every purpose of every cipher gets its own sub-key
-/// expanded from the password-derived master key, the master key is derived at the cost the archive
-/// records, the same characters typed in any Unicode composition open the same archive, and no
-/// sub-key outlives the set or survives a failed expansion.
+/// Unit tests for <see cref="ArchiveKeys"/>: every purpose of every cipher, and chunk hashing, gets
+/// its own sub-key expanded from the password-derived master key, the master key is derived at the
+/// cost the archive records, the same characters typed in any Unicode composition open the same
+/// archive, and no sub-key outlives the set or survives a failed expansion.
 /// </summary>
 public sealed class ArchiveKeysTests
 {
@@ -34,8 +34,9 @@ public sealed class ArchiveKeysTests
     )
     {
         RecordingKeyExpansionStrategy encryption = new(id: algorithm);
+        RecordingChunkHashStrategy chunkHash = new();
 
-        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption);
+        using var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption, chunkHash);
 
         var masterKey = RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8);
         Assert.Multiple(
@@ -49,13 +50,47 @@ public sealed class ArchiveKeysTests
         );
     }
 
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305)]
+    internal void Derive_ExpandsTheChunkHashSubKeyFromTheMasterKeyWhateverTheCipher(EncryptionAlgorithm algorithm)
+    {
+        RecordingChunkHashStrategy chunkHash = new();
+
+        using var sut = ArchiveKeys.Derive(
+            "password",
+            Salt,
+            new RecordingKeyDerivationStrategy(),
+            Parameters,
+            new RecordingKeyExpansionStrategy(id: algorithm),
+            chunkHash
+        );
+
+        var expansion = Assert.Single(chunkHash.Expansions);
+        Assert.Multiple(
+            () => Assert.Equal("BackupZCrypt/v1/blake2b-256/chunk-hash", expansion.Context),
+            () => Assert.Equal(
+                RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8),
+                expansion.MasterKey
+            ),
+            () => Assert.Same(expansion.Key, sut.ChunkHashKey)
+        );
+    }
+
     [Fact]
     internal void Derive_DerivesTheMasterKeyAtTheGivenCost()
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
         KeyDerivationParameters costlier = new(KeyDerivationPolicy.Argon2idMaximumMemorySize, 8);
 
-        using var sut = ArchiveKeys.Derive("password", Salt, keyDerivation, costlier, new RecordingKeyExpansionStrategy());
+        using var sut = ArchiveKeys.Derive(
+            "password",
+            Salt,
+            keyDerivation,
+            costlier,
+            new RecordingKeyExpansionStrategy(),
+            new RecordingChunkHashStrategy()
+        );
 
         Assert.Equal([costlier], keyDerivation.Parameters);
     }
@@ -70,6 +105,7 @@ public sealed class ArchiveKeysTests
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
         RecordingKeyExpansionStrategy encryption = new();
+        RecordingChunkHashStrategy chunkHash = new();
 
         _ = Assert.Throws<ArgumentOutOfRangeException>(
             () => ArchiveKeys.Derive(
@@ -77,13 +113,15 @@ public sealed class ArchiveKeysTests
                 Salt,
                 keyDerivation,
                 new KeyDerivationParameters(memorySize, iterations),
-                encryption
+                encryption,
+                chunkHash
             )
         );
 
         Assert.Multiple(
             () => Assert.Empty(keyDerivation.Passwords),
-            () => Assert.Empty(encryption.Expansions)
+            () => Assert.Empty(encryption.Expansions),
+            () => Assert.Empty(chunkHash.Expansions)
         );
     }
 
@@ -91,10 +129,14 @@ public sealed class ArchiveKeysTests
     internal void FromMasterKey_CipherWithoutALabel_Throws()
     {
         RecordingKeyExpansionStrategy encryption = new(id: (EncryptionAlgorithm)99);
+        RecordingChunkHashStrategy chunkHash = new();
 
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption, chunkHash));
 
-        Assert.Empty(encryption.Expansions);
+        Assert.Multiple(
+            () => Assert.Empty(encryption.Expansions),
+            () => Assert.Empty(chunkHash.Expansions)
+        );
     }
 
     [Fact]
@@ -102,13 +144,15 @@ public sealed class ArchiveKeysTests
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
         RecordingKeyExpansionStrategy encryption = new();
+        RecordingChunkHashStrategy chunkHash = new();
 
-        using var composed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption);
-        using var decomposed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption);
+        using var composed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption, chunkHash);
+        using var decomposed = ArchiveKeys.Derive("café", Salt, keyDerivation, Parameters, encryption, chunkHash);
 
         Assert.Multiple(
             () => Assert.Equal(["café", "café"], keyDerivation.Passwords),
-            () => Assert.Equal(encryption.Expansions[0].MasterKey, encryption.Expansions[2].MasterKey)
+            () => Assert.Equal(encryption.Expansions[0].MasterKey, encryption.Expansions[2].MasterKey),
+            () => Assert.Equal(chunkHash.Expansions[0].MasterKey, chunkHash.Expansions[1].MasterKey)
         );
     }
 
@@ -122,7 +166,8 @@ public sealed class ArchiveKeysTests
             Salt,
             keyDerivation,
             Parameters,
-            new RecordingKeyExpansionStrategy()
+            new RecordingKeyExpansionStrategy(),
+            new RecordingChunkHashStrategy()
         );
 
         Assert.Equal(["broken\uD800"], keyDerivation.Passwords);
@@ -133,13 +178,16 @@ public sealed class ArchiveKeysTests
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
         RecordingKeyExpansionStrategy encryption = new();
+        RecordingChunkHashStrategy chunkHash = new();
 
         Assert.Multiple(
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, keyDerivation, Parameters, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, keyDerivation, Parameters, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!, Parameters, encryption)),
-            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, Parameters, null!)),
-            () => Assert.Throws<ArgumentNullException>(static () => ArchiveKeys.FromMasterKey(new byte[32], null!))
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive(null!, Salt, keyDerivation, Parameters, encryption, chunkHash)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", null!, keyDerivation, Parameters, encryption, chunkHash)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, null!, Parameters, encryption, chunkHash)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, Parameters, null!, chunkHash)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.Derive("p", Salt, keyDerivation, Parameters, encryption, null!)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.FromMasterKey(new byte[32], null!, chunkHash)),
+            () => Assert.Throws<ArgumentNullException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption, null!))
         );
     }
 
@@ -147,23 +195,44 @@ public sealed class ArchiveKeysTests
     internal void Dispose_DisposesOfEverySubKey()
     {
         RecordingKeyExpansionStrategy encryption = new();
-        var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption);
+        RecordingChunkHashStrategy chunkHash = new();
+        var sut = ArchiveKeys.Derive("password", Salt, new RecordingKeyDerivationStrategy(), Parameters, encryption, chunkHash);
 
         sut.Dispose();
 
-        Assert.All(encryption.Expansions, static e => Assert.True(e.Key.IsDisposed));
+        Assert.Multiple(
+            () => Assert.All(encryption.Expansions, static e => Assert.True(e.Key.IsDisposed)),
+            () => Assert.All(chunkHash.Expansions, static e => Assert.True(e.Key.IsDisposed))
+        );
     }
 
     [Fact]
     internal void FromMasterKey_LaterExpansionFails_ThrowsAndDisposesOfTheSubKeyAlreadyExpanded()
     {
         RecordingKeyExpansionStrategy encryption = new(failingExpansion: 1);
+        RecordingChunkHashStrategy chunkHash = new();
 
-        _ = Assert.Throws<CryptographicException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption));
+        _ = Assert.Throws<CryptographicException>(() => ArchiveKeys.FromMasterKey(new byte[32], encryption, chunkHash));
 
         Assert.Multiple(
             () => Assert.Single(encryption.Expansions),
-            () => Assert.True(encryption.Expansions[0].Key.IsDisposed)
+            () => Assert.True(encryption.Expansions[0].Key.IsDisposed),
+            () => Assert.Empty(chunkHash.Expansions)
+        );
+    }
+
+    [Fact]
+    internal void FromMasterKey_ChunkHashExpansionFails_ThrowsAndDisposesOfBothEncryptionSubKeys()
+    {
+        RecordingKeyExpansionStrategy encryption = new();
+
+        _ = Assert.Throws<CryptographicException>(
+            () => ArchiveKeys.FromMasterKey(new byte[32], encryption, new RecordingChunkHashStrategy(fails: true))
+        );
+
+        Assert.Multiple(
+            () => Assert.Equal(2, encryption.Expansions.Count),
+            () => Assert.All(encryption.Expansions, static e => Assert.True(e.Key.IsDisposed))
         );
     }
 

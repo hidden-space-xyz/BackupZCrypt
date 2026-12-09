@@ -8,9 +8,9 @@ namespace BackupZCrypt.Application.Engine;
 /// into its stored bytes and back.
 /// </summary>
 /// <remarks>
-/// The set holds the very key <see cref="ArchiveKeys"/> owns rather than a copy of it, so it
-/// neither extends the lifetime of the key nor outlives its disposal: the operation's
-/// <see cref="ArchiveKeys"/> is still the only owner and still wipes it on dispose. It is only built
+/// The set holds the very keys <see cref="ArchiveKeys"/> owns rather than copies of them, so it
+/// neither extends the lifetime of the keys nor outlives their disposal: the operation's
+/// <see cref="ArchiveKeys"/> is still the only owner and still wipes them on dispose. It is only built
 /// by <see cref="For"/>, so the sealer always comes from the archive's key schedule.
 /// </remarks>
 internal sealed class ChunkCipherSet
@@ -35,15 +35,25 @@ internal sealed class ChunkCipherSet
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="encryptionStrategy">The cipher the archive's chunks are encrypted with.</param>
     /// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
-    /// <returns>The set sharing the caller's key.</returns>
+    /// <param name="hashStrategy">The strategy that computes chunk hashes.</param>
+    /// <returns>The set sharing the caller's keys.</returns>
     public static ChunkCipherSet For(
         ArchiveKeys keys,
         IEncryptionAlgorithmStrategy encryptionStrategy,
-        ICompressionStrategy compressionStrategy
+        ICompressionStrategy compressionStrategy,
+        IChunkHashStrategy hashStrategy
     )
     {
         ArgumentNullException.ThrowIfNull(keys);
 
-        return new(new ChunkSealer(keys.ChunkEncryptionKey, encryptionStrategy, compressionStrategy));
+        return new(
+            new ChunkSealer(
+                keys.ChunkEncryptionKey,
+                encryptionStrategy,
+                compressionStrategy,
+                keys.ChunkHashKey,
+                hashStrategy
+            )
+        );
     }
 }

@@ -15,10 +15,10 @@ namespace BackupZCrypt.Domain.Archive;
 /// manifest records for it. The nonce is drawn at random for every sealing and stored in front of the
 /// ciphertext, so its uniqueness never depends on what is encrypted: sealing the same chunk again
 /// never repeats a nonce under the same key, even when a compressor produces different bytes for it
-/// than it did before. The chunk's content hash is the associated data, so stored bytes only
-/// authenticate as the chunk the manifest names, wherever in a pack they are found. Both directions
-/// work on buffers the caller provides, so the engine can seal and open chunks in pooled memory it
-/// wipes.
+/// than it did before. The keyed hash that identifies the chunk is the associated data, so stored
+/// bytes only authenticate as the chunk the manifest names, wherever in a pack they are found. Both
+/// directions work on buffers the caller provides, so the engine can seal and open chunks in pooled
+/// memory it wipes.
 /// </remarks>
 public static class ChunkCrypto
 {
@@ -39,7 +39,7 @@ public static class ChunkCrypto
     /// stored from.
     /// </summary>
     /// <param name="content">The bytes to encrypt: the chunk, or its compressed form.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk, bound in as associated data.</param>
+    /// <param name="chunkHash">The keyed hash that identifies the chunk, bound in as associated data.</param>
     /// <param name="encryptionKey">The chunk encryption sub-key.</param>
     /// <param name="encryption">The cipher the archive's chunks are encrypted with.</param>
     /// <param name="destination">
@@ -93,7 +93,7 @@ public static class ChunkCrypto
     /// the caller owns.
     /// </summary>
     /// <param name="storedChunk">The stored chunk: the nonce followed by the ciphertext and its tag.</param>
-    /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk.</param>
+    /// <param name="chunkHash">The keyed hash the manifest records for the chunk.</param>
     /// <param name="encryptionKey">The chunk encryption sub-key.</param>
     /// <param name="encryption">The cipher the archive's chunks are encrypted with.</param>
     /// <param name="destination">

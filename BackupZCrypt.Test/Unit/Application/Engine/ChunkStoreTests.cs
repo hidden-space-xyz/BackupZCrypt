@@ -11,6 +11,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 using BackupZCrypt.Infrastructure.FileSystem;
 using BackupZCrypt.Test.Common;
 
@@ -118,11 +119,11 @@ public sealed class ChunkStoreTests : IDisposable
         var fileOperations = CreateFileOperations();
         ScriptedCompression compression = new(() => [1]);
         var chunk = CreateChunk(2);
-        var chunkHash = Convert.ToBase64String(SHA256.HashData(chunk));
         Lazy<Task<ChunkManifestChunkRef>> othersStore = new(
             Task.FromException<ChunkManifestChunkRef>(new IOException("another file's store failed"))
         );
         var target = this.CreateTarget(compression);
+        var chunkHash = Convert.ToBase64String(target.Cipher.Sealer.Hash(chunk));
         target.StoredChunks[chunkHash] = othersStore;
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(chunk));
@@ -727,12 +728,13 @@ public sealed class ChunkStoreTests : IDisposable
         var masterKey = new byte[EncryptionConstants.KeySize / 8];
         Array.Fill(masterKey, (byte)0x5A);
         Aegis256EncryptionStrategy encryption = new();
-        var keys = ArchiveKeys.FromMasterKey(masterKey, encryption);
+        Blake2bChunkHashStrategy chunkHash = new();
+        var keys = ArchiveKeys.FromMasterKey(masterKey, encryption, chunkHash);
         this.ownedKeys.Add(keys);
 
         return new ChunkTarget(
             ChunksDirOf(backupRoot),
-            ChunkCipherSet.For(keys, encryption, compression ?? new ZstdCompressionStrategy()),
+            ChunkCipherSet.For(keys, encryption, compression ?? new ZstdCompressionStrategy(), chunkHash),
             mode ?? (compression is null ? CompressionMode.None : CompressionMode.Full),
             new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
         );
@@ -762,7 +764,7 @@ public sealed class ChunkStoreTests : IDisposable
 
         foreach (var content in contents)
         {
-            var hash = SHA256.HashData(content);
+            var hash = target.Cipher.Sealer.Hash(content);
             var (stored, compressed) = target.Cipher.Sealer.Seal(content, hash, CompressionPolicy.ForMode(target.Compression));
             using var storedChunk = stored;
             var (pack, offset) = await packs.AppendAsync(stored.Memory, CancellationToken.None);

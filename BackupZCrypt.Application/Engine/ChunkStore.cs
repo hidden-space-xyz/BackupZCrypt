@@ -163,7 +163,7 @@ internal sealed class ChunkStore(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            chunkHash = SHA256.HashData(chunkData.Span);
+            chunkHash = target.Cipher.Sealer.Hash(chunkData.Span);
             var chunkHashB64 = Convert.ToBase64String(chunkHash);
             var ownedHash = chunkHash;
 
@@ -228,7 +228,7 @@ internal sealed class ChunkStore(
     /// asynchronous wait, while sealing.
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
+    /// <param name="chunkHash">The keyed hash of the chunk.</param>
     /// <param name="chunkHashB64">The Base64 form of <paramref name="chunkHash"/> the manifest records.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="sealer">The sealer that turns the chunk into its stored bytes.</param>
@@ -487,7 +487,7 @@ internal sealed class ChunkStore(
 
                     var chunkHash = ManifestEntries.DecodeBase64FixedLength(
                         chunk.Hash,
-                        SHA256.HashSizeInBytes,
+                        EncryptionConstants.ChunkHashSize,
                         "Invalid chunk hash."
                     );
 
@@ -582,7 +582,7 @@ internal sealed class ChunkStore(
     /// Only the operation this caller published is evicted, identified by reference, so an entry a
     /// concurrent caller won the race with is never removed. The failure is always rethrown.
     /// </remarks>
-    /// <param name="chunkHashB64">The Base64-encoded content hash keying the chunk in the cache.</param>
+    /// <param name="chunkHashB64">The Base64-encoded keyed hash keying the chunk in the cache.</param>
     /// <param name="storedChunk">The operation actually held in the cache, which may belong to another caller.</param>
     /// <param name="candidateChunk">The operation this caller offered when adding the entry.</param>
     /// <param name="storedChunks">The shared cache of chunk store operations.</param>

@@ -9,17 +9,19 @@ namespace BackupZCrypt.Application.Engine;
 /// key schedule derived from the password, and the chunk sealer built from it.
 /// </summary>
 /// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
+/// <param name="chunkHashStrategy">The strategy that computes chunk hashes.</param>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
 /// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
 internal sealed class ArchiveCipherFactory(
     ICompressionStrategy compressionStrategy,
+    IChunkHashStrategy chunkHashStrategy,
     IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
     IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
 )
 {
     /// <summary>
     /// Derives an archive's key schedule from its password, master salt, and key derivation cost
-    /// parameters, with sub-keys created by the archive's cipher.
+    /// parameters, with sub-keys created by the archive's cipher and by the chunk hash strategy.
     /// </summary>
     /// <param name="password">The password as the user typed it.</param>
     /// <param name="masterSalt">The archive's master salt.</param>
@@ -40,7 +42,8 @@ internal sealed class ArchiveCipherFactory(
             masterSalt,
             keyDerivationStrategies.Resolve(keyDerivation),
             keyDerivationParameters,
-            encryptionStrategies.Resolve(encryption)
+            encryptionStrategies.Resolve(encryption),
+            chunkHashStrategy
         );
     }
 
@@ -49,9 +52,14 @@ internal sealed class ArchiveCipherFactory(
     /// </summary>
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
-    /// <returns>The set sharing the caller's chunk encryption key.</returns>
+    /// <returns>The set sharing the caller's chunk encryption and chunk hash keys.</returns>
     internal ChunkCipherSet CreateChunkCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
     {
-        return ChunkCipherSet.For(keys, encryptionStrategies.Resolve(algorithm), compressionStrategy);
+        return ChunkCipherSet.For(
+            keys,
+            encryptionStrategies.Resolve(algorithm),
+            compressionStrategy,
+            chunkHashStrategy
+        );
     }
 }

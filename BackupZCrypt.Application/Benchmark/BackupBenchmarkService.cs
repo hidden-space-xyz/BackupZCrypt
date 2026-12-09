@@ -19,11 +19,13 @@ namespace BackupZCrypt.Application.Benchmark;
 /// </summary>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
 /// <param name="compressionStrategy">The compressor chunks stored compressed are compressed with.</param>
+/// <param name="chunkHashStrategy">The strategy that computes chunk hashes.</param>
 /// <param name="chunkingStrategy">The strategy used to split the synthetic stream into content-defined chunks.</param>
 /// <param name="keyDerivationStrategies">The registered key derivation strategies, looked up by algorithm.</param>
 internal sealed class BackupBenchmarkService(
     IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
     ICompressionStrategy compressionStrategy,
+    IChunkHashStrategy chunkHashStrategy,
     IChunkingStrategy chunkingStrategy,
     IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy> keyDerivationStrategies
 ) : IBackupBenchmarkService
@@ -123,13 +125,19 @@ internal sealed class BackupBenchmarkService(
         {
             salt = RandomNumberGenerator.GetBytes(EncryptionConstants.SaltSize);
 
-            using var keys = MeasureKeyDerivation(
+            using var keys = this.MeasureKeyDerivation(
                 keyDerivationStrategy,
                 encryptionStrategy,
                 salt,
                 out var keyDerivationDuration
             );
-            ChunkSealer sealer = new(keys.ChunkEncryptionKey, encryptionStrategy, compressionStrategy);
+            ChunkSealer sealer = new(
+                keys.ChunkEncryptionKey,
+                encryptionStrategy,
+                compressionStrategy,
+                keys.ChunkHashKey,
+                chunkHashStrategy
+            );
 
             await WarmUpAsync(sample, sealer, compression, cancellationToken).ConfigureAwait(false);
 
@@ -234,7 +242,7 @@ internal sealed class BackupBenchmarkService(
     /// <param name="salt">The random salt handed to the derivation.</param>
     /// <param name="duration">The elapsed time of the one-time key derivation.</param>
     /// <returns>The derived keys, owned and disposed of by the caller.</returns>
-    private static ArchiveKeys MeasureKeyDerivation(
+    private ArchiveKeys MeasureKeyDerivation(
         IKeyDerivationAlgorithmStrategy keyDerivationStrategy,
         IEncryptionAlgorithmStrategy encryptionStrategy,
         byte[] salt,
@@ -247,7 +255,8 @@ internal sealed class BackupBenchmarkService(
             salt,
             keyDerivationStrategy,
             KeyDerivationPolicy.GetDefault(keyDerivationStrategy.Id),
-            encryptionStrategy
+            encryptionStrategy,
+            chunkHashStrategy
         );
         stopwatch.Stop();
         duration = stopwatch.Elapsed;
@@ -427,7 +436,7 @@ internal sealed class BackupBenchmarkService(
     /// <param name="chunk">The chunk produced by the chunking strategy.</param>
     private static void SealAndDiscard(ChunkSealer sealer, ChunkCompression compression, ReadOnlySpan<byte> chunk)
     {
-        var chunkHash = SHA256.HashData(chunk);
+        var chunkHash = sealer.Hash(chunk);
 
         try
         {

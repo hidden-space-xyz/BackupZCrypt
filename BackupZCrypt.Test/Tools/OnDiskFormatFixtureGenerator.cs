@@ -83,7 +83,11 @@ public sealed class OnDiskFormatFixtureGenerator
                 $"{kdf} master key: {Convert.ToHexStringLower(masterKey)}"
             );
 
-            foreach (var (_, label) in OnDiskFormatFixtures.SubKeyLabels)
+            foreach (
+                var label in OnDiskFormatFixtures.SubKeyLabels
+                    .Select(static entry => entry.Label)
+                    .Append(OnDiskFormatFixtures.ChunkHashSubKeyLabel)
+            )
             {
                 var subKey = new byte[EncryptionConstants.KeySize / 8];
                 HKDF.Expand(
@@ -102,12 +106,24 @@ public sealed class OnDiskFormatFixtureGenerator
         }
 
         var chunkContent = OnDiskFormatFixtures.GoldenChunkContent;
-        var chunkHash = SHA256.HashData(chunkContent);
+        var chunkHashKey = new byte[EncryptionConstants.KeySize / 8];
+        HKDF.Expand(
+            HashAlgorithmName.SHA256,
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex),
+            chunkHashKey,
+            Encoding.UTF8.GetBytes(OnDiskFormatFixtures.ChunkHashSubKeyLabel)
+        );
+        using var chunkHashMacKey = NSec.Cryptography.Key.Import(
+            NSec.Cryptography.MacAlgorithm.Blake2b_256,
+            chunkHashKey,
+            NSec.Cryptography.KeyBlobFormat.RawSymmetricKey
+        );
+        var chunkHash = NSec.Cryptography.MacAlgorithm.Blake2b_256.Mac(chunkHashMacKey, chunkContent);
         var encryptionStrategies = provider.GetRequiredService<
             IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>
         >();
 
-        Assert.Equal(SHA256.HashSizeInBytes, chunkHash.Length);
+        Assert.Equal(EncryptionConstants.ChunkHashSize, chunkHash.Length);
 
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"chunk hash: {Convert.ToHexStringLower(chunkHash)}"

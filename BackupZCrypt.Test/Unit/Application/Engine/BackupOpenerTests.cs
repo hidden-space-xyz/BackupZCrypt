@@ -6,6 +6,7 @@ using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.Manifest;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 using BackupZCrypt.Test.Common;
 
 using NSubstitute;
@@ -261,6 +262,7 @@ public sealed class BackupOpenerTests
             this.manifestService,
             new ArchiveCipherFactory(
                 Substitute.For<ICompressionStrategy>(),
+                new Blake2bChunkHashStrategy(),
                 this.CreateEncryptions(),
                 CreateKeyDerivations()
             )

@@ -3,15 +3,17 @@ using System.Security.Cryptography;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 
 using AeadAlgorithm = NSec.Cryptography.AeadAlgorithm;
 using Key = NSec.Cryptography.Key;
 using KeyBlobFormat = NSec.Cryptography.KeyBlobFormat;
+using MacAlgorithm = NSec.Cryptography.MacAlgorithm;
 
 namespace BackupZCrypt.Test.Common;
 
 /// <summary>
-/// Encryption keys for tests that need one without deriving it from a password. Production code
+/// Encryption and chunk hash keys for tests that need one without deriving it from a password. Production code
 /// only expands keys from a master key; tests also import known raw keys, to check published test
 /// vectors and the bytes pinned by the format fixtures.
 /// </summary>
@@ -39,6 +41,26 @@ internal static class TestKeys
     public static IEncryptionKey Random(EncryptionAlgorithm algorithm)
     {
         return Import(algorithm, RandomNumberGenerator.GetBytes(EncryptionConstants.KeySize / 8));
+    }
+
+    /// <summary>
+    /// Imports raw key bytes as a chunk hash key, held the way the production chunk hash strategy
+    /// holds its keys.
+    /// </summary>
+    /// <param name="rawKey">The key bytes, 32 bytes long.</param>
+    /// <returns>The key, owned and disposed of by the caller.</returns>
+    public static IChunkHashKey ImportChunkHashKey(ReadOnlySpan<byte> rawKey)
+    {
+        return new NSecChunkHashKey(Key.Import(MacAlgorithm.Blake2b_256, rawKey, KeyBlobFormat.RawSymmetricKey));
+    }
+
+    /// <summary>
+    /// Creates a fresh random chunk hash key.
+    /// </summary>
+    /// <returns>The key, owned and disposed of by the caller.</returns>
+    public static IChunkHashKey RandomChunkHashKey()
+    {
+        return ImportChunkHashKey(RandomNumberGenerator.GetBytes(EncryptionConstants.KeySize / 8));
     }
 
     /// <summary>

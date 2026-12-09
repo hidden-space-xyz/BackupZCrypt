@@ -140,7 +140,7 @@ internal sealed class ChunkReader(
         {
             chunkHash = ManifestEntries.DecodeBase64FixedLength(
                 chunkRef.Hash,
-                SHA256.HashSizeInBytes,
+                EncryptionConstants.ChunkHashSize,
                 "Invalid chunk hash."
             );
 

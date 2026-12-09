@@ -10,31 +10,36 @@ namespace BackupZCrypt.Application.Engine;
 /// Turns a chunk's plaintext into the bytes an archive stores for it and back: Zstandard compression
 /// when the chunk is to be stored compressed, followed by the authenticated encryption
 /// <see cref="ChunkCrypto"/> lays out, under a fresh nonce stored with the chunk and with the chunk
-/// hash bound in as associated data.
+/// hash bound in as associated data. It also computes that hash, keyed with the archive's chunk hash
+/// sub-key.
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the one path to the stored chunk layout. The writer, the reader, and the benchmark all go
-/// through it, so what a backup writes, what a restore accepts, and what the benchmark times cannot
-/// drift apart.
+/// This is the one path to the stored chunk layout and to the chunk hash. The writer, the reader,
+/// and the benchmark all go through it, so what a backup writes, what a restore accepts, and what the
+/// benchmark times cannot drift apart.
 /// </para>
 /// <para>
-/// The sealer holds the caller's key rather than a copy of it, such as the one
-/// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the key nor survives its
-/// disposal: whoever owns the key still disposes of it. Every buffer it works in, the compressed copy
-/// and the decrypted content included, is a <see cref="PooledBuffer"/> wiped once it is no longer
-/// needed, and compression and decompression write straight into those buffers, so no copy derived
-/// from the plaintext is left behind in memory nobody wipes. The plaintext and the chunk hash belong
-/// to the caller.
+/// The sealer holds the caller's keys rather than copies of them, such as the ones
+/// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the keys nor survives their
+/// disposal: whoever owns the keys still disposes of them. Every buffer it works in, the compressed
+/// copy and the decrypted content included, is a <see cref="PooledBuffer"/> wiped once it is no
+/// longer needed, and compression and decompression write straight into those buffers, so no copy
+/// derived from the plaintext is left behind in memory nobody wipes. The plaintext and the chunk hash
+/// belong to the caller.
 /// </para>
 /// </remarks>
 /// <param name="encryptionKey">The sub-key chunk contents are encrypted with.</param>
 /// <param name="encryptionStrategy">The cipher chunks are encrypted with.</param>
 /// <param name="compressionStrategy">The compressor chunks stored compressed are compressed and decompressed with.</param>
+/// <param name="hashKey">The sub-key chunk hashes are computed under.</param>
+/// <param name="hashStrategy">The strategy that computes chunk hashes.</param>
 internal sealed class ChunkSealer(
     IEncryptionKey encryptionKey,
     IEncryptionAlgorithmStrategy encryptionStrategy,
-    ICompressionStrategy compressionStrategy
+    ICompressionStrategy compressionStrategy,
+    IChunkHashKey hashKey,
+    IChunkHashStrategy hashStrategy
 )
 {
     /// <summary>
@@ -63,6 +68,21 @@ internal sealed class ChunkSealer(
     }
 
     /// <summary>
+    /// Computes the keyed hash that identifies a chunk.
+    /// </summary>
+    /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
+    /// <returns>
+    /// The <see cref="EncryptionConstants.ChunkHashSize"/>-byte hash, which the caller owns and should
+    /// wipe once it is no longer needed.
+    /// </returns>
+    internal byte[] Hash(ReadOnlySpan<byte> chunk)
+    {
+        var chunkHash = new byte[EncryptionConstants.ChunkHashSize];
+        hashStrategy.ComputeHash(chunk, hashKey, chunkHash);
+        return chunkHash;
+    }
+
+    /// <summary>
     /// Determines whether a stored chunk of the given length could hold a chunk of the given plaintext
     /// size, so an impossible location is refused before anything is read from it.
     /// </summary>
@@ -87,11 +107,11 @@ internal sealed class ChunkSealer(
     /// <remarks>
     /// Compression runs before encryption so ciphertext is never compressed. Every sealing draws a
     /// fresh nonce, so the same chunk never yields the same stored bytes twice; identical content still
-    /// deduplicates, because a chunk is found by the content hash the manifest records for it rather
+    /// deduplicates, because a chunk is found by the keyed hash the manifest records for it rather
     /// than by its ciphertext.
     /// </remarks>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>
+    /// <param name="chunkHash">The keyed hash of the chunk, owned by the caller.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <returns>
     /// The stored bytes, which the caller owns and must dispose of, and whether they hold the chunk
@@ -133,7 +153,7 @@ internal sealed class ChunkSealer(
     /// through is wiped.
     /// </remarks>
     /// <param name="storedChunk">The stored bytes of the chunk, owned by the caller.</param>
-    /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
+    /// <param name="chunkHash">The keyed hash the manifest records for the chunk, owned by the caller.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
     /// <returns>The verified plaintext, exactly <paramref name="chunkSize"/> bytes long, which the caller owns and must dispose of.</returns>
@@ -175,7 +195,7 @@ internal sealed class ChunkSealer(
                 ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy, plaintext.Span);
             }
 
-            EnsureHashMatches(plaintext.Span, chunkHash);
+            this.EnsureHashMatches(plaintext.Span, chunkHash);
 
             return plaintext;
         }
@@ -195,7 +215,7 @@ internal sealed class ChunkSealer(
     /// where each chunk starts and ends. The decrypted content is wiped.
     /// </remarks>
     /// <param name="storedChunk">The stored bytes of the chunk.</param>
-    /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
+    /// <param name="chunkHash">The keyed hash the manifest records for the chunk, owned by the caller.</param>
     /// <returns>The new stored bytes, of the same length, which the caller owns and must dispose of.</returns>
     /// <exception cref="CryptographicException">The chunk fails authentication.</exception>
     internal PooledBuffer Reseal(ReadOnlySpan<byte> storedChunk, byte[] chunkHash)
@@ -214,19 +234,19 @@ internal sealed class ChunkSealer(
     }
 
     /// <summary>
-    /// Compares the hash of a chunk's plaintext with the one the manifest records, in constant time,
-    /// and wipes the computed hash.
+    /// Compares the keyed hash of a chunk's plaintext with the one the manifest records, in constant
+    /// time, and wipes the computed hash.
     /// </summary>
     /// <param name="plaintext">The plaintext of the chunk.</param>
     /// <param name="expectedHash">The hash the manifest records.</param>
     /// <exception cref="CryptographicException">The hashes differ.</exception>
-    private static void EnsureHashMatches(ReadOnlySpan<byte> plaintext, byte[] expectedHash)
+    private void EnsureHashMatches(ReadOnlySpan<byte> plaintext, byte[] expectedHash)
     {
-        Span<byte> actualHash = stackalloc byte[SHA256.HashSizeInBytes];
+        Span<byte> actualHash = stackalloc byte[EncryptionConstants.ChunkHashSize];
 
         try
         {
-            _ = SHA256.HashData(plaintext, actualHash);
+            hashStrategy.ComputeHash(plaintext, hashKey, actualHash);
 
             if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
             {
@@ -243,7 +263,7 @@ internal sealed class ChunkSealer(
     /// Encrypts content into a new stored chunk under a fresh nonce.
     /// </summary>
     /// <param name="content">The bytes to encrypt: the chunk, or its compressed form.</param>
-    /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
+    /// <param name="chunkHash">The keyed hash of the chunk.</param>
     /// <returns>The stored chunk, which the caller owns and must dispose of.</returns>
     private PooledBuffer SealContent(ReadOnlySpan<byte> content, byte[] chunkHash)
     {

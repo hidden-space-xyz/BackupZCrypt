@@ -851,7 +851,8 @@ public sealed class ChunkedBackupInjectedFaultTests
             preamble.KeyDerivationParameters,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-                .Resolve(preamble.Algorithm)
+                .Resolve(preamble.Algorithm),
+            provider.GetRequiredService<IChunkHashStrategy>()
         );
 
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);

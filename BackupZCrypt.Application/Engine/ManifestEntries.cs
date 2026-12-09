@@ -100,14 +100,14 @@ internal static class ManifestEntries
     }
 
     /// <summary>
-    /// Confirms that a hash read from the manifest is the canonical Base64 form of a SHA-256 digest.
+    /// Confirms that a hash read from the manifest is the canonical Base64 form of a chunk hash.
     /// </summary>
     /// <param name="hash">The Base64 hash to check.</param>
     /// <param name="errorMessage">The message carried by the exception when the hash is invalid.</param>
-    /// <exception cref="CryptographicException">The hash is not canonical Base64 of a SHA-256 digest.</exception>
+    /// <exception cref="CryptographicException">The hash is not canonical Base64 of a chunk hash.</exception>
     private static void EnsureCanonicalHash(string hash, string errorMessage)
     {
-        var decoded = DecodeBase64FixedLength(hash, SHA256.HashSizeInBytes, errorMessage);
+        var decoded = DecodeBase64FixedLength(hash, EncryptionConstants.ChunkHashSize, errorMessage);
 
         try
         {

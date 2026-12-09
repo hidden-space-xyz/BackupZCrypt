@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 
 using BackupZCrypt.Application.Algorithms;
@@ -203,7 +202,8 @@ public sealed class OnDiskFormatTests
             preamble.KeyDerivationParameters,
             provider
                 .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-                .Resolve(preamble.Algorithm)
+                .Resolve(preamble.Algorithm),
+            provider.GetRequiredService<IChunkHashStrategy>()
         );
         var manifest = manifestService.DecryptChunkManifest(preamble, keys.ManifestEncryptionKey);
         Assert.NotNull(manifest);
@@ -299,7 +299,8 @@ public sealed class OnDiskFormatTests
             .Resolve(algorithm);
         using var keys = ArchiveKeys.FromMasterKey(
             Convert.FromHexString(OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex),
-            encryption
+            encryption,
+            provider.GetRequiredService<IChunkHashStrategy>()
         );
         using var pinned = TestKeys.Import(algorithm, Convert.FromHexString(expectedHex));
 
@@ -308,6 +309,36 @@ public sealed class OnDiskFormatTests
             : keys.ManifestEncryptionKey;
 
         Assert.Equal(SealProbe(encryption, pinned), SealProbe(encryption, subKey));
+    }
+
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305)]
+    internal void ExpandChunkHashSubKey_FromThePinnedArgon2idMasterKey_HashesTheGoldenChunkToThePinnedHash(
+        EncryptionAlgorithm algorithm
+    )
+    {
+        using var provider = TestHost.CreateProvider();
+        var chunkHash = provider.GetRequiredService<IChunkHashStrategy>();
+        using var keys = ArchiveKeys.FromMasterKey(
+            Convert.FromHexString(OnDiskFormatFixtures.GoldenArgon2idMasterKeyHex),
+            provider
+                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+                .Resolve(algorithm),
+            chunkHash
+        );
+        using var pinned = TestKeys.ImportChunkHashKey(Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkHashKeyHex));
+        var expanded = new byte[EncryptionConstants.ChunkHashSize];
+        var fromPinnedKey = new byte[EncryptionConstants.ChunkHashSize];
+
+        chunkHash.ComputeHash(OnDiskFormatFixtures.GoldenChunkContent, keys.ChunkHashKey, expanded);
+        chunkHash.ComputeHash(OnDiskFormatFixtures.GoldenChunkContent, pinned, fromPinnedKey);
+
+        Assert.Multiple(
+            () => Assert.Equal("BackupZCrypt/v1/blake2b-256/chunk-hash", OnDiskFormatFixtures.ChunkHashSubKeyLabel),
+            () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkHashHex, Convert.ToHexStringLower(expanded)),
+            () => Assert.Equal(OnDiskFormatFixtures.GoldenChunkHashHex, Convert.ToHexStringLower(fromPinnedKey))
+        );
     }
 
     [Theory]
@@ -329,7 +360,7 @@ public sealed class OnDiskFormatTests
         var content = provider
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
             .Resolve(algorithm)
-            .OpenToArray(stored, SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent), key);
+            .OpenToArray(stored, Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkHashHex), key);
 
         Assert.Multiple(
             () => Assert.Equal(nonce, stored[..nonce.Length]),
@@ -393,7 +424,8 @@ public sealed class OnDiskFormatTests
     {
         Assert.Multiple(
             () => Assert.Equal(256, EncryptionConstants.KeySize),
-            () => Assert.Equal(16, EncryptionConstants.SaltSize)
+            () => Assert.Equal(16, EncryptionConstants.SaltSize),
+            () => Assert.Equal(32, EncryptionConstants.ChunkHashSize)
         );
     }
 

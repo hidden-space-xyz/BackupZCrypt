@@ -20,6 +20,12 @@ public static class EncryptionConstants
     public const int SaltSize = 16;
 
     /// <summary>
+    /// The size in bytes of the keyed BLAKE2b-256 hash that identifies a chunk in the manifest and is
+    /// bound into its stored bytes as associated data.
+    /// </summary>
+    public const int ChunkHashSize = 32;
+
+    /// <summary>
     /// Gets the size in bytes of the nonce a cipher seals under, which every stored chunk and the
     /// manifest keep in front of their ciphertext.
     /// </summary>

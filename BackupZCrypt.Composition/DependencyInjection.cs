@@ -10,6 +10,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Infrastructure.Algorithms.Chunking;
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
+using BackupZCrypt.Infrastructure.Algorithms.Hashing;
 using BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 using BackupZCrypt.Infrastructure.FileSystem;
 using BackupZCrypt.Infrastructure.Passwords;
@@ -26,7 +27,7 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Registers every service the application is built from: the strategy registry, the
-    /// encryption / key-derivation / compression / chunking strategies, the file-system, settings, and
+    /// encryption / key-derivation / compression / chunk hash / chunking strategies, the file-system, settings, and
     /// password adapters, the backup engine, and the use-case services a front end calls with the validators
     /// behind them.
     /// </summary>
@@ -44,11 +45,12 @@ public static class DependencyInjection
     /// would point a dependency arrow outward.
     /// </para>
     /// <para>
-    /// Chunking and compression are registered exactly once, by design. The manifest records no chunker
-    /// identifier, so a second chunker would change chunk boundaries with nothing on disk to say which
-    /// one produced them, destroying deduplication against every archive already written. It records
-    /// whether a chunk is compressed but not with what, so the one compressor must read every
-    /// compressed chunk ever written.
+    /// Chunking, compression, and the chunk hash are registered exactly once, by design. The manifest
+    /// records no chunker identifier, so a second chunker would change chunk boundaries with nothing on
+    /// disk to say which one produced them, destroying deduplication against every archive already
+    /// written. It records whether a chunk is compressed but not with what, so the one compressor must
+    /// read every compressed chunk ever written. It records no hash identifier either, so the one
+    /// chunk hash strategy must reproduce the hash of every chunk ever written.
     /// </para>
     /// <para>
     /// A front end depends only on the use-case services: <see cref="IBackupOperations"/>,
@@ -69,6 +71,8 @@ public static class DependencyInjection
         _ = services.AddSingleton<IEncryptionAlgorithmStrategy, XChaCha20Poly1305EncryptionStrategy>();
 
         _ = services.AddSingleton<ICompressionStrategy, ZstdCompressionStrategy>();
+
+        _ = services.AddSingleton<IChunkHashStrategy, Blake2bChunkHashStrategy>();
 
         _ = services.AddSingleton<IChunkingStrategy, FastCdcChunkingStrategy>();
 
