@@ -241,7 +241,7 @@
     <value>Encryption turns the contents and the names of the files into unreadable data for anyone without the password, and detects any alteration of the backup, whether accidental or deliberate. Both options offer very strong protection, with no known practical attacks: they use 256-bit keys, with so many possible combinations that trying them all is not feasible. When choosing, what matters is the processor of the computers the backup will be used on.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Key derivation turns the password into the keys that encrypt the backup. It is a deliberately slow, memory-intensive calculation: it runs only once per operation and adds just a few seconds, but anyone trying to guess the password by testing combinations has to pay that same cost on every attempt. It strengthens the protection of the password, but it does not replace a long password that is not used anywhere else. Both options require the same memory for every attempt; when choosing, what matters is whether the computers the backup will be used on may run programs that are not trusted. Each backup also has its own random value, so the same password produces different keys in each backup. HKDF-SHA256 then splits the resulting key into three independent keys, each dedicated to a single task: encrypting the data chunks, encrypting the list of files in the backup, and identifying chunks for deduplication.</value>
+    <value>Key derivation turns the password into the keys that encrypt the backup. It is a deliberately slow, memory-intensive calculation: it runs only once per operation and adds just a few seconds, but anyone trying to guess the password by testing combinations has to pay that same cost on every attempt. It strengthens the protection of the password, but it does not replace a long password that is not used anywhere else. Both options offer very strong protection; when choosing, what matters is whether the backup will be used only on personal computers or also on computers shared by several users. Each backup also has its own random value, so the same password produces different keys in each backup. HKDF-SHA256 then splits the resulting key into three independent keys, each dedicated to a single task: encrypting the data chunks, encrypting the list of files in the backup, and identifying chunks for deduplication.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
     <value>Compression reduces the size of the data before it is encrypted, using the Zstandard algorithm, which compresses and decompresses very quickly. It never alters the data: on restore, every file comes back identical to the original. Each option strikes a different balance between the space the backup takes up and the time needed to create and restore it, and with any of them repeated data is stored only once.</value>
@@ -250,7 +250,7 @@
     <value>Makes the contents and names of the files unreadable to anyone without the password. Both options are very secure; each suits a different kind of processor.</value>
   </data>
   <data name="KeyDerivationSummary" xml:space="preserve">
-    <value>Turns the password into the encryption keys with a deliberately costly calculation that makes guessing it very slow.</value>
+    <value>Turns the password into the encryption keys with a deliberately costly calculation that makes guessing it very slow. Both options are very secure; each suits a different kind of computer.</value>
   </data>
   <data name="CompressionSummary" xml:space="preserve">
     <value>Reduces the size of the data before it is encrypted, without altering it. Each option balances space and time differently.</value>
@@ -400,19 +400,19 @@
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>A function designed to protect passwords against anyone trying to guess them, and the more recent of the two: it won an open international competition in 2015 and is standardized in RFC 9106. New backups use it with 256 MB of memory, which it goes through 4 times; that memory use prevents graphics cards or specialized chips from being used to test huge numbers of passwords at once. It is also designed to resist programs running on the same computer at the same time that try to get clues about the password by watching how it uses memory. A computer needs 256 MB of free memory to create or open a backup.</value>
+    <value>It goes through memory in two different ways. It starts with a fixed pattern that does not depend on the password, so that other programs running on the same computer at the same time cannot get clues about it by watching how it uses memory. It then switches to a pattern that does depend on the password, which makes shortcuts with graphics cards or specialized chips even harder. Thanks to that combination, it protects the password both on personal computers and on servers and other computers shared by several users.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
-    <value>Newer design that also withstands programs spying on the computer during the calculation.</value>
+    <value>Keeps the password safe on any computer, including those shared by several users, such as servers.</value>
   </data>
   <data name="ScryptDisplayName" xml:space="preserve">
-    <value>scrypt</value>
+    <value>Scrypt</value>
   </data>
   <data name="ScryptDescription" xml:space="preserve">
-    <value>A function designed to protect passwords against anyone trying to guess them, and the older of the two: it was published in 2009, is standardized in RFC 7914, and has been analyzed publicly for longer. New backups use it with 256 MB of memory, which it fills and then reads back in an order that depends on the password; that memory use prevents graphics cards or specialized chips from being used to test huge numbers of passwords at once. Because that order depends on the password, a program running on the same computer at the same time could get clues about it by watching how memory is used, so it is best suited to computers that run only trusted programs. A computer needs 256 MB of free memory to create or open a backup.</value>
+    <value>It fills a large amount of memory with data obtained from the password and then reads it back, jumping from one point to another according to that same data. As a result, anyone trying to guess the password needs all of that memory on every attempt: trying to save memory makes the calculation take so much longer that it does not pay off, and graphics cards or specialized chips lose much of their advantage. It is built from simple, well-known cryptographic components, which makes how it works easy to understand and check.</value>
   </data>
   <data name="ScryptSummary" xml:space="preserve">
-    <value>Older design with more years of scrutiny; suited to computers that run only trusted programs.</value>
+    <value>Demands all of its memory on every attempt, with no shortcut that pays off; suited to personal computers.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Full</value>

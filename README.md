@@ -50,7 +50,7 @@ a key that only your password can produce.**
 
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC) and stored in padded packs of up to 16 MiB
 - **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
-- **🔑 Two Memory-Hard Key Derivation Functions** — Argon2id, the password hashing function RFC 9106 recommends, and scrypt, standardized in RFC 7914, both from libsodium
+- **🔑 Two Memory-Hard Key Derivation Functions** — Argon2id, the password hashing function RFC 9106 recommends, and Scrypt, standardized in RFC 7914, both from libsodium
 - **🗜️ Automatic Zstandard Compression** — By default, every file is compressed except those whose extension names a format that is already compressed, such as photos, video, music or archives; compression can also be turned off or applied to everything
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
@@ -106,7 +106,7 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 
 | Layer                | What BackupZCrypt does                                                                                                                                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Key derivation**   | Your password and a 16-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 1 lane) or scrypt (N = 2^18, r = 8, p = 1, which is 256 MiB, over the salt zero-padded to the 32 bytes libsodium takes); the costs are recorded in the archive so later versions can raise them |
+| **Key derivation**   | Your password and a 16-byte random salt produce a 256-bit master key through Argon2id (256 MiB, 4 passes, 1 lane) or Scrypt (N = 2^18, r = 8, p = 1, which is 256 MiB, over the salt zero-padded to the 32 bytes libsodium takes); the costs are recorded in the archive so later versions can raise them |
 | **Key separation**   | HKDF-SHA256 expands that master key into three sub-keys bound to their algorithm and purpose: one encrypts the chunks, one the manifest, and one keys the hash that identifies each chunk                                                       |
 | **Chunk hashes**     | Each chunk is identified, and deduplicated, by a BLAKE2b-256 hash keyed with that sub-key, so without your password nobody can work out the hash of a known file and look for it in a manifest                                                  |
 | **Chunk encryption** | Each chunk is compressed when the compression mode calls for it, then sealed with the chosen AEAD cipher under a fresh random nonce stored with it (256-bit for AEGIS-256, 192-bit for XChaCha20-Poly1305), bound to its keyed hash              |

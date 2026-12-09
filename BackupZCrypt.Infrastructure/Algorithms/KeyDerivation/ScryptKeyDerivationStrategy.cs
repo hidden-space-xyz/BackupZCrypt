@@ -10,16 +10,16 @@ using ScryptParameters = NSec.Cryptography.ScryptParameters;
 namespace BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Key-derivation strategy using the memory-hard scrypt function (libsodium, through NSec), with the
+/// Key-derivation strategy using the memory-hard Scrypt function (libsodium, through NSec), with the
 /// memory cost the archive records as the cost parameter N, its time cost as the parallelization p,
 /// and the block size <see cref="KeyDerivationPolicy.ScryptBlockSize"/> fixes. The UTF-8 password
 /// bytes are cleared in a <see langword="finally"/> block, and the derived key is cleared if
 /// derivation fails.
 /// </summary>
 /// <remarks>
-/// libsodium takes a scrypt salt of <see cref="KeyDerivationPolicy.ScryptSaltSize"/> bytes, so the
+/// libsodium takes a Scrypt salt of <see cref="KeyDerivationPolicy.ScryptSaltSize"/> bytes, so the
 /// master salt is padded with zero bytes to that length. The padding keeps every random bit of the
-/// salt, and the result is the scrypt of RFC 7914 over the padded salt, which any implementation
+/// salt, and the result is the Scrypt of RFC 7914 over the padded salt, which any implementation
 /// reproduces. A salt of any other length than <see cref="EncryptionConstants.SaltSize"/> is
 /// rejected, so two different salts never pad to the same bytes.
 /// </remarks>
@@ -31,7 +31,7 @@ internal sealed class ScryptKeyDerivationStrategy : IKeyDerivationAlgorithmStrat
     public KeyDerivationAlgorithm Id => KeyDerivationAlgorithm.Scrypt;
 
     /// <summary>
-    /// Derives a key from a password and salt using scrypt, straight into the caller's buffer.
+    /// Derives a key from a password and salt using Scrypt, straight into the caller's buffer.
     /// </summary>
     /// <param name="password">The password to derive the key from.</param>
     /// <param name="salt">The salt that makes the derivation unique per backup.</param>
@@ -71,7 +71,7 @@ internal sealed class ScryptKeyDerivationStrategy : IKeyDerivationAlgorithmStrat
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new CryptographicException("Failed to derive key with scrypt.", ex);
+            throw new CryptographicException("Failed to derive key with Scrypt.", ex);
         }
         finally
         {

@@ -7,7 +7,7 @@ using BackupZCrypt.Infrastructure.Algorithms.KeyDerivation;
 namespace BackupZCrypt.Test.Unit.Infrastructure.Algorithms.KeyDerivation;
 
 /// <summary>
-/// Unit tests for the key-derivation strategies (Argon2id and scrypt).
+/// Unit tests for the key-derivation strategies (Argon2id and Scrypt).
 /// </summary>
 /// <remarks>
 /// Each strategy wraps its provider's failures in a <see cref="CryptographicException"/>, the only
@@ -185,12 +185,12 @@ public sealed class KeyDerivationStrategyTests
     }
 
     /// <summary>
-    /// Pins the scrypt strategy to the scrypt of RFC 7914 with the memory cost as N, a block size r of
+    /// Pins the Scrypt strategy to the Scrypt of RFC 7914 with the memory cost as N, a block size r of
     /// 8, the iteration cost as p, and the salt padded with zero bytes to 32. The expected keys were
     /// computed with an implementation independent of libsodium (OpenSSL, through Node.js), so they
-    /// show that any scrypt implementation reproduces the keys these archives are written with.
+    /// show that any Scrypt implementation reproduces the keys these archives are written with.
     /// </summary>
-    /// <param name="iterations">The iteration cost, which is the scrypt parallelization p.</param>
+    /// <param name="iterations">The iteration cost, which is the Scrypt parallelization p.</param>
     /// <param name="expectedHex">The key the independent implementation derives.</param>
     [Theory]
     [InlineData(1, "7f2d2bebf125971c2ba107aeed292addc98d54151956df62d9401b3987679371")]

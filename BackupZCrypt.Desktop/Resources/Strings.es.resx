@@ -241,7 +241,7 @@
     <value>El cifrado convierte el contenido y los nombres de los archivos en datos ilegibles para quien no tenga la contraseña, y detecta cualquier alteración de la copia, accidental o intencionada. Las dos opciones ofrecen una protección muy sólida, sin ataques prácticos conocidos: usan claves de 256 bits, con tantas combinaciones posibles que probarlas todas es inviable. Al elegir, lo que importa es el procesador de los equipos en los que se vaya a usar la copia.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>La derivación de clave transforma la contraseña en las claves que cifran la copia. Es un cálculo lento y exigente en memoria a propósito: se hace una sola vez en cada operación y apenas añade unos segundos, pero quien intente adivinar la contraseña probando combinaciones tiene que pagar ese mismo coste en cada intento. Refuerza la protección de la contraseña, aunque no sustituye a una contraseña larga y que no se use en ningún otro sitio. Las dos opciones exigen la misma memoria en cada intento; al elegir, lo que importa es si en los equipos en los que se vaya a usar la copia pueden ejecutarse programas que no sean de confianza. Cada copia tiene además un valor aleatorio propio, de modo que la misma contraseña produce claves distintas en cada copia. Después, HKDF-SHA256 divide la clave obtenida en tres claves independientes, cada una dedicada a una sola tarea: cifrar los bloques de datos, cifrar la lista de archivos de la copia e identificar los bloques para la deduplicación.</value>
+    <value>La derivación de clave transforma la contraseña en las claves que cifran la copia. Es un cálculo lento y exigente en memoria a propósito: se hace una sola vez en cada operación y apenas añade unos segundos, pero quien intente adivinar la contraseña probando combinaciones tiene que pagar ese mismo coste en cada intento. Refuerza la protección de la contraseña, aunque no sustituye a una contraseña larga y que no se use en ningún otro sitio. Las dos opciones ofrecen una protección muy sólida; al elegir, lo que importa es si la copia se va a usar solo en equipos personales o también en equipos que comparten varios usuarios. Cada copia tiene además un valor aleatorio propio, de modo que la misma contraseña produce claves distintas en cada copia. Después, HKDF-SHA256 divide la clave obtenida en tres claves independientes, cada una dedicada a una sola tarea: cifrar los bloques de datos, cifrar la lista de archivos de la copia e identificar los bloques para la deduplicación.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
     <value>La compresión reduce el tamaño de los datos antes de cifrarlos, con el algoritmo Zstandard, que comprime y descomprime muy deprisa. Nunca altera los datos: al restaurar, cada archivo se recupera idéntico al original. Cada opción ofrece un equilibrio distinto entre el espacio que ocupa la copia y el tiempo necesario para crearla y restaurarla, y con cualquiera de ellas los datos repetidos se guardan una sola vez.</value>
@@ -250,7 +250,7 @@
     <value>Hace ilegibles el contenido y los nombres de los archivos para quien no tenga la contraseña. Las dos opciones son muy seguras; cada una se adapta a un tipo de procesador.</value>
   </data>
   <data name="KeyDerivationSummary" xml:space="preserve">
-    <value>Transforma la contraseña en las claves de cifrado con un cálculo costoso a propósito, que hace muy lento intentar adivinarla.</value>
+    <value>Transforma la contraseña en las claves de cifrado con un cálculo costoso a propósito, que hace muy lento intentar adivinarla. Las dos opciones son muy seguras; cada una se adapta a un tipo de equipo.</value>
   </data>
   <data name="CompressionSummary" xml:space="preserve">
     <value>Reduce el tamaño de los datos antes de cifrarlos, sin alterarlos. Cada opción equilibra de forma distinta el espacio y el tiempo.</value>
@@ -400,19 +400,19 @@
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>Función diseñada para proteger contraseñas frente a quien intenta adivinarlas, y la más reciente de las dos: ganó un concurso internacional abierto en 2015 y está normalizada en el RFC 9106. Las copias nuevas la usan con 256 MB de memoria, que recorre 4 veces; ese consumo de memoria impide aprovechar tarjetas gráficas o chips especializados para probar enormes cantidades de contraseñas a la vez. Además, está diseñada para resistir a los programas que, ejecutándose a la vez en el mismo equipo, intenten obtener pistas sobre la contraseña observando cómo usa la memoria. Para crear o abrir una copia, el equipo necesita 256 MB de memoria libre.</value>
+    <value>Recorre la memoria de dos formas distintas. Empieza con un recorrido fijo, que no depende de la contraseña, para que otros programas que se ejecuten a la vez en el mismo equipo no puedan obtener pistas sobre ella observando cómo usa la memoria. Después pasa a un recorrido que sí depende de la contraseña, lo que dificulta todavía más los atajos con tarjetas gráficas o chips especializados. Gracias a esa combinación, protege la contraseña tanto en equipos personales como en servidores y otros equipos que comparten varios usuarios.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
-    <value>Diseño más reciente, que además resiste a los programas que espíen el equipo durante el cálculo.</value>
+    <value>Mantiene la contraseña a salvo en cualquier equipo, incluidos los que comparten varios usuarios, como los servidores.</value>
   </data>
   <data name="ScryptDisplayName" xml:space="preserve">
-    <value>scrypt</value>
+    <value>Scrypt</value>
   </data>
   <data name="ScryptDescription" xml:space="preserve">
-    <value>Función diseñada para proteger contraseñas frente a quien intenta adivinarlas, y la más antigua de las dos: se publicó en 2009, está normalizada en el RFC 7914 y lleva más tiempo sometida a análisis públicos. Las copias nuevas la usan con 256 MB de memoria, que llena y después vuelve a leer en un orden que depende de la contraseña; ese consumo de memoria impide aprovechar tarjetas gráficas o chips especializados para probar enormes cantidades de contraseñas a la vez. Como ese orden depende de la contraseña, un programa que se ejecute a la vez en el mismo equipo podría obtener pistas sobre ella observando cómo se usa la memoria, por lo que es más adecuada para equipos que solo ejecutan programas de confianza. Para crear o abrir una copia, el equipo necesita 256 MB de memoria libre.</value>
+    <value>Llena una gran cantidad de memoria con datos obtenidos de la contraseña y después la vuelve a leer saltando de un punto a otro según esos mismos datos. Por eso, quien intente adivinar la contraseña necesita toda esa memoria en cada intento: si trata de ahorrarla, el cálculo se alarga tanto que no le compensa, y las tarjetas gráficas o los chips especializados pierden gran parte de su ventaja. Está construido con piezas criptográficas sencillas y bien conocidas, lo que facilita entender y comprobar su funcionamiento.</value>
   </data>
   <data name="ScryptSummary" xml:space="preserve">
-    <value>Diseño más antiguo y con más años de análisis; adecuado para equipos que solo ejecutan programas de confianza.</value>
+    <value>Obliga a usar toda su memoria en cada intento, sin atajos que compensen; adecuado para equipos personales.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Completa</value>

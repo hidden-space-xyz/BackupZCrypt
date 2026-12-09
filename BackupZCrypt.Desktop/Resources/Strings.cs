@@ -633,17 +633,17 @@ internal static class Strings
     public static string Argon2idSummary => Get();
 
     /// <summary>
-    /// Gets the scrypt display name.
+    /// Gets the Scrypt display name.
     /// </summary>
     public static string ScryptDisplayName => Get();
 
     /// <summary>
-    /// Gets the scrypt description.
+    /// Gets the Scrypt description.
     /// </summary>
     public static string ScryptDescription => Get();
 
     /// <summary>
-    /// Gets the scrypt short summary.
+    /// Gets the Scrypt short summary.
     /// </summary>
     public static string ScryptSummary => Get();
 
