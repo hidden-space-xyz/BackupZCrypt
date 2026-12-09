@@ -17,8 +17,8 @@ namespace BackupZCrypt.Test.Unit.Desktop.ViewModels;
 
 /// <summary>
 /// Unit tests for the create-backup page: the password gate it duplicates from the request validator,
-/// password generation and copying, the strength meter and breach check wiring, and the algorithm
-/// defaults it reads from settings.
+/// password generation and copying, the strength meter, and the algorithm defaults and breach check
+/// setting it reads from settings and hands to the create request.
 /// </summary>
 public sealed class CreateBackupViewModelTests
 {
@@ -82,7 +82,7 @@ public sealed class CreateBackupViewModelTests
     private readonly IClipboardService clipboardService = Substitute.For<IClipboardService>();
 
     /// <summary>
-    /// The substituted service behind password generation, the strength meter and the breach check.
+    /// The substituted service behind password generation and the strength meter.
     /// </summary>
     private readonly IPasswordService passwordService = Substitute.For<IPasswordService>();
 
@@ -221,111 +221,6 @@ public sealed class CreateBackupViewModelTests
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(256, true)]
-    [InlineData(257, false)]
-    internal void CheckPasswordBreachCommand_IsGatedOnAPasswordNoLongerThanTheMaximum(int length, bool expected)
-    {
-        var sut = CreateSut();
-
-        sut.Password = new string('a', length);
-
-        Assert.Equal(expected, sut.CheckPasswordBreachCommand.CanExecute(null));
-    }
-
-    [Theory]
-    [InlineData(PasswordBreachStatus.Breached, true, false, false)]
-    [InlineData(PasswordBreachStatus.NotBreached, false, true, false)]
-    [InlineData(PasswordBreachStatus.Unavailable, false, false, true)]
-    internal async Task CheckPasswordBreachCommand_ShowsTheOutcomeForTheCurrentPassword(
-        PasswordBreachStatus status,
-        bool breached,
-        bool notBreached,
-        bool unavailable
-    )
-    {
-        var sut = CreateSut();
-        _ = this.passwordService.CheckPasswordBreachAsync("typed-password", Arg.Any<CancellationToken>())
-            .Returns(status);
-        sut.Password = "typed-password";
-        bool[] shownBefore = [sut.IsPasswordBreached, sut.IsPasswordNotBreached, sut.IsBreachCheckUnavailable];
-
-        await sut.CheckPasswordBreachCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.Equal<bool>([false, false, false], shownBefore),
-            () => Assert.Equal(status, sut.BreachStatus),
-            () => Assert.Equal(breached, sut.IsPasswordBreached),
-            () => Assert.Equal(notBreached, sut.IsPasswordNotBreached),
-            () => Assert.Equal(unavailable, sut.IsBreachCheckUnavailable)
-        );
-    }
-
-    [Fact]
-    internal async Task Password_ChangedAfterACheck_DropsItsOutcome()
-    {
-        var sut = CreateSut();
-        _ = this.passwordService.CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(PasswordBreachStatus.Breached);
-        sut.Password = "breached-password";
-        await sut.CheckPasswordBreachCommand.ExecuteAsync(null);
-        List<string?> changed = [];
-        sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        sut.Password = "another-password";
-
-        Assert.Multiple(
-            () => Assert.Null(sut.BreachStatus),
-            () => Assert.False(sut.IsPasswordBreached),
-            () => Assert.Contains(nameof(CreateBackupViewModel.IsPasswordBreached), changed)
-        );
-    }
-
-    [Fact]
-    internal async Task Password_ChangedWhileACheckRuns_CancelsItAndIgnoresItsOutcome()
-    {
-        var sut = CreateSut();
-        TaskCompletionSource<PasswordBreachStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        CancellationToken handedOver = default;
-        _ = this.passwordService
-            .CheckPasswordBreachAsync("first-password", Arg.Do<CancellationToken>(token => handedOver = token))
-            .Returns(pending.Task);
-        sut.Password = "first-password";
-
-        var running = sut.CheckPasswordBreachCommand.ExecuteAsync(null);
-        var runningBeforeTheChange = sut.CheckPasswordBreachCommand.IsRunning;
-        sut.Password = "second-password";
-        var cancelled = handedOver.IsCancellationRequested;
-        pending.SetResult(PasswordBreachStatus.NotBreached);
-        await running;
-
-        Assert.Multiple(
-            () => Assert.True(runningBeforeTheChange),
-            () => Assert.True(cancelled),
-            () => Assert.Null(sut.BreachStatus)
-        );
-    }
-
-    [Fact]
-    internal async Task Password_ChangedWhileACheckRuns_EndsTheCheckQuietlyWhenItThrowsOnCancellation()
-    {
-        var sut = CreateSut();
-        _ = this.passwordService.CheckPasswordBreachAsync("first-password", Arg.Any<CancellationToken>())
-            .Returns(call => WaitUntilCancelledAsync(call.Arg<CancellationToken>()));
-        sut.Password = "first-password";
-
-        var running = sut.CheckPasswordBreachCommand.ExecuteAsync(null);
-        sut.Password = "second-password";
-        await running;
-
-        Assert.Multiple(
-            () => Assert.False(sut.CheckPasswordBreachCommand.IsRunning),
-            () => Assert.Null(sut.BreachStatus)
-        );
-    }
-
-    [Theory]
     [InlineData("abcdefgh", "", false)]
     [InlineData("abcdefgh", "abc", true)]
     [InlineData("abcdefgh", "abcdefgh", false)]
@@ -381,6 +276,109 @@ public sealed class CreateBackupViewModelTests
                     AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256),
                     sut.EncryptionName
                 )
+        );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task StartCommand_AsksForTheBreachCheckAsTheSavedSettingsSay(bool checkPasswordBreach)
+    {
+        var sut = CreateSut();
+        _ = this
+            .settingsStore.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
+            .Returns(BackupCreationSettings.DefaultValue with { CheckPasswordBreach = checkPasswordBreach });
+        var requests = StubCreateCapturingRequests();
+
+        await sut.OnNavigatedToAsync();
+        sut.SourcePath = "source";
+        sut.DestinationPath = "destination";
+        sut.Password = "good-password";
+        sut.ConfirmPassword = "good-password";
+        await sut.StartCommand.ExecuteAsync(null);
+
+        Assert.Equal(checkPasswordBreach, Assert.Single(requests).CheckPasswordBreach);
+    }
+
+    [Fact]
+    internal async Task StartCommand_BeforeTheSettingsWereLoaded_AsksForTheBreachCheck()
+    {
+        var sut = CreateSut();
+        var requests = StubCreateCapturingRequests();
+
+        sut.SourcePath = "source";
+        sut.DestinationPath = "destination";
+        sut.Password = "good-password";
+        sut.ConfirmPassword = "good-password";
+        await sut.StartCommand.ExecuteAsync(null);
+
+        Assert.True(Assert.Single(requests).CheckPasswordBreach);
+    }
+
+    [Fact]
+    internal async Task StartCommand_PasswordTheBreachCheckRefuses_ShowsTheRefusalAndKeepsThePassword()
+    {
+        var sut = CreateSut();
+        _ = this
+            .operations.CreateAsync(
+                Arg.Any<CreateBackupRequest>(),
+                Arg.Any<IProgress<BackupStatus>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result<BackupOutcome>.Failure(MessageCode.PasswordBreached));
+
+        sut.SourcePath = "source";
+        sut.DestinationPath = "destination";
+        sut.Password = "breached-password";
+        sut.ConfirmPassword = "breached-password";
+        await sut.StartCommand.ExecuteAsync(null);
+
+        Assert.Multiple(
+            () => Assert.False(sut.Session.ResultIsSuccess),
+            () => Assert.Equal(
+                MessageLocalizer.Localize(new LocalizableMessage(MessageCode.PasswordBreached)),
+                Assert.Single(sut.Session.Errors)
+            ),
+            () => Assert.Equal("breached-password", sut.Password)
+        );
+    }
+
+    [Fact]
+    internal async Task StartCommand_BreachCheckNotCompleted_AsksBeforeContinuingAndContinuesPastTheCheck()
+    {
+        var sut = CreateSut();
+        List<CreateBackupRequest> requests = [];
+        _ = this
+            .operations.CreateAsync(
+                Arg.Do<CreateBackupRequest>(requests.Add),
+                Arg.Any<IProgress<BackupStatus>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result<BackupOutcome>.Success(
+                    BackupOutcome.AwaitingConfirmation([new LocalizableMessage(MessageCode.PasswordBreachCheckUnavailable)])
+                ),
+                Result<BackupOutcome>.Success(
+                    BackupOutcome.Completed(new BackupResult(TimeSpan.FromSeconds(1), 16, 1, 1))
+                )
+            );
+
+        sut.SourcePath = "source";
+        sut.DestinationPath = "destination";
+        sut.Password = "good-password";
+        sut.ConfirmPassword = "good-password";
+        await sut.StartCommand.ExecuteAsync(null);
+        string[] warningsShown = [.. sut.Session.Warnings];
+        await sut.Session.ContinueAnywayCommand.ExecuteAsync(null);
+
+        Assert.Multiple(
+            () => Assert.Equal<string>(
+                [MessageLocalizer.Localize(new LocalizableMessage(MessageCode.PasswordBreachCheckUnavailable))],
+                warningsShown
+            ),
+            () => Assert.Equal<bool>([false, true], requests.Select(static r => r.ProceedOnWarnings)),
+            () => Assert.All(requests, static r => Assert.True(r.CheckPasswordBreach)),
+            () => Assert.True(sut.Session.ResultIsSuccess)
         );
     }
 
@@ -622,18 +620,6 @@ public sealed class CreateBackupViewModelTests
     private static string Describe(string candidate)
     {
         return candidate.Length <= 20 ? candidate : $"{candidate.Length} characters";
-    }
-
-    /// <summary>
-    /// Stands in for a breach check that never answers, ending only when it is cancelled.
-    /// </summary>
-    /// <param name="cancellationToken">The token that ends the wait.</param>
-    /// <returns>A task cancelled with <paramref name="cancellationToken"/>.</returns>
-    private static async Task<PasswordBreachStatus> WaitUntilCancelledAsync(CancellationToken cancellationToken)
-    {
-        await Task.Delay(Timeout.Infinite, cancellationToken);
-
-        return PasswordBreachStatus.NotBreached;
     }
 
     /// <summary>

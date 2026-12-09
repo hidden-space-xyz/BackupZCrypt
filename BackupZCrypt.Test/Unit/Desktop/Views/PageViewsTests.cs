@@ -6,7 +6,6 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.Desktop;
 using BackupZCrypt.Desktop.Controls;
 using BackupZCrypt.Desktop.Resources;
@@ -16,13 +15,12 @@ using BackupZCrypt.Test.Common;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using NSubstitute;
-
 namespace BackupZCrypt.Test.Unit.Desktop.Views;
 
 /// <summary>
 /// UI tests for the page views: each page lists every option its ViewModel offers, binds its password boxes,
-/// and can be walked with the keyboard, and the create page checks the typed password against known breaches.
+/// and can be walked with the keyboard, the settings page turns the password breach check on and off, and the
+/// create page offers no manual breach check.
 /// </summary>
 public sealed class PageViewsTests
 {
@@ -167,41 +165,65 @@ public sealed class PageViewsTests
     }
 
     [Fact]
-    internal Task CreateBackupView_CheckBreachButton_ChecksTheTypedPasswordAndShowsTheOutcome()
+    internal Task SettingsView_BreachCheckBox_ShowsTheSavedSettingAndTurnsTheCheckOff()
     {
         return HeadlessUi.RunAsync(async () =>
         {
-            var checker = Substitute.For<IPasswordBreachChecker>();
-            _ = checker.CheckAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(PasswordBreachStatus.Breached);
-            using var services = DesktopShell.CreateServices(s => s.AddSingleton(checker));
+            using var services = DesktopShell.CreateServices();
+            var page = services.GetRequiredService<SettingsViewModel>();
+            await page.OnNavigatedToAsync();
+            var window = HeadlessUi.Show(new SettingsView { DataContext = page });
+
+            try
+            {
+                var checkBox = window.GetLogicalDescendants()
+                    .OfType<CheckBox>()
+                    .Single(static c => AutomationProperties.GetName(c) == Strings.BreachCheckLabel);
+                var checkedBefore = checkBox.IsChecked;
+                var shownBefore = VisibleTextsIn(window);
+
+                _ = checkBox.Focus();
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(window).Contains(Strings.SettingsUnsavedChanges));
+
+                Assert.Multiple(
+                    () => Assert.True(checkedBefore),
+                    () => Assert.DoesNotContain(Strings.SettingsUnsavedChanges, shownBefore),
+                    () => Assert.False(checkBox.IsChecked),
+                    () => Assert.False(page.CheckPasswordBreach),
+                    () => Assert.True(page.HasUnsavedChanges)
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    internal Task CreateBackupView_PasswordField_OffersRevealGenerateAndCopyOnly()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
             var page = services.GetRequiredService<CreateBackupViewModel>();
             await page.OnNavigatedToAsync();
             var window = HeadlessUi.Show(new CreateBackupView { DataContext = page });
 
             try
             {
-                var button = window.GetVisualDescendants()
+                var actions = window.GetLogicalDescendants()
+                    .OfType<PasswordTextBox>()
+                    .First()
+                    .GetVisualDescendants()
                     .OfType<Button>()
-                    .Single(b => AutomationProperties.GetName(b) == Strings.CheckBreachTooltip);
-                var enabledWithoutPassword = button.IsEffectivelyEnabled;
-                var shownBefore = VisibleTextsIn(window);
+                    .Select(static b => AutomationProperties.GetName(b))
+                    .ToArray();
 
-                window.GetLogicalDescendants().OfType<PasswordTextBox>().First().Text = "correct horse battery";
-                Dispatcher.UIThread.RunJobs();
-                var enabledWithPassword = button.IsEffectivelyEnabled;
-                _ = button.Focus();
-                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-                await HeadlessUi.WaitUntilAsync(() => VisibleTextsIn(window).Contains(Strings.PasswordBreached));
-
-                Assert.Multiple(
-                    () => Assert.False(enabledWithoutPassword),
-                    () => Assert.True(enabledWithPassword),
-                    () => Assert.DoesNotContain(Strings.PasswordBreached, shownBefore),
-                    () => Assert.Contains(Strings.PasswordBreached, VisibleTextsIn(window)),
-                    () => Assert.DoesNotContain(Strings.PasswordNotBreached, VisibleTextsIn(window)),
-                    () => Assert.DoesNotContain(Strings.PasswordBreachUnavailable, VisibleTextsIn(window)),
-                    () => _ = checker.Received(1).CheckAsync("correct horse battery", Arg.Any<CancellationToken>())
+                Assert.Equal<string?>(
+                    [Strings.RevealPasswordTooltip, Strings.GenerateButton, Strings.CopyPasswordTooltip],
+                    actions
                 );
             }
             finally

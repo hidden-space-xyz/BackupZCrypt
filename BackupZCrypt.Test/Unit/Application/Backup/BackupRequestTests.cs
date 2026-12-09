@@ -52,7 +52,7 @@ public sealed class BackupRequestTests
     }
 
     [Fact]
-    internal void ToString_OfACreate_RedactsTheConfirmationAndKeepsTheAlgorithms()
+    internal void ToString_OfACreate_RedactsTheConfirmationAndKeepsTheAlgorithmsAndTheBreachCheck()
     {
         var request = new CreateBackupRequest(
             "source",
@@ -61,7 +61,8 @@ public sealed class BackupRequestTests
             "another-secret",
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.Full
+            CompressionMode.Full,
+            CheckPasswordBreach: true
         );
 
         var text = request.ToString();
@@ -71,7 +72,8 @@ public sealed class BackupRequestTests
             () => Assert.Contains("ConfirmPassword = ***", text, StringComparison.Ordinal),
             () => Assert.Contains("EncryptionAlgorithm = XChaCha20Poly1305", text, StringComparison.Ordinal),
             () => Assert.Contains("KeyDerivationAlgorithm = Argon2id", text, StringComparison.Ordinal),
-            () => Assert.Contains("Compression = Full", text, StringComparison.Ordinal)
+            () => Assert.Contains("Compression = Full", text, StringComparison.Ordinal),
+            () => Assert.Contains("CheckPasswordBreach = True", text, StringComparison.Ordinal)
         );
     }
 }

@@ -15,8 +15,9 @@ namespace BackupZCrypt.Desktop.ViewModels;
 
 /// <summary>
 /// ViewModel for the settings page: lets the user choose default encryption, key-derivation, and
-/// compression algorithms plus the UI language, persists those choices, and runs the benchmark that
-/// estimates how long a backup would take with them.
+/// compression algorithms, whether the password of a new backup is checked against known data
+/// breaches, and the UI language, persists those choices, and runs the benchmark that estimates how
+/// long a backup would take with them.
 /// </summary>
 internal sealed partial class SettingsViewModel : ViewModelBase
 {
@@ -80,6 +81,13 @@ internal sealed partial class SettingsViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial CompressionOption SelectedCompression { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the password of a new backup is checked against known
+    /// data breaches before the backup is written.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CheckPasswordBreach { get; set; }
 
     /// <summary>
     /// Gets or sets the selected UI language.
@@ -238,6 +246,7 @@ internal sealed partial class SettingsViewModel : ViewModelBase
         SelectedEncryption = EncryptionOptions[0];
         SelectedKeyDerivation = KeyDerivationOptions[0];
         SelectedCompression = CompressionOptions[0];
+        CheckPasswordBreach = BackupCreationSettings.DefaultValue.CheckPasswordBreach;
         SelectedLanguage = LanguageOptions[0];
         applyingStoredSettings = false;
         BenchmarkDataAmount = "100";
@@ -306,6 +315,7 @@ internal sealed partial class SettingsViewModel : ViewModelBase
             SelectedEncryption = EncryptionOptions.First(o => o.Id == defaults.EncryptionAlgorithm);
             SelectedKeyDerivation = KeyDerivationOptions.First(o => o.Id == defaults.KeyDerivationAlgorithm);
             SelectedCompression = CompressionOptions.First(o => o.Id == defaults.CompressionMode);
+            CheckPasswordBreach = defaults.CheckPasswordBreach;
 
             SelectedLanguage =
                 LanguageOptions.FirstOrDefault(o =>
@@ -376,15 +386,16 @@ internal sealed partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Builds the algorithm defaults the current selections describe.
+    /// Builds the settings for new backups the current selections describe.
     /// </summary>
-    /// <returns>The selected defaults.</returns>
+    /// <returns>The selected settings.</returns>
     private BackupCreationSettings CurrentDefaults()
     {
         return new BackupCreationSettings(
             SelectedEncryption.Id,
             SelectedKeyDerivation.Id,
-            SelectedCompression.Id
+            SelectedCompression.Id,
+            CheckPasswordBreach
         );
     }
 
@@ -446,6 +457,15 @@ internal sealed partial class SettingsViewModel : ViewModelBase
     /// </summary>
     /// <param name="value">The newly selected option.</param>
     partial void OnSelectedCompressionChanged(CompressionOption value)
+    {
+        OnSelectionEdited();
+    }
+
+    /// <summary>
+    /// Reacts to the breach check being turned on or off.
+    /// </summary>
+    /// <param name="value">Whether the breach check is on.</param>
+    partial void OnCheckPasswordBreachChanged(bool value)
     {
         OnSelectionEdited();
     }

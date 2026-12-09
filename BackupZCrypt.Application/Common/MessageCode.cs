@@ -388,4 +388,15 @@ public enum MessageCode
     /// The backup's lock file is a symbolic link or junction, so the create or update did not open it.
     /// </summary>
     BackupLockIsLink = 96,
+
+    /// <summary>
+    /// The password chosen for a new backup appears in known data breaches.
+    /// </summary>
+    PasswordBreached = 97,
+
+    /// <summary>
+    /// The password chosen for a new backup could not be checked against known data breaches because the
+    /// breach service did not answer.
+    /// </summary>
+    PasswordBreachCheckUnavailable = 98,
 }

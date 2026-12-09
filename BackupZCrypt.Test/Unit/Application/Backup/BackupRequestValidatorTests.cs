@@ -289,6 +289,58 @@ public sealed class BackupRequestValidatorTests
         return new string('a', 300_000);
     }
 
+    /// <summary>
+    /// Builds a create whose fields are each valid, asking for the breach check unless told otherwise.
+    /// </summary>
+    /// <param name="checkPasswordBreach">Whether the request asks for the breach check.</param>
+    /// <param name="confirmPassword">The confirmation, which matches the password unless a test changes it.</param>
+    /// <returns>The create request.</returns>
+    private static CreateBackupRequest BreachCheckedCreate(
+        bool checkPasswordBreach = true,
+        string confirmPassword = "Str0ng-Passw0rd!"
+    )
+    {
+        return new CreateBackupRequest(
+            SourceDir,
+            DestinationDir,
+            "Str0ng-Passw0rd!",
+            confirmPassword,
+            EncryptionAlgorithm.Aegis256,
+            KeyDerivationAlgorithm.Argon2id,
+            CheckPasswordBreach: checkPasswordBreach
+        );
+    }
+
+    /// <summary>
+    /// Makes the substitutes describe a source folder holding one file, a destination with no drive to
+    /// probe, and a strong password, so a create raises no error or warning of its own and only the
+    /// breach check is left to report anything.
+    /// </summary>
+    private void ArrangeCreateWithNothingToReport()
+    {
+        _ = this.fileOperations.FileExists(Arg.Any<string>()).Returns(false);
+        _ = this.fileOperations.DirectoryExists(SourceDir).Returns(true);
+        _ = this.directoryScan
+            .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
+            .Returns(Scan(Path.Join(SourceDir, "a.txt")));
+        _ = this.systemStorage.GetPathRoot(Arg.Any<string>()).Returns(string.Empty);
+        _ = this.passwordService.AnalyzePasswordStrength(Arg.Any<string>()).Returns(PasswordStrength.Strong);
+    }
+
+    /// <summary>
+    /// Supplies the failures of the breach service that are not a cancellation the caller asked for.
+    /// </summary>
+    /// <returns>One case per kind of failure.</returns>
+    public static TheoryData<Exception> BreachServiceFailureCases()
+    {
+        return new()
+        {
+            new HttpRequestException("no route to host"),
+            new TaskCanceledException("the request timed out"),
+            new InvalidOperationException("unexpected"),
+        };
+    }
+
     [Fact]
     internal async Task TakeSourceSnapshot_AfterAnalyzingACreate_HandsOverTheWalkOfThatRequestOnceAndOnlyAtThatPath()
     {
@@ -1483,5 +1535,153 @@ public sealed class BackupRequestValidatorTests
         Assert.Empty(warnings);
         _ = await this.fileOperations.DidNotReceive()
             .GetFilesAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(PasswordBreachStatus.Breached, true)]
+    [InlineData(PasswordBreachStatus.NotBreached, false)]
+    [InlineData(PasswordBreachStatus.Unavailable, false)]
+    internal async Task AnalyzeErrors_CreateAskingForTheBreachCheck_RefusesOnlyABreachedPassword(
+        PasswordBreachStatus status,
+        bool refused
+    )
+    {
+        this.ArrangeCreateWithNothingToReport();
+        _ = this.passwordService
+            .CheckPasswordBreachAsync("Str0ng-Passw0rd!", Arg.Any<CancellationToken>())
+            .Returns(status);
+
+        var errors = await this.CreateSut()
+            .AnalyzeErrorsAsync(BreachCheckedCreate(), TestContext.Current.CancellationToken);
+
+        MessageCode[] expected = refused ? [MessageCode.PasswordBreached] : [];
+        Assert.Equal(expected, Codes(errors));
+    }
+
+    [Theory]
+    [InlineData(PasswordBreachStatus.Unavailable, true)]
+    [InlineData(PasswordBreachStatus.NotBreached, false)]
+    [InlineData(PasswordBreachStatus.Breached, false)]
+    internal async Task AnalyzeWarnings_CreateAskingForTheBreachCheck_WarnsOnlyWhenTheCheckCouldNotBeCompleted(
+        PasswordBreachStatus status,
+        bool warned
+    )
+    {
+        this.ArrangeCreateWithNothingToReport();
+        _ = this.passwordService
+            .CheckPasswordBreachAsync("Str0ng-Passw0rd!", Arg.Any<CancellationToken>())
+            .Returns(status);
+
+        var warnings = await this.CreateSut()
+            .AnalyzeWarningsAsync(BreachCheckedCreate(), TestContext.Current.CancellationToken);
+
+        MessageCode[] expected = warned ? [MessageCode.PasswordBreachCheckUnavailable] : [];
+        Assert.Equal(expected, Codes(warnings));
+    }
+
+    [Fact]
+    internal async Task AnalyzeErrorsAndWarnings_CreateNotAskingForTheBreachCheck_NeverConsultTheService()
+    {
+        this.ArrangeCreateWithNothingToReport();
+        var sut = this.CreateSut();
+        var request = BreachCheckedCreate(checkPasswordBreach: false);
+
+        var errors = await sut.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+        var warnings = await sut.AnalyzeWarningsAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Empty(warnings)
+        );
+        _ = await this.passwordService.DidNotReceive()
+            .CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    internal async Task AnalyzeErrors_CreateWithAnotherError_DoesNotConsultTheBreachService()
+    {
+        this.ArrangeCreateWithNothingToReport();
+
+        var errors = await this.CreateSut()
+            .AnalyzeErrorsAsync(
+                BreachCheckedCreate(confirmPassword: "Other-Passw0rd!"),
+                TestContext.Current.CancellationToken
+            );
+
+        MessageCode[] expected = [MessageCode.PasswordMismatch];
+        Assert.Equal(expected, Codes(errors));
+        _ = await this.passwordService.DidNotReceive()
+            .CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    internal async Task AnalyzeErrorsThenWarnings_OfOneCreate_ConsultTheBreachServiceOnceAndAgainForANewRequest()
+    {
+        this.ArrangeCreateWithNothingToReport();
+        _ = this.passwordService
+            .CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(PasswordBreachStatus.Unavailable);
+        var sut = this.CreateSut();
+        var request = BreachCheckedCreate();
+
+        var errors = await sut.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+        var warnings = await sut.AnalyzeWarningsAsync(request, TestContext.Current.CancellationToken);
+        var callsForOneRequest = this.passwordService.ReceivedCalls().Count(
+            static call => call.GetMethodInfo().Name is nameof(IPasswordService.CheckPasswordBreachAsync)
+        );
+        var confirmedErrors = await sut.AnalyzeErrorsAsync(
+            request with { ProceedOnWarnings = true },
+            TestContext.Current.CancellationToken
+        );
+
+        MessageCode[] expectedWarnings = [MessageCode.PasswordBreachCheckUnavailable];
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Equal(expectedWarnings, Codes(warnings)),
+            () => Assert.Equal(1, callsForOneRequest),
+            () => Assert.Empty(confirmedErrors)
+        );
+        _ = await this.passwordService.Received(2)
+            .CheckPasswordBreachAsync("Str0ng-Passw0rd!", Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [MemberData(nameof(BreachServiceFailureCases))]
+    internal async Task AnalyzeErrorsAndWarnings_BreachServiceFails_TreatTheCheckAsNotCompleted(Exception failure)
+    {
+        this.ArrangeCreateWithNothingToReport();
+        _ = this.passwordService
+            .CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(failure);
+        var sut = this.CreateSut();
+        var request = BreachCheckedCreate();
+
+        var errors = await sut.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+        var warnings = await sut.AnalyzeWarningsAsync(request, TestContext.Current.CancellationToken);
+
+        MessageCode[] expectedWarnings = [MessageCode.PasswordBreachCheckUnavailable];
+        Assert.Multiple(
+            () => Assert.Empty(errors),
+            () => Assert.Equal(expectedWarnings, Codes(warnings))
+        );
+    }
+
+    [Fact]
+    internal async Task AnalyzeErrors_BreachCheckCancelledByTheCaller_PropagatesTheCancellation()
+    {
+        this.ArrangeCreateWithNothingToReport();
+        using CancellationTokenSource cancellation = new();
+        _ = this.passwordService
+            .CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await cancellation.CancelAsync();
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return PasswordBreachStatus.NotBreached;
+            });
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => this.CreateSut().AnalyzeErrorsAsync(BreachCheckedCreate(), cancellation.Token)
+        );
     }
 }

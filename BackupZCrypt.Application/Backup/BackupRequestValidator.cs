@@ -11,14 +11,14 @@ namespace BackupZCrypt.Application.Backup;
 
 /// <summary>
 /// Validates backup requests against the file system and storage, collecting blocking errors
-/// (invalid paths, missing sources, unusable passwords, a destination holding other data) and
-/// advisory warnings (low disk space, weak passwords, entries that will be skipped, a backup that
-/// will be replaced, files a restore may overwrite).
+/// (invalid paths, missing sources, unusable or breached passwords, a destination holding other data)
+/// and advisory warnings (low disk space, weak passwords, a breach check that could not be completed,
+/// entries that will be skipped, a backup that will be replaced, files a restore may overwrite).
 /// </summary>
 /// <param name="fileOperations">The service used to inspect files and directories.</param>
 /// <param name="directoryScanService">The service used to walk the source tree.</param>
 /// <param name="systemStorage">The service used to query drive readiness, format, and free space.</param>
-/// <param name="passwordService">The service used to assess password strength for warnings.</param>
+/// <param name="passwordService">The service used to assess password strength and check passwords against known data breaches.</param>
 /// <param name="algorithmCatalog">The catalog of algorithms this build can write an archive with.</param>
 internal sealed class BackupRequestValidator(
     IFileOperationsService fileOperations,
@@ -47,12 +47,20 @@ internal sealed class BackupRequestValidator(
     private static readonly ConditionalWeakTable<BackupRequest, CachedScan> ScanCache = [];
 
     /// <summary>
+    /// The breach check done for a create, kept for as long as the request object lives so the error
+    /// and warning passes over the same request consult the breach service once.
+    /// </summary>
+    private static readonly ConditionalWeakTable<CreateBackupRequest, CachedBreachCheck> BreachCheckCache = [];
+
+    /// <summary>
     /// Analyzes a request for blocking errors such as invalid or missing paths, password problems,
-    /// a destination that holds data other than a backup, and source/destination overlap.
+    /// a destination that holds data other than a backup, source/destination overlap, and, for a
+    /// create that asks for it, a password that appears in known data breaches.
     /// </summary>
     /// <remarks>
     /// The source and destination overlap checks are best-effort: when the paths cannot be probed they
-    /// are skipped, so an unreadable path never blocks the backup with a spurious error.
+    /// are skipped, so an unreadable path never blocks the backup with a spurious error. The breach
+    /// check consults an online service, so it runs only for a request that has no other error.
     /// </remarks>
     /// <param name="request">The backup request to validate.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -95,14 +103,15 @@ internal sealed class BackupRequestValidator(
         ValidatePassword(request, errors);
         ValidateConfirmPassword(request, errors);
         ValidateAlgorithms(request, errors);
+        this.ValidatePathOverlap(request, sourcePath, destinationPath, errors);
 
-        try
+        if (
+            errors.Count is 0
+            && request is CreateBackupRequest { CheckPasswordBreach: true } create
+            && await this.GetPasswordBreachStatusAsync(create, cancellationToken) is PasswordBreachStatus.Breached
+        )
         {
-            this.ValidatePathOverlap(request, sourcePath, destinationPath, errors);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return errors;
+            errors.Add(new LocalizableMessage(MessageCode.PasswordBreached));
         }
 
         return errors;
@@ -111,7 +120,7 @@ internal sealed class BackupRequestValidator(
     /// <summary>
     /// Analyzes a request for advisory warnings: low free space and a FAT32 destination for a create,
     /// a backup a create will replace, source entries a create or update will skip, files a restore
-    /// may overwrite, and a weak password on a create.
+    /// may overwrite, and, on a create, a weak password or a breach check that could not be completed.
     /// </summary>
     /// <remarks>
     /// Every probe is advisory and never fails the operation: a failure part-way through returns the
@@ -152,6 +161,7 @@ internal sealed class BackupRequestValidator(
                     }
 
                     this.CheckPasswordStrength(create, warnings);
+                    await this.CheckPasswordBreachCompletedAsync(create, warnings, cancellationToken);
                     break;
 
                 case UpdateBackupRequest:
@@ -410,7 +420,7 @@ internal sealed class BackupRequestValidator(
     /// <remarks>
     /// A restore may write into a folder that contains the backup, such as the root of the drive the
     /// backup lives on: the restore itself refuses any file whose target falls inside the backup
-    /// folder. The probe is best-effort and the caller owns its failure handling.
+    /// folder. The probe is best-effort: a source that cannot be probed is not checked.
     /// </remarks>
     /// <param name="request">The request whose operation decides whether a source inside the destination is allowed.</param>
     /// <param name="sourcePath">The normalized source path.</param>
@@ -428,7 +438,14 @@ internal sealed class BackupRequestValidator(
             return;
         }
 
-        if (!fileOperations.DirectoryExists(sourcePath))
+        try
+        {
+            if (!fileOperations.DirectoryExists(sourcePath))
+            {
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return;
         }
@@ -651,6 +668,71 @@ internal sealed class BackupRequestValidator(
         }
     }
 
+    /// <summary>
+    /// Warns when a create that asks for the breach check could not have its password checked, so the
+    /// user decides whether to go on without it.
+    /// </summary>
+    /// <param name="request">The create request carrying the chosen password.</param>
+    /// <param name="warnings">The list the findings are appended to.</param>
+    /// <param name="cancellationToken">A token to cancel the check.</param>
+    /// <returns>A task that completes once the check has been consulted.</returns>
+    private async Task CheckPasswordBreachCompletedAsync(
+        CreateBackupRequest request,
+        List<LocalizableMessage> warnings,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            request.CheckPasswordBreach
+            && await this.GetPasswordBreachStatusAsync(request, cancellationToken) is PasswordBreachStatus.Unavailable
+        )
+        {
+            warnings.Add(new LocalizableMessage(MessageCode.PasswordBreachCheckUnavailable));
+        }
+    }
+
+    /// <summary>
+    /// Checks the password of a create against known data breaches once per request, reusing the
+    /// outcome for later passes over the same request.
+    /// </summary>
+    /// <remarks>
+    /// Whatever keeps the check from completing, other than a cancellation the caller asked for, reads
+    /// as <see cref="PasswordBreachStatus.Unavailable"/> and never as
+    /// <see cref="PasswordBreachStatus.NotBreached"/>, so the user is always asked before a backup is
+    /// written with a password that was not checked.
+    /// </remarks>
+    /// <param name="request">The create request carrying the chosen password.</param>
+    /// <param name="cancellationToken">A token to cancel the check.</param>
+    /// <returns>The outcome of the check.</returns>
+    private async Task<PasswordBreachStatus> GetPasswordBreachStatusAsync(
+        CreateBackupRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (BreachCheckCache.TryGetValue(request, out var cached))
+        {
+            return cached.Status;
+        }
+
+        PasswordBreachStatus status;
+
+        try
+        {
+            status = await passwordService.CheckPasswordBreachAsync(request.Password, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            status = PasswordBreachStatus.Unavailable;
+        }
+
+        BreachCheckCache.AddOrUpdate(request, new CachedBreachCheck(status));
+        return status;
+    }
+
     /// <inheritdoc/>
     public SourceSnapshot? TakeSourceSnapshot(BackupRequest request, string sourcePath)
     {
@@ -741,4 +823,10 @@ internal sealed class BackupRequestValidator(
         long TotalBytes,
         long EstimatedPacks
     );
+
+    /// <summary>
+    /// The outcome of checking a create's password against known data breaches.
+    /// </summary>
+    /// <param name="Status">Whether the password was found, not found, or could not be checked.</param>
+    private sealed record class CachedBreachCheck(PasswordBreachStatus Status);
 }

@@ -88,7 +88,8 @@ public sealed class SettingsRoundTripTests
         var creation = new BackupCreationSettings(
             EncryptionAlgorithm.XChaCha20Poly1305,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.Full
+            CompressionMode.Full,
+            CheckPasswordBreach: false
         );
         var language = new LanguageSettings("es");
         var recentPaths = new RecentPathSettings(SourcePath, DestinationPath);

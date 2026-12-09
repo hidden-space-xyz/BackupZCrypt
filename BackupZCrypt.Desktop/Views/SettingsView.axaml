@@ -175,6 +175,21 @@
 
         <Border Classes="section">
           <Grid ColumnDefinitions="176,*">
+            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
+            <StackPanel Grid.Column="1" Spacing="14">
+              <TextBlock Classes="body" Text="{x:Static res:Strings.BreachCheckDescription}" />
+              <CheckBox AutomationProperties.Name="{x:Static res:Strings.BreachCheckLabel}"
+                        IsChecked="{Binding CheckPasswordBreach}">
+                <TextBlock Classes="label"
+                           TextWrapping="Wrap"
+                           Text="{x:Static res:Strings.BreachCheckLabel}" />
+              </CheckBox>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Classes="section">
+          <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.LanguageLabel}" />
             <StackPanel Grid.Column="1" Spacing="12">
               <ListBox Classes="segmented"

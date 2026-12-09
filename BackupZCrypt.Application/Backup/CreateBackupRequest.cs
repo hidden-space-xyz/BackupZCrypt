@@ -16,6 +16,12 @@ namespace BackupZCrypt.Application.Backup;
 /// <param name="KeyDerivationAlgorithm">The key derivation function used to derive the master key.</param>
 /// <param name="Compression">The compression mode that decides which chunks are compressed before encryption.</param>
 /// <param name="ProceedOnWarnings">Whether to continue when validation produces non-fatal warnings.</param>
+/// <param name="CheckPasswordBreach">
+/// Whether to check the password against known data breaches before the archive is written: a breached
+/// password is refused, and a check that cannot be completed raises a warning the user may proceed past.
+/// Every call checks again, so a request that proceeds past that warning still refuses a password the
+/// service now reports as breached.
+/// </param>
 public sealed record class CreateBackupRequest(
     string SourcePath,
     string DestinationPath,
@@ -24,7 +30,8 @@ public sealed record class CreateBackupRequest(
     EncryptionAlgorithm EncryptionAlgorithm,
     KeyDerivationAlgorithm KeyDerivationAlgorithm,
     CompressionMode Compression = CompressionMode.Automatic,
-    bool ProceedOnWarnings = false
+    bool ProceedOnWarnings = false,
+    bool CheckPasswordBreach = false
 ) : BackupRequest(SourcePath, DestinationPath, Password, ProceedOnWarnings)
 {
     /// <summary>
@@ -40,7 +47,8 @@ public sealed record class CreateBackupRequest(
             .Append(", ConfirmPassword = ***")
             .Append(", EncryptionAlgorithm = ").Append(this.EncryptionAlgorithm)
             .Append(", KeyDerivationAlgorithm = ").Append(this.KeyDerivationAlgorithm)
-            .Append(", Compression = ").Append(this.Compression);
+            .Append(", Compression = ").Append(this.Compression)
+            .Append(", CheckPasswordBreach = ").Append(this.CheckPasswordBreach);
 
         return true;
     }

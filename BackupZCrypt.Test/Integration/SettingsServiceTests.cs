@@ -168,6 +168,27 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
+    internal async Task GetOrCreateAsync_FileWrittenBeforeTheBreachCheckExisted_TurnsTheCheckOn()
+    {
+        using var dir = new TempDir();
+        var service = new SettingsService(new FileOperationsService(), dir.Path);
+
+        var filePath = service.GetFilePath<BackupCreationSettings>();
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        await File.WriteAllTextAsync(
+            filePath,
+            "{ \"EncryptionAlgorithm\": \"XChaCha20Poly1305\", \"KeyDerivationAlgorithm\": \"Argon2id\", \"CompressionMode\": \"None\" }",
+            TestContext.Current.CancellationToken
+        );
+
+        var settings = await service.GetOrCreateAsync<BackupCreationSettings>(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(settings.CheckPasswordBreach);
+    }
+
+    [Fact]
     internal async Task GetOrCreateAsync_WhenBaseDirectoryMissing_CreatesTheTreeAndPersistsDefaults()
     {
         using var dir = new TempDir();

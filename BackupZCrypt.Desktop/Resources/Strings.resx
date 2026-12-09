@@ -157,7 +157,7 @@
     <value>Settings</value>
   </data>
   <data name="SettingsSubtitle" xml:space="preserve">
-    <value>Encryption, key derivation, and compression for new backups, and the application language.</value>
+    <value>Encryption, key derivation, compression, and password breach check for new backups, and the application language.</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Help</value>
@@ -196,13 +196,13 @@
     <value>Password</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>The password is the only way to decrypt a backup: if it is lost, the data cannot be recovered. Keep it in a password manager. The meter shows the estimated strength of the password. The breach check queries Have I Been Pwned and sends only the first five characters of the SHA-1 hash of the password.</value>
+    <value>The password is the only way to decrypt a backup: if it is lost, the data cannot be recovered. Keep it in a password manager. The meter shows the estimated strength of the password. When a backup is created, Have I Been Pwned is queried to find out whether the password appears in known data breaches, unless the check is turned off in Settings; only the first five characters of the SHA-1 hash of the password are sent.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configure new backups</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>Settings is where the encryption, key derivation, and compression of new backups are selected, along with the application language. The sections below describe each option and the cases it is suited to. The benchmark estimates how long a backup would take on this computer with the selected options. Existing backups keep the algorithms they were created with.</value>
+    <value>Settings is where the encryption, key derivation, and compression of new backups are selected, along with whether their password is checked against known data breaches and the application language. The sections below describe each option and the cases it is suited to. The benchmark estimates how long a backup would take on this computer with the selected options. Existing backups keep the algorithms they were created with.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Locations</value>
@@ -624,20 +624,14 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copy password (cleared from the clipboard after 30 seconds)</value>
   </data>
-  <data name="CheckBreachTooltip" xml:space="preserve">
-    <value>Check the password against known data breaches</value>
+  <data name="BreachCheckSection" xml:space="preserve">
+    <value>Breached passwords</value>
   </data>
-  <data name="PasswordBreachChecking" xml:space="preserve">
-    <value>Checking known data breaches…</value>
+  <data name="BreachCheckDescription" xml:space="preserve">
+    <value>With the check, Have I Been Pwned is queried before a backup is created to find out whether its password appears in known data breaches, and a breached password is not accepted. Only the first five characters of the SHA-1 hash of the password are sent, never the password itself. If the service does not respond, for example without an internet connection, a prompt asks whether to continue without the check. Without the check, no external service is contacted, which suits computers without an internet connection.</value>
   </data>
-  <data name="PasswordBreached" xml:space="preserve">
-    <value>This password appears in known data breaches. Use a different password.</value>
-  </data>
-  <data name="PasswordNotBreached" xml:space="preserve">
-    <value>This password does not appear in any known data breach.</value>
-  </data>
-  <data name="PasswordBreachUnavailable" xml:space="preserve">
-    <value>Could not complete the breach check. Check the internet connection and try again.</value>
+  <data name="BreachCheckLabel" xml:space="preserve">
+    <value>Check the password of new backups against Have I Been Pwned</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>Could not save the settings. Check that the settings file can be written.</value>
@@ -752,5 +746,11 @@
   </data>
   <data name="BackupLockIsLink" xml:space="preserve">
     <value>The lock file (backup.lock) in the backup folder is a symbolic link or a junction, so it was not opened and nothing was changed. Delete the link and try again.</value>
+  </data>
+  <data name="PasswordBreached" xml:space="preserve">
+    <value>The password appears in known data breaches, so it cannot be used. Enter another one or generate a new one.</value>
+  </data>
+  <data name="PasswordBreachCheckUnavailable" xml:space="preserve">
+    <value>Could not check whether the password appears in known data breaches because Have I Been Pwned did not respond; the internet connection may be down or the service may be unavailable. Continuing creates the backup without that check.</value>
   </data>
 </root>

@@ -403,29 +403,19 @@ internal static class Strings
     public static string CopyPasswordTooltip => Get();
 
     /// <summary>
-    /// Gets the tooltip of the breach-check button.
+    /// Gets the heading of the settings section that turns the password breach check on or off.
     /// </summary>
-    public static string CheckBreachTooltip => Get();
+    public static string BreachCheckSection => Get();
 
     /// <summary>
-    /// Gets the message shown while the password is being checked against known data breaches.
+    /// Gets the explanation of what the password breach check does and when to turn it off.
     /// </summary>
-    public static string PasswordBreachChecking => Get();
+    public static string BreachCheckDescription => Get();
 
     /// <summary>
-    /// Gets the warning shown when the password appears in known data breaches.
+    /// Gets the label of the check box that turns the password breach check on or off.
     /// </summary>
-    public static string PasswordBreached => Get();
-
-    /// <summary>
-    /// Gets the message shown when the password appears in no known data breach.
-    /// </summary>
-    public static string PasswordNotBreached => Get();
-
-    /// <summary>
-    /// Gets the message shown when the breach check could not be completed.
-    /// </summary>
-    public static string PasswordBreachUnavailable => Get();
+    public static string BreachCheckLabel => Get();
 
     /// <summary>
     /// Gets the warnings panel title.

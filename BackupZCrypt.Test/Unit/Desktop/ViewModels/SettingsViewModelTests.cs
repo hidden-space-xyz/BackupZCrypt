@@ -16,8 +16,8 @@ namespace BackupZCrypt.Test.Unit.Desktop.ViewModels;
 
 /// <summary>
 /// Unit tests for the settings page: the option lists it builds from the algorithm catalog, the
-/// reload of the stored defaults each time the page is shown, persistence and the language restart
-/// note, and the benchmark amount parsing.
+/// reload of the stored defaults and breach check setting each time the page is shown, persistence and
+/// the language restart note, and the benchmark amount parsing.
 /// </summary>
 public sealed class SettingsViewModelTests
 {
@@ -243,6 +243,62 @@ public sealed class SettingsViewModelTests
             () => Assert.True(sut.ShowSavedNotice),
             () => Assert.Equal(expectRestartNote, sut.ShowRestartNote)
         );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task OnNavigatedToAsync_ShowsTheStoredBreachCheckSettingAsUnedited(bool checkPasswordBreach)
+    {
+        var sut = CreateSut();
+        StubStoredSettings(
+            BackupCreationSettings.DefaultValue with { CheckPasswordBreach = checkPasswordBreach },
+            LanguageSettings.DefaultValue
+        );
+
+        await sut.OnNavigatedToAsync();
+
+        Assert.Multiple(
+            () => Assert.Equal(checkPasswordBreach, sut.CheckPasswordBreach),
+            () => Assert.False(sut.HasUnsavedChanges)
+        );
+    }
+
+    [Fact]
+    internal async Task CheckPasswordBreach_TurnedOffAndSaved_PersistsItWithTheAlgorithms()
+    {
+        var sut = CreateSut();
+        StubStoredSettings(BackupCreationSettings.DefaultValue, LanguageSettings.DefaultValue);
+        List<BackupCreationSettings> saved = [];
+        _ = this
+            .settingsStore.SaveAsync(Arg.Do<BackupCreationSettings>(saved.Add), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _ = this
+            .settingsStore.SaveAsync(Arg.Any<LanguageSettings>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        await sut.OnNavigatedToAsync();
+        var checkedWhenShown = sut.CheckPasswordBreach;
+        sut.CheckPasswordBreach = false;
+        var unsavedWhileEdited = sut.HasUnsavedChanges;
+        await sut.SaveCommand.ExecuteAsync(null);
+
+        Assert.Multiple(
+            () => Assert.True(checkedWhenShown),
+            () => Assert.True(unsavedWhileEdited),
+            () => Assert.Equal<BackupCreationSettings>(
+                [BackupCreationSettings.DefaultValue with { CheckPasswordBreach = false }],
+                saved
+            ),
+            () => Assert.False(sut.HasUnsavedChanges),
+            () => Assert.True(sut.ShowSavedNotice)
+        );
+    }
+
+    [Fact]
+    internal void Constructor_TurnsTheBreachCheckOnBeforeAnySettingsAreLoaded()
+    {
+        Assert.True(CreateSut().CheckPasswordBreach);
     }
 
     [Fact]

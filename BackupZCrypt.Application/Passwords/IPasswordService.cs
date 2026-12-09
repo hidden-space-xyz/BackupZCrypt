@@ -16,8 +16,8 @@ public interface IPasswordService
 
     /// <summary>
     /// Checks whether a password appears in a public corpus of passwords exposed in data breaches,
-    /// disclosing no more than a short prefix of its hash. Check a password when the user asks, never
-    /// on every keystroke.
+    /// disclosing no more than a short prefix of its hash. Check a password once, when it is submitted,
+    /// never on every keystroke.
     /// </summary>
     /// <param name="password">The password, at most <see cref="PasswordConstants.MaxLength"/> characters.</param>
     /// <param name="cancellationToken">A token to cancel the check.</param>

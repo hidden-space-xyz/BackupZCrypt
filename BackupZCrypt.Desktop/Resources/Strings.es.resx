@@ -157,7 +157,7 @@
     <value>Ajustes</value>
   </data>
   <data name="SettingsSubtitle" xml:space="preserve">
-    <value>Cifrado, derivación de clave y compresión de las copias nuevas, e idioma de la aplicación.</value>
+    <value>Cifrado, derivación de clave, compresión y comprobación de la contraseña de las copias nuevas, e idioma de la aplicación.</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Ayuda</value>
@@ -196,13 +196,13 @@
     <value>Contraseña</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>La contraseña es la única forma de descifrar una copia: si se pierde, los datos no se pueden recuperar. Guárdala en un gestor de contraseñas. El medidor indica la fortaleza estimada de la contraseña. La comprobación de filtraciones consulta Have I Been Pwned y solo envía los cinco primeros caracteres del hash SHA-1 de la contraseña.</value>
+    <value>La contraseña es la única forma de descifrar una copia: si se pierde, los datos no se pueden recuperar. Guárdala en un gestor de contraseñas. El medidor indica la fortaleza estimada de la contraseña. Al crear una copia se comprueba en Have I Been Pwned si la contraseña aparece en filtraciones de datos conocidas, salvo que la comprobación se desactive en Ajustes; solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configurar las copias nuevas</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión de las copias nuevas, además del idioma de la aplicación. Las secciones siguientes describen cada opción y los casos para los que es adecuada. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las copias existentes conservan los algoritmos con los que se crearon.</value>
+    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión de las copias nuevas, si su contraseña se comprueba en filtraciones de datos conocidas y el idioma de la aplicación. Las secciones siguientes describen cada opción y los casos para los que es adecuada. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las copias existentes conservan los algoritmos con los que se crearon.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Ubicaciones</value>
@@ -624,20 +624,14 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copiar contraseña (se borra del portapapeles a los 30 segundos)</value>
   </data>
-  <data name="CheckBreachTooltip" xml:space="preserve">
-    <value>Comprobar la contraseña en filtraciones de datos conocidas</value>
+  <data name="BreachCheckSection" xml:space="preserve">
+    <value>Contraseñas filtradas</value>
   </data>
-  <data name="PasswordBreachChecking" xml:space="preserve">
-    <value>Comprobando filtraciones de datos conocidas…</value>
+  <data name="BreachCheckDescription" xml:space="preserve">
+    <value>Con la comprobación, antes de crear una copia se consulta en Have I Been Pwned si su contraseña aparece en filtraciones de datos conocidas, y una contraseña filtrada no se acepta. Solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña, nunca la contraseña. Si el servicio no responde, por ejemplo por falta de conexión a internet, se pregunta si continuar sin la comprobación. Sin la comprobación no se consulta ningún servicio externo, lo que es adecuado en equipos sin conexión a internet.</value>
   </data>
-  <data name="PasswordBreached" xml:space="preserve">
-    <value>Esta contraseña aparece en filtraciones de datos conocidas. Usa una contraseña distinta.</value>
-  </data>
-  <data name="PasswordNotBreached" xml:space="preserve">
-    <value>Esta contraseña no aparece en ninguna filtración de datos conocida.</value>
-  </data>
-  <data name="PasswordBreachUnavailable" xml:space="preserve">
-    <value>No se pudo completar la comprobación de filtraciones. Comprueba la conexión a internet e inténtalo de nuevo.</value>
+  <data name="BreachCheckLabel" xml:space="preserve">
+    <value>Comprobar la contraseña de las copias nuevas en Have I Been Pwned</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>No se pudieron guardar los ajustes. Comprueba que se puede escribir en el archivo de ajustes.</value>
@@ -752,5 +746,11 @@
   </data>
   <data name="BackupLockIsLink" xml:space="preserve">
     <value>El archivo de bloqueo (backup.lock) de la carpeta de la copia es un enlace simbólico o una unión, por lo que no se abrió ni se modificó nada. Elimina el enlace e inténtalo de nuevo.</value>
+  </data>
+  <data name="PasswordBreached" xml:space="preserve">
+    <value>La contraseña aparece en filtraciones de datos conocidas, por lo que no se puede usar. Escribe otra o genera una nueva.</value>
+  </data>
+  <data name="PasswordBreachCheckUnavailable" xml:space="preserve">
+    <value>No se pudo comprobar si la contraseña aparece en filtraciones de datos conocidas porque Have I Been Pwned no respondió; puede faltar la conexión a internet o el servicio puede no estar disponible. Si se continúa, la copia se crea sin esa comprobación.</value>
   </data>
 </root>

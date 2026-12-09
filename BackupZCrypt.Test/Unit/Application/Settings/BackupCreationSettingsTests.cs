@@ -12,16 +12,32 @@ namespace BackupZCrypt.Test.Unit.Application.Settings;
 public sealed class BackupCreationSettingsTests
 {
     [Fact]
-    internal void DefaultValue_PreselectsTheCipherRecommendedForThisComputerArgon2idAndAutomaticCompression()
+    internal void DefaultValue_PreselectsTheCipherRecommendedForThisComputerArgon2idAutomaticCompressionAndTheBreachCheck()
     {
         Assert.Equal(
             new BackupCreationSettings(
                 RecommendedEncryption.ForThisComputer,
                 KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.Automatic
+                CompressionMode.Automatic,
+                CheckPasswordBreach: true
             ),
             BackupCreationSettings.DefaultValue
         );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal void RestrictedTo_KeepsTheBreachCheckSettingWhateverTheCatalogOffers(bool checkPasswordBreach)
+    {
+        BackupCreationSettings stored = new(
+            (EncryptionAlgorithm)77,
+            KeyDerivationAlgorithm.Argon2id,
+            CompressionMode.Full,
+            checkPasswordBreach
+        );
+
+        Assert.Equal(checkPasswordBreach, stored.RestrictedTo(AlgorithmCatalogs.Every()).CheckPasswordBreach);
     }
 
     [Fact]
