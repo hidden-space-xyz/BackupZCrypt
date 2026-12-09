@@ -10,7 +10,7 @@ namespace BackupZCrypt.Application.Algorithms;
 /// offers a choice the engine would then refuse. Every list holds each value once; the encryption
 /// and key derivation lists are never empty and in identifier order, and the compression list holds
 /// every <see cref="CompressionMode"/> in the order a front end shows them, led by the recommended
-/// <see cref="CompressionMode.Selective"/>.
+/// <see cref="CompressionMode.Automatic"/>.
 /// </remarks>
 public interface IAlgorithmCatalog
 {
@@ -25,7 +25,7 @@ public interface IAlgorithmCatalog
     public IReadOnlyList<KeyDerivationAlgorithm> KeyDerivationAlgorithms { get; }
 
     /// <summary>
-    /// Gets the compression modes chunks can be stored with: <see cref="CompressionMode.Selective"/>,
+    /// Gets the compression modes chunks can be stored with: <see cref="CompressionMode.Automatic"/>,
     /// <see cref="CompressionMode.None"/>, and <see cref="CompressionMode.Full"/>, in that order.
     /// </summary>
     public IReadOnlyList<CompressionMode> CompressionModes { get; }

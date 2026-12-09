@@ -295,7 +295,13 @@ public sealed class ChunkedBackupSecurityTests
                 Password,
                 MessageCode.InvalidPassword
             ),
-            ("key derivation lane count set to two", 14, 2, Password, MessageCode.ManifestUnsupported),
+            (
+                "key derivation iterations raised past the accepted ceiling",
+                10,
+                KeyDerivationPolicy.Argon2idMaximumIterations + 1,
+                Password,
+                MessageCode.ManifestUnsupported
+            ),
             ("master salt bit-flipped", 21, (byte)(pristine[21] ^ 0xFF), Password, MessageCode.InvalidPassword),
             ("manifest nonce bit-flipped", 40, (byte)(pristine[40] ^ 0xFF), Password, MessageCode.InvalidPassword),
             (
@@ -392,10 +398,6 @@ public sealed class ChunkedBackupSecurityTests
                 }
             ),
             (
-                "negative file size",
-                manifest with { Files = [entry with { TotalSize = -1 }] }
-            ),
-            (
                 "invalid chunk hash length",
                 manifest with
                 {
@@ -471,10 +473,6 @@ public sealed class ChunkedBackupSecurityTests
                 }
             ),
             (
-                "chunk sizes do not add up",
-                manifest with { Files = [entry with { TotalSize = entry.TotalSize + 1 }] }
-            ),
-            (
                 "invalid chunk hash",
                 manifest with
                 {
@@ -512,7 +510,7 @@ public sealed class ChunkedBackupSecurityTests
     }
 
     [Fact]
-    internal async Task RestoreAsync_ManifestUnderDeclaresFileSize_IsRejectedBeforeWriting()
+    internal async Task RestoreAsync_ManifestUnderDeclaresChunkSize_IsRejectedBeforeWriting()
     {
         await using var provider = TestHost.CreateProvider();
         var operations = provider.GetRequiredService<IBackupOperations>();
@@ -531,10 +529,11 @@ public sealed class ChunkedBackupSecurityTests
         );
         using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8));
         var entry = manifest.Files[0];
+        var chunk = Assert.Single(entry.Chunks);
 
-        Assert.Equal(5000L, entry.TotalSize);
+        Assert.Equal(5000, chunk.Size);
 
-        var understated = manifest with { Files = [entry with { TotalSize = 1L }] };
+        var understated = manifest with { Files = [entry with { Chunks = [chunk with { Size = 1 }] }] };
         await SaveManifestAsync(provider, destination.Path, preamble, manifestKey, understated);
 
         var result = await operations.RestoreAsync(
@@ -547,7 +546,7 @@ public sealed class ChunkedBackupSecurityTests
                 result.IsSuccess && result.Value.Completion!.IsSuccess,
                 "Restore accepted a chunk that decompresses past the size the manifest declares."
             ),
-            () => Assert.Contains(MessageCode.UnexpectedErrorFormat, CollectCodes(result)),
+            () => Assert.Contains(MessageCode.DecryptionErrorFormat, CollectCodes(result)),
             () => Assert.Empty(FilesUnder(restored.Path))
         );
     }
@@ -689,7 +688,6 @@ public sealed class ChunkedBackupSecurityTests
                 manifest,
                 backupRoot,
                 manifestKey,
-                preamble.Algorithm,
                 CancellationToken.None
             );
 

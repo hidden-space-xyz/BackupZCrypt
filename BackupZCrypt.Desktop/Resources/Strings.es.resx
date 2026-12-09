@@ -417,13 +417,13 @@
   <data name="FullCompressionDescription" xml:space="preserve">
     <value>Comprime todos los datos, incluidos los archivos de formatos ya comprimidos. La copia ocupa algo menos que con la opción Automática y tarda más en crearse y en restaurarse.</value>
   </data>
-  <data name="SelectiveCompressionName" xml:space="preserve">
+  <data name="AutomaticCompressionName" xml:space="preserve">
     <value>Automática</value>
   </data>
-  <data name="SelectiveCompressionSummary" xml:space="preserve">
+  <data name="AutomaticCompressionSummary" xml:space="preserve">
     <value>Comprime todos los datos salvo los archivos de formatos ya comprimidos. Adecuada para contenido variado, como documentos junto con fotos, vídeo o música.</value>
   </data>
-  <data name="SelectiveCompressionDescription" xml:space="preserve">
+  <data name="AutomaticCompressionDescription" xml:space="preserve">
     <value>La decisión depende de la extensión del archivo: los de formatos ya comprimidos (imagen, vídeo, audio, archivos comprimidos y documentos de Office) se guardan sin comprimir y el resto se comprime. La copia ocupa casi lo mismo que con la opción Completa y tarda menos en crearse y en restaurarse.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
@@ -506,9 +506,6 @@
   </data>
   <data name="ManifestWriteFailedFormat" xml:space="preserve">
     <value>No se pudo escribir el manifiesto: {0}</value>
-  </data>
-  <data name="ManifestInvalidMasterSalt" xml:space="preserve">
-    <value>No se pudo escribir el manifiesto: la sal maestra no tiene la longitud requerida.</value>
   </data>
   <data name="ManifestUnsupportedAlgorithm" xml:space="preserve">
     <value>No se pudo escribir el manifiesto: indica un algoritmo que esta versión no admite.</value>

@@ -202,13 +202,13 @@ public sealed class ChunkStoreTests : IDisposable
     }
 
     [Fact]
-    internal async Task ChunkAndEncryptFile_Selective_CompressesEveryChunkOfAFileUnlessItsExtensionNamesACompressedFormat()
+    internal async Task ChunkAndEncryptFile_Automatic_CompressesEveryChunkOfAFileUnlessItsExtensionNamesACompressedFormat()
     {
         var fileOperations = CreateFileOperations();
         var shrinks = CreateChunk(6);
         var random = new byte[1024];
         new Random(99).NextBytes(random);
-        var target = this.CreateTarget(null, mode: CompressionMode.Selective);
+        var target = this.CreateTarget(null, mode: CompressionMode.Automatic);
         using var context = CreateContext(fileOperations);
 
         var text = await ChunkAsync(new(fileOperations, ChunkingInto(CreateChunk(6), random)), target, context, "notes.txt");
@@ -569,7 +569,7 @@ public sealed class ChunkStoreTests : IDisposable
     /// <param name="store">The chunk store under test.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache.</param>
     /// <param name="context">The run's chunk slots and pack writer.</param>
-    /// <param name="relativePath">The path the file is recorded under, whose extension selective compression reads.</param>
+    /// <param name="relativePath">The path the file is recorded under, whose extension automatic compression reads.</param>
     /// <returns>The manifest entry the store produces.</returns>
     private static Task<ChunkManifestFileEntry> ChunkAsync(
         ChunkStore store,
@@ -699,7 +699,7 @@ public sealed class ChunkStoreTests : IDisposable
     /// <returns>The entry.</returns>
     private static ChunkManifestFileEntry Entry(string path, params ChunkManifestChunkRef[] chunks)
     {
-        return new ChunkManifestFileEntry(path, chunks.Sum(static c => (long)c.Size), chunks, DateTime.UnixEpoch);
+        return new ChunkManifestFileEntry(path, chunks, DateTime.UnixEpoch);
     }
 
     /// <summary>
@@ -797,7 +797,7 @@ public sealed class ChunkStoreTests : IDisposable
     private static async Task<byte[]> OpenAsync(ChunkTarget target, byte[] stored, ChunkManifestChunkRef chunk)
     {
         await using MemoryStream destination = new();
-        _ = await target.Cipher.Sealer.OpenAsync(
+        await target.Cipher.Sealer.OpenAsync(
             stored,
             Convert.FromBase64String(chunk.Hash),
             chunk.Size,

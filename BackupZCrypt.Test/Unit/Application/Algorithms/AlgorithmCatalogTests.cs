@@ -47,7 +47,7 @@ public sealed class AlgorithmCatalogTests
             () => Assert.Equal([KeyDerivationAlgorithm.Argon2id], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(
-                    [CompressionMode.Selective, CompressionMode.None, CompressionMode.Full],
+                    [CompressionMode.Automatic, CompressionMode.None, CompressionMode.Full],
                     catalog.CompressionModes
                 )
         );

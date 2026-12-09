@@ -82,15 +82,12 @@ internal sealed class ChunkStore(
                 StreamConstants.CopyBufferSize
             );
 
-            long actualFileSize = 0;
             await foreach (
                 var chunkData in chunkingStrategy
                     .ChunkAsync(fileStream, cancellationToken)
                     .ConfigureAwait(false)
             )
             {
-                actualFileSize = checked(actualFileSize + chunkData.Length);
-
                 try
                 {
                     await context.ChunkSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -120,7 +117,6 @@ internal sealed class ChunkStore(
             return ManifestEntries.WithMetadata(
                 new ChunkManifestFileEntry(
                     relativePath,
-                    actualFileSize,
                     chunkRefs,
                     metadata.LastWriteTimeUtc
                 ),

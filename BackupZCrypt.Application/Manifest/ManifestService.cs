@@ -194,18 +194,12 @@ internal sealed class ManifestService(
     }
 
     /// <summary>
-    /// Serializes, encrypts, and atomically writes a chunked manifest.
+    /// Serializes, encrypts with the cipher the manifest header names, and atomically writes a
+    /// chunked manifest.
     /// </summary>
-    /// <remarks>
-    /// The master salt is decoded with <see cref="Convert.TryFromBase64String"/> rather than parsed,
-    /// so a malformed value becomes a reported rejection carrying its own message code. Parsing would
-    /// raise a <see cref="FormatException"/> that the backup operations could only surface as an
-    /// untranslated .NET string spliced into a localized sentence.
-    /// </remarks>
     /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
     /// <param name="destinationRoot">The backup root directory the manifest is written into.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
-    /// <param name="algorithm">The encryption algorithm used to protect the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>Localizable errors if the write failed; empty on success.</returns>
     /// <exception cref="ArgumentNullException">
@@ -216,7 +210,6 @@ internal sealed class ManifestService(
         ChunkManifestData manifestData,
         string destinationRoot,
         IEncryptionKey encryptionKey,
-        EncryptionAlgorithm algorithm,
         CancellationToken cancellationToken
     )
     {
@@ -229,15 +222,7 @@ internal sealed class ManifestService(
 
         try
         {
-            var masterSalt = new byte[EncryptionConstants.SaltSize];
-            if (
-                !Convert.TryFromBase64String(manifestData.MasterSalt, masterSalt, out var saltLength)
-                || saltLength != EncryptionConstants.SaltSize
-            )
-            {
-                errors.Add(new LocalizableMessage(MessageCode.ManifestInvalidMasterSalt));
-                return errors;
-            }
+            var algorithm = manifestData.Header.EncryptionAlgorithm;
 
             if (
                 !Enum.IsDefined(algorithm)
@@ -254,9 +239,7 @@ internal sealed class ManifestService(
 
             manifestFile = ManifestCodec.Encrypt(
                 manifestData,
-                masterSalt,
                 encryptionKey,
-                algorithm,
                 encryptionStrategies.Resolve(algorithm)
             );
 

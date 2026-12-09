@@ -17,7 +17,7 @@ public sealed record class BackupCreationSettings(
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="BackupCreationSettings"/> class with the built-in
-    /// defaults: the cipher recommended for this computer's processor, Argon2id, and selective
+    /// defaults: the cipher recommended for this computer's processor, Argon2id, and automatic
     /// compression, which skips only the files whose extension names a format that is already
     /// compressed.
     /// </summary>
@@ -26,7 +26,7 @@ public sealed record class BackupCreationSettings(
     /// keeps its built-in default.
     /// </remarks>
     public BackupCreationSettings()
-        : this(RecommendedEncryption.ForThisComputer, KeyDerivationAlgorithm.Argon2id, CompressionMode.Selective)
+        : this(RecommendedEncryption.ForThisComputer, KeyDerivationAlgorithm.Argon2id, CompressionMode.Automatic)
     {
     }
 

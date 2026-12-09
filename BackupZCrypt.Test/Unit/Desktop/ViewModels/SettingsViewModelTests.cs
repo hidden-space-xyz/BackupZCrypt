@@ -38,7 +38,7 @@ public sealed class SettingsViewModelTests
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.XChaCha20Poly1305, EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Argon2id],
-            [CompressionMode.Selective, CompressionMode.None]
+            [CompressionMode.Automatic, CompressionMode.None]
         );
 
         SettingsViewModel sut = new(this.settingsStore, this.benchmarkService, catalog);
@@ -64,7 +64,7 @@ public sealed class SettingsViewModelTests
             AlgorithmCatalogs.Offering(
                 [EncryptionAlgorithm.Aegis256],
                 [KeyDerivationAlgorithm.Argon2id],
-                [CompressionMode.None, CompressionMode.Selective]
+                [CompressionMode.None, CompressionMode.Automatic]
             )
         );
 
@@ -73,7 +73,7 @@ public sealed class SettingsViewModelTests
         Assert.Multiple(
             () => Assert.Equal(EncryptionAlgorithm.Aegis256, sut.SelectedEncryption.Id),
             () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, sut.SelectedKeyDerivation.Id),
-            () => Assert.Equal(CompressionMode.Selective, sut.SelectedCompression.Id)
+            () => Assert.Equal(CompressionMode.Automatic, sut.SelectedCompression.Id)
         );
     }
 
@@ -107,7 +107,7 @@ public sealed class SettingsViewModelTests
             () => Assert.Equal(catalog.CompressionModes.Count, sut.CompressionOptions.Count),
             () =>
                 Assert.Equal(
-                    [CompressionMode.Selective, CompressionMode.None, CompressionMode.Full],
+                    [CompressionMode.Automatic, CompressionMode.None, CompressionMode.Full],
                     sut.CompressionOptions.Select(static option => option.Id)
                 ),
             () => Assert.DoesNotContain(names, string.IsNullOrWhiteSpace),

@@ -7,5 +7,4 @@ namespace BackupZCrypt.Domain.Algorithms;
 /// </summary>
 /// <param name="MemorySize">The memory each derivation fills, in kibibytes.</param>
 /// <param name="Iterations">The number of passes the derivation makes over that memory.</param>
-/// <param name="Parallelism">The number of lanes the memory is split into.</param>
-public readonly record struct KeyDerivationParameters(int MemorySize, int Iterations, int Parallelism);
+public readonly record struct KeyDerivationParameters(int MemorySize, int Iterations);

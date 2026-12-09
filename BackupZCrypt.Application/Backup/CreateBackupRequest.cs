@@ -23,7 +23,7 @@ public sealed record class CreateBackupRequest(
     string ConfirmPassword,
     EncryptionAlgorithm EncryptionAlgorithm,
     KeyDerivationAlgorithm KeyDerivationAlgorithm,
-    CompressionMode Compression = CompressionMode.Selective,
+    CompressionMode Compression = CompressionMode.Automatic,
     bool ProceedOnWarnings = false
 ) : BackupRequest(SourcePath, DestinationPath, Password, ProceedOnWarnings)
 {

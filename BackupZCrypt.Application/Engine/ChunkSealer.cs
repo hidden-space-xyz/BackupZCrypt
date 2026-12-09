@@ -156,13 +156,16 @@ internal sealed class ChunkSealer(
     /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
     /// <param name="destination">The stream the plaintext is written to.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The number of plaintext bytes written to <paramref name="destination"/>.</returns>
+    /// <returns>
+    /// A task that completes once exactly <paramref name="chunkSize"/> plaintext bytes have been
+    /// written to <paramref name="destination"/>.
+    /// </returns>
     /// <exception cref="CryptographicException">
     /// The chunk fails authentication, or its plaintext length or hash differs from what the manifest
     /// records.
     /// </exception>
     /// <exception cref="InvalidDataException">The chunk decompresses beyond <paramref name="chunkSize"/>.</exception>
-    internal async Task<long> OpenAsync(
+    internal async Task OpenAsync(
         byte[] storedChunk,
         byte[] chunkHash,
         int chunkSize,
@@ -205,7 +208,7 @@ internal sealed class ChunkSealer(
 
                 EnsureHashMatches(hasher.GetHashAndReset(), chunkHash);
 
-                return decompressedSize;
+                return;
             }
 
             if (decrypted.Length != chunkSize)
@@ -215,8 +218,6 @@ internal sealed class ChunkSealer(
 
             EnsureHashMatches(SHA256.HashData(decrypted), chunkHash);
             await destination.WriteAsync(decrypted, cancellationToken).ConfigureAwait(false);
-
-            return decrypted.Length;
         }
         finally
         {

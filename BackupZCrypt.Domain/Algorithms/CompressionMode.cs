@@ -24,5 +24,5 @@ public enum CompressionMode
     /// Every chunk is compressed except those of files whose extension names a format that is already
     /// compressed.
     /// </summary>
-    Selective = 2,
+    Automatic = 2,
 }

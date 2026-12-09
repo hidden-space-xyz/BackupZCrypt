@@ -5,8 +5,7 @@ namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
 /// Unit tests for <see cref="KeyDerivationPolicy"/>: new archives derive their master key at the
-/// default cost, and only parameters inside the floor and the ceiling of the function, with a lane
-/// count this version computes, are accepted.
+/// default cost, and only parameters inside the floor and the ceiling of the function are accepted.
 /// </summary>
 public sealed class KeyDerivationPolicyTests
 {
@@ -18,7 +17,6 @@ public sealed class KeyDerivationPolicyTests
         Assert.Multiple(
             () => Assert.Equal(KeyDerivationPolicy.Argon2idMemorySize, parameters.MemorySize),
             () => Assert.Equal(KeyDerivationPolicy.Argon2idIterations, parameters.Iterations),
-            () => Assert.Equal(KeyDerivationPolicy.Argon2idParallelism, parameters.Parallelism),
             () => Assert.True(KeyDerivationPolicy.IsAccepted(KeyDerivationAlgorithm.Argon2id, parameters))
         );
     }
@@ -40,25 +38,23 @@ public sealed class KeyDerivationPolicyTests
         Assert.True(
             KeyDerivationPolicy.IsAccepted(
                 KeyDerivationAlgorithm.Argon2id,
-                new KeyDerivationParameters(memorySize, iterations, KeyDerivationPolicy.Argon2idParallelism)
+                new KeyDerivationParameters(memorySize, iterations)
             )
         );
     }
 
     [Theory]
-    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4, 1)]
-    [InlineData(KeyDerivationPolicy.Argon2idMaximumMemorySize + 1, 4, 1)]
-    [InlineData(-1, 4, 1)]
-    [InlineData(262144, KeyDerivationPolicy.Argon2idMinimumIterations - 1, 1)]
-    [InlineData(262144, KeyDerivationPolicy.Argon2idMaximumIterations + 1, 1)]
-    [InlineData(262144, 4, 0)]
-    [InlineData(262144, 4, 2)]
-    internal void IsAccepted_Argon2idOutsideTheRange_IsFalse(int memorySize, int iterations, int parallelism)
+    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4)]
+    [InlineData(KeyDerivationPolicy.Argon2idMaximumMemorySize + 1, 4)]
+    [InlineData(-1, 4)]
+    [InlineData(262144, KeyDerivationPolicy.Argon2idMinimumIterations - 1)]
+    [InlineData(262144, KeyDerivationPolicy.Argon2idMaximumIterations + 1)]
+    internal void IsAccepted_Argon2idOutsideTheRange_IsFalse(int memorySize, int iterations)
     {
         Assert.False(
             KeyDerivationPolicy.IsAccepted(
                 KeyDerivationAlgorithm.Argon2id,
-                new KeyDerivationParameters(memorySize, iterations, parallelism)
+                new KeyDerivationParameters(memorySize, iterations)
             )
         );
     }

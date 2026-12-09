@@ -39,14 +39,6 @@ public sealed class ManifestEntriesTests
         );
     }
 
-    [Fact]
-    internal void Validate_NegativeFileSize_IsRejected()
-    {
-        _ = Assert.Throws<InvalidDataException>(
-            () => ManifestEntries.Validate([Entry("a.txt") with { TotalSize = -1 }])
-        );
-    }
-
     [Theory]
     [InlineData(0)]
     [InlineData(BackupConstants.MaximumChunkSize + 1)]
@@ -106,14 +98,6 @@ public sealed class ManifestEntriesTests
 
         _ = Assert.Throws<InvalidDataException>(
             () => ManifestEntries.Validate([Entry("a.txt", chunk), Entry("b.txt", chunk with { Offset = 74 })])
-        );
-    }
-
-    [Fact]
-    internal void Validate_ChunkSizesThatDoNotAddUpToTheFileSize_IsRejected()
-    {
-        _ = Assert.Throws<InvalidDataException>(
-            () => ManifestEntries.Validate([Entry("a.txt", Chunk("c", 10)) with { TotalSize = 11 }])
         );
     }
 
@@ -215,18 +199,13 @@ public sealed class ManifestEntriesTests
     }
 
     /// <summary>
-    /// Builds a file entry whose declared size is the sum of its chunk sizes.
+    /// Builds a file entry made of the given chunks.
     /// </summary>
     /// <param name="path">The manifest path of the file.</param>
     /// <param name="chunks">The chunks the file is made of.</param>
     /// <returns>A well-formed entry for that path.</returns>
     private static ChunkManifestFileEntry Entry(string path, params ChunkManifestChunkRef[] chunks)
     {
-        return new ChunkManifestFileEntry(
-            path,
-            chunks.Sum(static c => (long)c.Size),
-            chunks,
-            RecordedAt
-        );
+        return new ChunkManifestFileEntry(path, chunks, RecordedAt);
     }
 }

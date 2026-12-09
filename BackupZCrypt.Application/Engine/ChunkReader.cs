@@ -19,8 +19,7 @@ internal sealed class ChunkReader(
 )
 {
     /// <summary>
-    /// Opens every chunk of a file into <paramref name="destination"/>, then checks the reassembled
-    /// size against the manifest.
+    /// Opens every chunk of a file into <paramref name="destination"/>.
     /// </summary>
     /// <remarks>
     /// A chunk whose recorded length is impossible for the size the manifest declares is refused
@@ -48,8 +47,8 @@ internal sealed class ChunkReader(
     /// pack, or a chunk decompresses beyond the declared size.
     /// </exception>
     /// <exception cref="CryptographicException">
-    /// A recorded hash is malformed, a chunk fails authentication, or a chunk's or the file's size,
-    /// or a chunk's hash, does not match the manifest.
+    /// A recorded hash is malformed, a chunk fails authentication, or a chunk's size or hash does not
+    /// match the manifest.
     /// </exception>
     internal async Task ReadFileAsync(
         ChunkManifestFileEntry fileEntry,
@@ -60,8 +59,6 @@ internal sealed class ChunkReader(
     )
     {
         ManifestPathPolicy.ValidateRelative(fileEntry.OriginalPath);
-
-        long processedBytes = 0;
 
         foreach (var chunkRef in fileEntry.Chunks)
         {
@@ -86,7 +83,7 @@ internal sealed class ChunkReader(
                 storedChunk = await this.ReadStoredChunkAsync(packPath, chunkRef, cancellationToken)
                     .ConfigureAwait(false);
 
-                var openedBytes = await cipher.Sealer
+                await cipher.Sealer
                     .OpenAsync(
                         storedChunk,
                         chunkHash,
@@ -97,7 +94,6 @@ internal sealed class ChunkReader(
                     )
                     .ConfigureAwait(false);
 
-                processedBytes = checked(processedBytes + openedBytes);
                 tracker.AddBytes(chunkRef.Size);
             }
             catch (Exception exception)
@@ -119,11 +115,6 @@ internal sealed class ChunkReader(
                     CryptographicOperations.ZeroMemory(storedChunk);
                 }
             }
-        }
-
-        if (processedBytes != fileEntry.TotalSize)
-        {
-            throw new CryptographicException("File size does not match the manifest.");
         }
     }
 

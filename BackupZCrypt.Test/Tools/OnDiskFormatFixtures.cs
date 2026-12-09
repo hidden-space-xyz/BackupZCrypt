@@ -45,7 +45,7 @@ public static class OnDiskFormatFixtures
     /// <summary>
     /// The algorithm combinations covered by a committed fixture archive: AEGIS-256 plus Argon2id with
     /// no compression, XChaCha20-Poly1305 plus Argon2id with full compression, and AEGIS-256 plus
-    /// Argon2id with selective compression.
+    /// Argon2id with automatic compression.
     /// </summary>
     public static readonly OnDiskFormatFixture[] All =
     [
@@ -62,10 +62,10 @@ public static class OnDiskFormatFixtures
             CompressionMode.Full
         ),
         new(
-            "aegis256-argon2-selective",
+            "aegis256-argon2-automatic",
             EncryptionAlgorithm.Aegis256,
             KeyDerivationAlgorithm.Argon2id,
-            CompressionMode.Selective
+            CompressionMode.Automatic
         ),
     ];
 
@@ -75,7 +75,7 @@ public static class OnDiskFormatFixtures
     /// <remarks>
     /// It deliberately contains a nested directory (so entry-path portability is covered) and two
     /// files with identical content (so chunk deduplication is exercised). The full fixture stores
-    /// every chunk as a Zstandard frame. The selective fixture compresses every file but the photo,
+    /// every chunk as a Zstandard frame. The automatic fixture compresses every file but the photo,
     /// which is stored as it is because its extension names a format that is already compressed, so
     /// it holds compressed and uncompressed chunks side by side.
     /// </remarks>

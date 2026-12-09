@@ -140,7 +140,7 @@ internal sealed class BackupWriter(
 
             ChunkManifestData manifestData = new(
                 algorithms,
-                Convert.ToBase64String(masterSalt),
+                masterSalt,
                 [.. run.Entries.OrderBy(static f => f.OriginalPath, StringComparer.Ordinal)],
                 snapshot.EmptyDirectories
             );
@@ -154,7 +154,6 @@ internal sealed class BackupWriter(
                     manifestData,
                     destinationPath,
                     keys.ManifestEncryptionKey,
-                    algorithms.EncryptionAlgorithm,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -398,7 +397,6 @@ internal sealed class BackupWriter(
                     newManifest,
                     destinationPath,
                     keys.ManifestEncryptionKey,
-                    backup.Preamble.Algorithm,
                     cancellationToken
                 )
                 .ConfigureAwait(false);

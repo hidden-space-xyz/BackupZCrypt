@@ -478,7 +478,7 @@ public sealed class CreateBackupViewModelTests
         Assert.Multiple(
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256), sut.EncryptionName),
             () => Assert.Equal(AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id), sut.KeyDerivationName),
-            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Selective), sut.CompressionName)
+            () => Assert.Equal(AlgorithmMetadataProvider.GetName(CompressionMode.Automatic), sut.CompressionName)
         );
     }
 
@@ -536,7 +536,7 @@ public sealed class CreateBackupViewModelTests
                     [
                         AlgorithmMetadataProvider.GetName(EncryptionAlgorithm.Aegis256),
                         AlgorithmMetadataProvider.GetName(KeyDerivationAlgorithm.Argon2id),
-                        AlgorithmMetadataProvider.GetName(CompressionMode.Selective),
+                        AlgorithmMetadataProvider.GetName(CompressionMode.Automatic),
                     ],
                     namesBeforeLoading
                 ),

@@ -196,7 +196,7 @@ public sealed class ChunkReaderTests : IDisposable
     /// <returns>The entry.</returns>
     private static ChunkManifestFileEntry Entry(ChunkManifestChunkRef chunk)
     {
-        return new ChunkManifestFileEntry("file.txt", chunk.Size, [chunk], DateTime.UnixEpoch);
+        return new ChunkManifestFileEntry("file.txt", [chunk], DateTime.UnixEpoch);
     }
 
     /// <summary>

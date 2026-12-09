@@ -51,19 +51,18 @@ internal interface IManifestService
     public ChunkManifestData? DecryptChunkManifest(ManifestPreamble preamble, IEncryptionKey encryptionKey);
 
     /// <summary>
-    /// Encrypts and writes a chunked manifest atomically to the destination root.
+    /// Encrypts a chunked manifest with the cipher its header names and writes it atomically to the
+    /// destination root.
     /// </summary>
     /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
     /// <param name="destinationRoot">The backup root directory the manifest is written into.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
-    /// <param name="algorithm">The encryption algorithm used to protect the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>Localizable errors if the write failed; empty on success.</returns>
     public Task<IReadOnlyList<LocalizableMessage>> SaveChunkManifestAsync(
         ChunkManifestData manifestData,
         string destinationRoot,
         IEncryptionKey encryptionKey,
-        EncryptionAlgorithm algorithm,
         CancellationToken cancellationToken
     );
 }

@@ -213,7 +213,6 @@ public sealed class ChunkedBackupFailurePathTests
                 Arg.Any<ChunkManifestData>(),
                 Arg.Any<string>(),
                 Arg.Any<IEncryptionKey>(),
-                Arg.Any<EncryptionAlgorithm>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.FromResult(saveErrors));

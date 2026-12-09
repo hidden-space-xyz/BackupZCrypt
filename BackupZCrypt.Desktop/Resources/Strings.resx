@@ -417,13 +417,13 @@
   <data name="FullCompressionDescription" xml:space="preserve">
     <value>Compresses all data, including files in formats that are already compressed. The backup is slightly smaller than with Automatic and takes longer to create and to restore.</value>
   </data>
-  <data name="SelectiveCompressionName" xml:space="preserve">
+  <data name="AutomaticCompressionName" xml:space="preserve">
     <value>Automatic</value>
   </data>
-  <data name="SelectiveCompressionSummary" xml:space="preserve">
+  <data name="AutomaticCompressionSummary" xml:space="preserve">
     <value>Compresses all data except files in formats that are already compressed. Suited to mixed content, such as documents alongside photos, video, or music.</value>
   </data>
-  <data name="SelectiveCompressionDescription" xml:space="preserve">
+  <data name="AutomaticCompressionDescription" xml:space="preserve">
     <value>The file extension decides: files in formats that are already compressed (images, video, audio, archives, and Office documents) are stored without compression, and all other files are compressed. The backup is almost as small as with Full and takes less time to create and to restore.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
@@ -506,9 +506,6 @@
   </data>
   <data name="ManifestWriteFailedFormat" xml:space="preserve">
     <value>Could not write the manifest: {0}</value>
-  </data>
-  <data name="ManifestInvalidMasterSalt" xml:space="preserve">
-    <value>Could not write the manifest: the master salt does not have the required length.</value>
   </data>
   <data name="ManifestUnsupportedAlgorithm" xml:space="preserve">
     <value>Could not write the manifest: it names an algorithm that this version does not support.</value>

@@ -81,7 +81,7 @@ public sealed class BackupOpenerTests
                 KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
                 CompressionMode.None
             ),
-            Convert.ToBase64String(Preamble.MasterSalt),
+            Preamble.MasterSalt,
             []
         );
         _ = this.manifestService

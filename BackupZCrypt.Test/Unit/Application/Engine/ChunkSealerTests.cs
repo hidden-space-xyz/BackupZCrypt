@@ -136,7 +136,7 @@ public sealed class ChunkSealerTests : IDisposable
         var stored = await SealAsync(sealer, chunk, chunkHash, compressed);
 
         await using MemoryStream destination = new();
-        var opened = await sealer.OpenAsync(
+        await sealer.OpenAsync(
             stored,
             chunkHash,
             chunk.Length,
@@ -145,7 +145,6 @@ public sealed class ChunkSealerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(chunk.Length, opened);
         Assert.Equal(chunk, destination.ToArray());
         Assert.True(sealer.IsPlausibleStoredSize(stored.Length, chunk.Length, compressed));
     }
@@ -471,7 +470,7 @@ public sealed class ChunkSealerTests : IDisposable
         var chunkHash = SHA256.HashData(chunk);
         var stored = await SealAsync(sealer, chunk, chunkHash, compressed);
 
-        _ = await sealer.OpenAsync(stored, chunkHash, chunk.Length, compressed, Stream.Null, CancellationToken.None);
+        await sealer.OpenAsync(stored, chunkHash, chunk.Length, compressed, Stream.Null, CancellationToken.None);
 
         AssertAllWiped([Assert.Single(encryption.Decrypted)]);
     }
@@ -636,7 +635,7 @@ public sealed class ChunkSealerTests : IDisposable
     {
         await using MemoryStream destination = new();
 
-        _ = await sealer.OpenAsync(stored, chunkHash, chunkSize, compressed, destination, CancellationToken.None);
+        await sealer.OpenAsync(stored, chunkHash, chunkSize, compressed, destination, CancellationToken.None);
 
         return destination.ToArray();
     }

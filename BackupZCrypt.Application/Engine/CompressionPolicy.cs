@@ -10,7 +10,7 @@ namespace BackupZCrypt.Application.Engine;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CompressionMode.Selective"/> decides by the file's extension alone. A file whose
+/// <see cref="CompressionMode.Automatic"/> decides by the file's extension alone. A file whose
 /// extension names a format that is already compressed, such as a photo, a video, a song, an archive,
 /// or an Office document, is stored as it is without being tried, which saves the time compressing it
 /// would take for next to no gain. Every chunk of any other file is compressed and stored compressed,
@@ -25,7 +25,7 @@ internal static class CompressionPolicy
 {
     /// <summary>
     /// The extensions of formats whose content is already compressed or encrypted, which
-    /// <see cref="CompressionMode.Selective"/> stores without trying to compress.
+    /// <see cref="CompressionMode.Automatic"/> stores without trying to compress.
     /// </summary>
     /// <remarks>
     /// The list keeps to formats that are compressed always or almost always and are common in the
@@ -63,7 +63,7 @@ internal static class CompressionPolicy
     /// <returns>How such chunks are sealed.</returns>
     internal static ChunkCompression ForMode(CompressionMode mode)
     {
-        return mode is CompressionMode.Full or CompressionMode.Selective
+        return mode is CompressionMode.Full or CompressionMode.Automatic
             ? ChunkCompression.Always
             : ChunkCompression.Never;
     }
@@ -72,11 +72,11 @@ internal static class CompressionPolicy
     /// Returns how the chunks of a file are sealed under an archive's compression mode.
     /// </summary>
     /// <param name="mode">The compression mode the archive is written with.</param>
-    /// <param name="relativePath">The file's path relative to the backup root, whose extension <see cref="CompressionMode.Selective"/> reads.</param>
+    /// <param name="relativePath">The file's path relative to the backup root, whose extension <see cref="CompressionMode.Automatic"/> reads.</param>
     /// <returns>How the file's chunks are sealed.</returns>
     internal static ChunkCompression ForFile(CompressionMode mode, string relativePath)
     {
-        return mode is CompressionMode.Selective && IsPrecompressed(relativePath)
+        return mode is CompressionMode.Automatic && IsPrecompressed(relativePath)
             ? ChunkCompression.Never
             : ForMode(mode);
     }

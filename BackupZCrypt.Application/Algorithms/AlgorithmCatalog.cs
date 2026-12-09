@@ -28,7 +28,7 @@ internal sealed class AlgorithmCatalog : IAlgorithmCatalog
         this.EncryptionAlgorithms = encryptionStrategies.Ids;
         this.KeyDerivationAlgorithms = keyDerivationStrategies.Ids;
         this.CompressionModes = Array.AsReadOnly<CompressionMode>(
-            [CompressionMode.Selective, CompressionMode.None, CompressionMode.Full]
+            [CompressionMode.Automatic, CompressionMode.None, CompressionMode.Full]
         );
     }
 

@@ -150,7 +150,7 @@ public sealed class OnDiskFormatTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned34BytePlaintextLayout(
+    internal void ManifestPreamble_OfCommittedFixture_KeepsTheSigned30BytePlaintextLayout(
         string fixtureName
     )
     {
@@ -171,10 +171,9 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
             () => Assert.Equal(Convert.FromHexString("00000400"), raw[6..10]),
             () => Assert.Equal(Convert.FromHexString("04000000"), raw[10..14]),
-            () => Assert.Equal(Convert.FromHexString("01000000"), raw[14..18]),
             () => Assert.Equal(1, ManifestCodec.FormatVersion),
-            () => Assert.Equal(18, ManifestCodec.IdentificationSize),
-            () => Assert.Equal(34, ManifestCodec.PreambleHeaderSize)
+            () => Assert.Equal(14, ManifestCodec.IdentificationSize),
+            () => Assert.Equal(30, ManifestCodec.PreambleHeaderSize)
         );
     }
 
@@ -212,7 +211,7 @@ public sealed class OnDiskFormatTests
         string[] expectedCompressed = fixture.Compression switch
         {
             CompressionMode.Full => [.. OnDiskFormatFixtures.SourceTree.Select(static file => file.RelativePath)],
-            CompressionMode.Selective =>
+            CompressionMode.Automatic =>
                 [.. OnDiskFormatFixtures.SourceTree
                     .Select(static file => file.RelativePath)
                     .Where(static path => path != "photo.jpg")],
@@ -254,13 +253,14 @@ public sealed class OnDiskFormatTests
     {
         Assert.Multiple(
             () => Assert.Equal(
-                new KeyDerivationParameters(256 * 1024, 4, 1),
+                new KeyDerivationParameters(256 * 1024, 4),
                 KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id)
             ),
             () => Assert.Equal(64 * 1024, KeyDerivationPolicy.Argon2idMinimumMemorySize),
             () => Assert.Equal(2 * 1024 * 1024, KeyDerivationPolicy.Argon2idMaximumMemorySize),
             () => Assert.Equal(1, KeyDerivationPolicy.Argon2idMinimumIterations),
-            () => Assert.Equal(16, KeyDerivationPolicy.Argon2idMaximumIterations)
+            () => Assert.Equal(16, KeyDerivationPolicy.Argon2idMaximumIterations),
+            () => Assert.Equal(1, KeyDerivationPolicy.Argon2idParallelism)
         );
     }
 
@@ -380,7 +380,7 @@ public sealed class OnDiskFormatTests
     [Theory]
     [InlineData(CompressionMode.None, 0)]
     [InlineData(CompressionMode.Full, 1)]
-    [InlineData(CompressionMode.Selective, 2)]
+    [InlineData(CompressionMode.Automatic, 2)]
     internal void CompressionMode_KeepsTheIdentifierEveryArchiveWasWrittenWith(
         CompressionMode mode,
         int identifier
@@ -416,7 +416,7 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
             () => Assert.Equal(tagSize, EncryptionConstants.GetTagSize(algorithm)),
             () => Assert.Equal(nonceSize + tagSize, ChunkCrypto.GetSealOverhead(algorithm)),
-            () => Assert.Equal(34 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
+            () => Assert.Equal(30 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
         );
     }
 

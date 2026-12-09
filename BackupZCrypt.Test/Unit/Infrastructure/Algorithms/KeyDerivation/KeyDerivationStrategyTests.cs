@@ -120,8 +120,7 @@ public sealed class KeyDerivationStrategyTests
         var kdf = KdfFor(KeyDerivationAlgorithm.Argon2id);
         KeyDerivationParameters cheapest = new(
             KeyDerivationPolicy.Argon2idMinimumMemorySize,
-            KeyDerivationPolicy.Argon2idMinimumIterations,
-            KeyDerivationPolicy.Argon2idParallelism
+            KeyDerivationPolicy.Argon2idMinimumIterations
         );
 
         var key = Derive(kdf, Password, Salt, cheapest);
@@ -133,24 +132,6 @@ public sealed class KeyDerivationStrategyTests
             () => Assert.NotEqual(key, keyMoreIterations),
             () => Assert.NotEqual(keyMoreMemory, keyMoreIterations)
         );
-    }
-
-    [Fact]
-    internal void DeriveKey_Argon2idWithMoreThanOneLane_ReportsACryptographicExceptionAndZeroesTheKey()
-    {
-        var kdf = KdfFor(KeyDerivationAlgorithm.Argon2id);
-        var key = Enumerable.Repeat((byte)0xAB, KeySizeBytes).ToArray();
-
-        _ = Assert.Throws<CryptographicException>(
-            () => kdf.DeriveKey(
-                Password,
-                Salt,
-                new KeyDerivationParameters(KeyDerivationPolicy.Argon2idMinimumMemorySize, 1, 2),
-                key
-            )
-        );
-
-        Assert.All(key, static b => Assert.Equal(0, b));
     }
 
     /// <summary>

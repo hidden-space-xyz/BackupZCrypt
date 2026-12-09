@@ -7,11 +7,11 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Encodes and decodes the manifest file of an archive. The file is a 34-byte unencrypted preamble
+/// Encodes and decodes the manifest file of an archive. The file is a 30-byte unencrypted preamble
 /// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
-/// the key derivation cost parameters as three little-endian 32-bit integers, and the 16-byte master
-/// salt) that also serves as the AEAD associated data, followed by the nonce of the cipher the header
-/// names and the AEAD-encrypted JSON document.
+/// the key derivation memory and iteration costs as two little-endian 32-bit integers, and the
+/// 16-byte master salt) that also serves as the AEAD associated data, followed by the nonce of the
+/// cipher the header names and the AEAD-encrypted JSON document.
 /// </summary>
 /// <remarks>
 /// This byte layout is the archive format, so it lives in one place, free of file-system access,
@@ -31,13 +31,13 @@ public static class ManifestCodec
     /// signature, the format version, the two algorithm identifiers, and the key derivation cost
     /// parameters.
     /// </summary>
-    public const int IdentificationSize = KeyDerivationParametersOffset + (3 * sizeof(int));
+    public const int IdentificationSize = KeyDerivationParametersOffset + (2 * sizeof(int));
 
     /// <summary>
     /// The size in bytes of the unencrypted preamble header that opens a manifest: the signature,
-    /// the format version, one encryption algorithm byte, one key derivation byte, the memory,
-    /// iteration, and parallelism costs of the key derivation as little-endian 32-bit integers, and
-    /// the 16-byte master salt.
+    /// the format version, one encryption algorithm byte, one key derivation byte, the memory and
+    /// iteration costs of the key derivation as little-endian 32-bit integers, and the 16-byte master
+    /// salt.
     /// </summary>
     public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
 
@@ -68,8 +68,8 @@ public static class ManifestCodec
     private const int KeyDerivationOffset = 5;
 
     /// <summary>
-    /// The offset of the key derivation cost parameters: the memory size in kibibytes, the number of
-    /// iterations, and the degree of parallelism, each a little-endian 32-bit integer.
+    /// The offset of the key derivation cost parameters: the memory size in kibibytes and the number
+    /// of iterations, each a little-endian 32-bit integer.
     /// </summary>
     private const int KeyDerivationParametersOffset = 6;
 
@@ -260,31 +260,30 @@ public static class ManifestCodec
     /// before returning; the returned file is owned by the caller, who should zero it once it has
     /// been written.
     /// </remarks>
-    /// <param name="manifestData">The manifest contents to serialize and encrypt.</param>
-    /// <param name="masterSalt">The decoded 16-byte master salt recorded in the preamble.</param>
+    /// <param name="manifestData">
+    /// The manifest contents to serialize and encrypt, whose header names the cipher and the key
+    /// derivation the preamble records, along with its master salt.
+    /// </param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
-    /// <param name="algorithm">The encryption algorithm recorded in the preamble.</param>
-    /// <param name="encryption">The strategy implementing <paramref name="algorithm"/>.</param>
+    /// <param name="encryption">The strategy implementing the cipher the manifest header names.</param>
     /// <returns>The complete manifest file.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="masterSalt"/> is not exactly 16 bytes long.</exception>
+    /// <exception cref="ArgumentException">The master salt is not exactly 16 bytes long.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="algorithm"/> is not a defined cipher, or the header names key derivation cost
-    /// parameters <see cref="KeyDerivationPolicy"/> does not accept.
+    /// The header names a cipher that is not defined, or key derivation cost parameters
+    /// <see cref="KeyDerivationPolicy"/> does not accept.
     /// </exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
-        byte[] masterSalt,
         IEncryptionKey encryptionKey,
-        EncryptionAlgorithm algorithm,
         IEncryptionAlgorithmStrategy encryption
     )
     {
         ArgumentNullException.ThrowIfNull(manifestData);
-        ArgumentNullException.ThrowIfNull(masterSalt);
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
 
+        var algorithm = manifestData.Header.EncryptionAlgorithm;
         byte[]? manifestBytes = null;
 
         try
@@ -307,7 +306,7 @@ public static class ManifestCodec
                 algorithm,
                 manifestData.Header.KeyDerivationAlgorithm,
                 manifestData.Header.KeyDerivationParameters,
-                masterSalt
+                manifestData.MasterSalt
             );
 
             var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
@@ -385,7 +384,6 @@ public static class ManifestCodec
         var parameters = preambleHeader.AsSpan(KeyDerivationParametersOffset);
         BinaryPrimitives.WriteInt32LittleEndian(parameters, keyDerivationParameters.MemorySize);
         BinaryPrimitives.WriteInt32LittleEndian(parameters[sizeof(int)..], keyDerivationParameters.Iterations);
-        BinaryPrimitives.WriteInt32LittleEndian(parameters[(2 * sizeof(int))..], keyDerivationParameters.Parallelism);
 
         masterSalt.CopyTo(preambleHeader, IdentificationSize);
         return preambleHeader;
@@ -405,8 +403,7 @@ public static class ManifestCodec
 
         return new KeyDerivationParameters(
             BinaryPrimitives.ReadInt32LittleEndian(parameters),
-            BinaryPrimitives.ReadInt32LittleEndian(parameters[sizeof(int)..]),
-            BinaryPrimitives.ReadInt32LittleEndian(parameters[(2 * sizeof(int))..])
+            BinaryPrimitives.ReadInt32LittleEndian(parameters[sizeof(int)..])
         );
     }
 
@@ -431,10 +428,9 @@ public static class ManifestCodec
                 preamble.KeyDerivationParameters,
                 document.Compression
             ),
-            Convert.ToBase64String(preamble.MasterSalt),
+            preamble.MasterSalt,
             document.Files.ConvertAll(static f => new ChunkManifestFileEntry(
                 f.OriginalPath,
-                f.TotalSize,
                 f.Chunks.Any(static chunk => chunk is null)
                     ? throw new InvalidDataException("Manifest chunk list holds an empty reference.")
                     : [.. f.Chunks],
@@ -455,7 +451,6 @@ public static class ManifestCodec
     {
         return new ChunkManifestFileEntrySerialized(
             entry.OriginalPath,
-            entry.TotalSize,
             entry.LastWriteTimeUtc,
             [.. entry.Chunks],
             entry.Attributes,

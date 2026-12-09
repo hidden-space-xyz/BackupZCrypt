@@ -774,7 +774,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     }
 
     [Fact]
-    internal async Task Preview_SizesBeyondWhatALongHolds_SaturateInsteadOfWrapping()
+    internal async Task PreviewUpdate_SourceSizesBeyondWhatALongHolds_SaturateInsteadOfWrapping()
     {
         using var source = new TempDir();
         using var archive = new TempDir();
@@ -785,11 +785,6 @@ public sealed class ChunkedBackupInjectedFaultTests
         await using (var plain = TestHost.CreateProvider())
         {
             await CreateBackupAsync(plain.GetRequiredService<IChunkedBackupService>(), source.Path, archive.Path);
-            await RewriteManifestAsync(
-                plain,
-                archive.Path,
-                static m => m with { Files = [.. m.Files.Select(static f => f with { TotalSize = long.MaxValue - 1 })] }
-            );
         }
 
         InterceptedMetadataService metadata = new(
@@ -806,13 +801,8 @@ public sealed class ChunkedBackupInjectedFaultTests
             Password,
             TestContext.Current.CancellationToken
         );
-        var restore = await service.PreviewRestoreAsync(archive.Path, Password, TestContext.Current.CancellationToken);
 
-        Assert.Multiple(
-            () => Assert.Equal(long.MaxValue, update.Value.BytesToProcess),
-            () => Assert.Equal(long.MaxValue, update.Value.TotalBytes),
-            () => Assert.Equal(long.MaxValue, restore.Value.TotalBytes)
-        );
+        Assert.Equal(long.MaxValue, update.Value.BytesToProcess);
     }
 
     /// <summary>
@@ -874,7 +864,6 @@ public sealed class ChunkedBackupInjectedFaultTests
             rewrite(manifest),
             backupRoot,
             keys.ManifestEncryptionKey,
-            preamble.Algorithm,
             CancellationToken.None
         );
 
@@ -1023,7 +1012,6 @@ public sealed class ChunkedBackupInjectedFaultTests
             ChunkManifestData manifestData,
             string destinationRoot,
             IEncryptionKey encryptionKey,
-            EncryptionAlgorithm algorithm,
             CancellationToken cancellationToken
         )
         {

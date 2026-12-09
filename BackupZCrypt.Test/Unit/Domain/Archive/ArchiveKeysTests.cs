@@ -53,7 +53,7 @@ public sealed class ArchiveKeysTests
     internal void Derive_DerivesTheMasterKeyAtTheGivenCost()
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
-        KeyDerivationParameters costlier = new(KeyDerivationPolicy.Argon2idMaximumMemorySize, 8, 1);
+        KeyDerivationParameters costlier = new(KeyDerivationPolicy.Argon2idMaximumMemorySize, 8);
 
         using var sut = ArchiveKeys.Derive("password", Salt, keyDerivation, costlier, new RecordingKeyExpansionStrategy());
 
@@ -61,13 +61,11 @@ public sealed class ArchiveKeysTests
     }
 
     [Theory]
-    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4, 1)]
-    [InlineData(262144, KeyDerivationPolicy.Argon2idMaximumIterations + 1, 1)]
-    [InlineData(262144, 4, 2)]
+    [InlineData(KeyDerivationPolicy.Argon2idMinimumMemorySize - 1, 4)]
+    [InlineData(262144, KeyDerivationPolicy.Argon2idMaximumIterations + 1)]
     internal void Derive_ParametersOutsideTheAcceptedRange_ThrowsBeforeDeriving(
         int memorySize,
-        int iterations,
-        int parallelism
+        int iterations
     )
     {
         RecordingKeyDerivationStrategy keyDerivation = new();
@@ -78,7 +76,7 @@ public sealed class ArchiveKeysTests
                 "password",
                 Salt,
                 keyDerivation,
-                new KeyDerivationParameters(memorySize, iterations, parallelism),
+                new KeyDerivationParameters(memorySize, iterations),
                 encryption
             )
         );

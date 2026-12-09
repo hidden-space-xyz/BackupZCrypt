@@ -261,7 +261,6 @@ public sealed class CrossPlatformManifestTests
             rewritten,
             backupRoot,
             keys.ManifestEncryptionKey,
-            preamble.Algorithm,
             CancellationToken.None
         );
 

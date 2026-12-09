@@ -3,7 +3,7 @@ using BackupZCrypt.Domain.Algorithms;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// A chunked manifest file parsed into its parts: the unencrypted 34-byte header (signature, format
+/// A chunked manifest file parsed into its parts: the unencrypted 30-byte header (signature, format
 /// version, algorithm, key derivation function and its cost parameters, and master salt) that
 /// doubles as AEAD associated data, the nonce, and the ciphertext. The signature and the format
 /// version are not carried here: a preamble only exists for a manifest written in the format this

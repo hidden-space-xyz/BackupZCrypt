@@ -26,8 +26,9 @@ public static class KeyDerivationPolicy
     public const int Argon2idIterations = 4;
 
     /// <summary>
-    /// The number of Argon2id lanes, the only one this version computes: libsodium derives a single
-    /// lane and accepts no other value.
+    /// The number of Argon2id lanes every archive derives its master key with. It is fixed by the
+    /// format rather than recorded in the archive, because libsodium derives a single lane and accepts
+    /// no other value.
     /// </summary>
     public const int Argon2idParallelism = 1;
 
@@ -66,7 +67,7 @@ public static class KeyDerivationPolicy
     {
         return algorithm switch
         {
-            KeyDerivationAlgorithm.Argon2id => new(Argon2idMemorySize, Argon2idIterations, Argon2idParallelism),
+            KeyDerivationAlgorithm.Argon2id => new(Argon2idMemorySize, Argon2idIterations),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(algorithm),
                 algorithm,
@@ -77,7 +78,7 @@ public static class KeyDerivationPolicy
 
     /// <summary>
     /// Determines whether this version derives keys with the given parameters: they lie within the
-    /// floor and the ceiling of the function, and name a lane count it computes.
+    /// floor and the ceiling of the function.
     /// </summary>
     /// <param name="algorithm">The key derivation function the archive names.</param>
     /// <param name="parameters">The cost parameters the archive records.</param>
@@ -93,7 +94,6 @@ public static class KeyDerivationPolicy
             {
                 MemorySize: >= Argon2idMinimumMemorySize and <= Argon2idMaximumMemorySize,
                 Iterations: >= Argon2idMinimumIterations and <= Argon2idMaximumIterations,
-                Parallelism: Argon2idParallelism,
             },
             _ => false,
         };

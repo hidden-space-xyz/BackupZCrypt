@@ -53,7 +53,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             CompressionMode.Full => Strings.FullCompressionName,
-            CompressionMode.Selective => Strings.SelectiveCompressionName,
+            CompressionMode.Automatic => Strings.AutomaticCompressionName,
             _ => Strings.NoneCompressionName,
         };
     }
@@ -97,7 +97,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             CompressionMode.Full => Strings.FullCompressionSummary,
-            CompressionMode.Selective => Strings.SelectiveCompressionSummary,
+            CompressionMode.Automatic => Strings.AutomaticCompressionSummary,
             _ => Strings.NoneCompressionSummary,
         };
     }
@@ -141,7 +141,7 @@ internal static class AlgorithmMetadataProvider
         return id switch
         {
             CompressionMode.Full => Strings.FullCompressionDescription,
-            CompressionMode.Selective => Strings.SelectiveCompressionDescription,
+            CompressionMode.Automatic => Strings.AutomaticCompressionDescription,
             _ => Strings.NoneCompressionDescription,
         };
     }

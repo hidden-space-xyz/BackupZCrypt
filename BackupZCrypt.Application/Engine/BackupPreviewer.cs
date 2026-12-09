@@ -101,7 +101,7 @@ internal sealed class BackupPreviewer(
 
         return new BackupPreview(
             recordedEntries.Count,
-            SumRecordedBytes(recordedEntries),
+            recordedEntries.Sum(static entry => entry.TotalSize),
             matchedFiles,
             removedPaths,
             this.SumChangedBytes(snapshot.Files, recordedFiles)
@@ -173,19 +173,9 @@ internal sealed class BackupPreviewer(
             var files = backup.Manifest.Files;
 
             return Result<BackupPreview>.Success(
-                new BackupPreview(files.Count, SumRecordedBytes(files), files.Count, [], 0)
+                new BackupPreview(files.Count, files.Sum(static file => file.TotalSize), files.Count, [], 0)
             );
         }
-    }
-
-    /// <summary>
-    /// Adds up the recorded sizes of a manifest's files, saturating instead of overflowing.
-    /// </summary>
-    /// <param name="files">The manifest entries.</param>
-    /// <returns>The total recorded size in bytes.</returns>
-    private static long SumRecordedBytes(IEnumerable<ChunkManifestFileEntry> files)
-    {
-        return files.Aggregate(0L, static (total, file) => AddSaturating(total, file.TotalSize));
     }
 
     /// <summary>

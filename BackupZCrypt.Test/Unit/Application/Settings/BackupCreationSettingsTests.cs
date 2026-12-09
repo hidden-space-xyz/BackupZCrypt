@@ -12,13 +12,13 @@ namespace BackupZCrypt.Test.Unit.Application.Settings;
 public sealed class BackupCreationSettingsTests
 {
     [Fact]
-    internal void DefaultValue_PreselectsTheCipherRecommendedForThisComputerArgon2idAndSelectiveCompression()
+    internal void DefaultValue_PreselectsTheCipherRecommendedForThisComputerArgon2idAndAutomaticCompression()
     {
         Assert.Equal(
             new BackupCreationSettings(
                 RecommendedEncryption.ForThisComputer,
                 KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.Selective
+                CompressionMode.Automatic
             ),
             BackupCreationSettings.DefaultValue
         );
@@ -47,7 +47,7 @@ public sealed class BackupCreationSettingsTests
         var catalog = AlgorithmCatalogs.Offering(
             [EncryptionAlgorithm.Aegis256, EncryptionAlgorithm.XChaCha20Poly1305],
             [KeyDerivationAlgorithm.Argon2id],
-            [CompressionMode.None, CompressionMode.Selective]
+            [CompressionMode.None, CompressionMode.Automatic]
         );
 
         var restricted = stored.RestrictedTo(catalog);
