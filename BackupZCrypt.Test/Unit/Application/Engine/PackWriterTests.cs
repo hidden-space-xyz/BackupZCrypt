@@ -66,6 +66,36 @@ public sealed class PackWriterTests
     }
 
     [Fact]
+    internal async Task Append_ManyPacksThroughTheTwoBuffers_WritesEveryPackWithExactlyItsOwnChunks()
+    {
+        using TempDir backup = new();
+        using PackWriter sut = new(new FileOperationsService(), backup.Path);
+        List<(string Pack, int Offset, byte[] Chunk)> appended = [];
+
+        for (byte index = 0; index < 7; index++)
+        {
+            var chunk = Filled((BackupConstants.MaximumPackSize / 2) + 1 + index, (byte)(index + 1));
+            var (pack, offset) = await sut.AppendAsync(chunk, CancellationToken.None);
+            appended.Add((pack, offset, chunk));
+        }
+
+        await sut.CompleteAsync(CancellationToken.None);
+
+        Assert.Equal(7, sut.WrittenPacks.Count);
+
+        foreach (var (pack, offset, chunk) in appended)
+        {
+            var file = await File.ReadAllBytesAsync(BackupLayout.PackFilePath(backup.Path, pack), TestContext.Current.CancellationToken);
+
+            Assert.Multiple(
+                () => Assert.Equal(0, offset),
+                () => Assert.Equal(LengthPadding.GetPaddedLength(chunk.Length), file.Length),
+                () => Assert.Equal(chunk, file[..chunk.Length])
+            );
+        }
+    }
+
+    [Fact]
     internal async Task Complete_WritesTheOpenPackPaddedWithRandomBytes()
     {
         using TempDir backup = new();
@@ -78,7 +108,7 @@ public sealed class PackWriterTests
         var file = await File.ReadAllBytesAsync(BackupLayout.PackFilePath(backup.Path, pack), TestContext.Current.CancellationToken);
 
         Assert.Multiple(
-            () => Assert.Equal(PackPadding.GetPaddedLength(chunk.Length), file.Length),
+            () => Assert.Equal(LengthPadding.GetPaddedLength(chunk.Length), file.Length),
             () => Assert.Equal(chunk, file[..chunk.Length]),
             () => Assert.Contains(file[chunk.Length..], static b => b is not 0)
         );

@@ -98,6 +98,14 @@ public interface IFileOperationsService
     public Stream OpenReadStream(string filePath, int bufferSize);
 
     /// <summary>
+    /// Opens a file for reading at any offset, sharing it with programs that read, write, rename, or
+    /// delete it, so one handle serves every read of the file for as long as it stays open.
+    /// </summary>
+    /// <param name="filePath">The path of the file to open.</param>
+    /// <returns>The open file, which the caller owns and must dispose of.</returns>
+    public IRandomAccessFile OpenRandomAccess(string filePath);
+
+    /// <summary>
     /// Writes a complete file through a randomly named sibling and atomically replaces the target
     /// only after the write succeeds.
     /// </summary>

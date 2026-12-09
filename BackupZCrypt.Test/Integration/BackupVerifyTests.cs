@@ -130,6 +130,46 @@ public sealed class BackupVerifyTests
     }
 
     [Fact]
+    internal async Task Verify_ChunkSharedByTwoFilesDamaged_ReportsBothFilesAndReadsTheChunkOnce()
+    {
+        await using var provider = TestHost.CreateProvider();
+        var operations = provider.GetRequiredService<IBackupOperations>();
+
+        using var source = new TempDir();
+        using var destination = new TempDir();
+        _ = source.WriteText("copy-1.txt", new string('d', 6000));
+        _ = source.WriteText(Path.Join("sub", "copy-2.txt"), new string('d', 6000));
+        _ = source.WriteText("other.txt", "unrelated content");
+        var created = await operations.CreateAsync(
+            NewCreateRequest(source.Path, destination.Path, CompressionMode.None),
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+        Assert.True(created.IsSuccess && created.Value.Completion!.IsSuccess);
+        _ = await DamageChunkOfAsync(provider, destination.Path, "copy-1.txt");
+        RecordingProgress<BackupStatus> progress = new();
+
+        var result = await operations.VerifyAsync(
+            NewVerifyRequest(destination.Path),
+            progress,
+            TestContext.Current.CancellationToken
+        );
+
+        var completion = result.Value.Completion!;
+        Assert.Multiple(
+            () => Assert.Equal(["copy-1.txt", "sub/copy-2.txt"], completion.Errors.Select(static e => (string)e.Args[0])),
+            () => Assert.Equal(1, completion.ProcessedFiles),
+            () => Assert.Equal(3, completion.TotalFiles),
+            () => Assert.Equal(
+                [(MessageCode.DamagedChunksSetAsideFormat, 1)],
+                completion.Warnings.Select(static w => (w.Code, (int)w.Args[0]))
+            ),
+            () => Assert.Equal(6000 + "unrelated content".Length, progress.Reports[^1].TotalBytes),
+            () => Assert.Equal(progress.Reports[^1].TotalBytes, progress.Reports[^1].ProcessedBytes),
+            () => Assert.Equal(1, progress.Reports[^1].ProcessedFiles)
+        );
+    }
+
+    [Fact]
     internal async Task VerifyAndRestore_AfterAPackWasSetAside_StillReadItsUndamagedChunks()
     {
         await using var provider = TestHost.CreateProvider();

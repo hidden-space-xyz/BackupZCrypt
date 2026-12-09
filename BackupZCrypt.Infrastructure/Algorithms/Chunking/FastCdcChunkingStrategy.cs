@@ -10,8 +10,9 @@ namespace BackupZCrypt.Infrastructure.Algorithms.Chunking;
 /// Content-defined chunking strategy implementing the FastCDC algorithm. A rolling Gear
 /// hash places cut points at data-dependent boundaries so that unchanged regions produce
 /// stable chunks (enabling deduplication), with chunk sizes constrained to a fixed
-/// minimum/target/maximum range. Reads are buffered through a pooled array to bound
-/// memory use.
+/// minimum/target/maximum range. Reads are buffered through a pooled window no larger than the
+/// stream needs, and every chunk is handed over in a pooled buffer, so chunking allocates nothing
+/// per chunk and holds little memory for a small file.
 /// </summary>
 internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
 {
@@ -335,9 +336,12 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
     /// </summary>
     /// <param name="source">The stream to chunk.</param>
     /// <param name="cancellationToken">A token to cancel the enumeration.</param>
-    /// <returns>An asynchronous sequence of chunk buffers covering the stream in order.</returns>
+    /// <returns>
+    /// An asynchronous sequence of chunk buffers covering the stream in order, each owned by the
+    /// consumer, which disposes of it to wipe it and return it to the pool.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
-    public IAsyncEnumerable<ReadOnlyMemory<byte>> ChunkAsync(
+    public IAsyncEnumerable<IMemoryOwner<byte>> ChunkAsync(
         Stream source,
         CancellationToken cancellationToken = default
     )
@@ -347,18 +351,47 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
     }
 
     /// <summary>
-    /// Runs the chunking loop: refills a pooled buffer up to <see cref="ChunkMaxSize"/>, emits the
-    /// chunk ending at the boundary found in it, then shifts the unconsumed bytes back to the front.
+    /// Returns how large a window the chunking loop starts with: the bytes left in a stream whose
+    /// length is known, plus one so the end of the stream is seen without growing the window, and
+    /// <see cref="ChunkMaxSize"/> otherwise or at most.
     /// </summary>
+    /// <remarks>
+    /// A small file therefore holds a window no larger than itself while it is chunked, so many small
+    /// files can be chunked at once without each taking a full four-megabyte window.
+    /// </remarks>
+    /// <param name="source">The stream to chunk.</param>
+    /// <returns>The initial window size in bytes.</returns>
+    internal static int InitialWindowSize(Stream source)
+    {
+        if (!source.CanSeek)
+        {
+            return ChunkMaxSize;
+        }
+
+        var remaining = source.Length - source.Position;
+
+        return (int)Math.Clamp(remaining + 1, 1, ChunkMaxSize);
+    }
+
+    /// <summary>
+    /// Runs the chunking loop: refills a pooled window up to <see cref="ChunkMaxSize"/>, growing it
+    /// when a stream turns out longer than its length announced, hands over a copy of the chunk ending
+    /// at the boundary found in it, then shifts the unconsumed bytes back to the front.
+    /// </summary>
+    /// <remarks>
+    /// A boundary is only searched for once the window holds <see cref="ChunkMaxSize"/> bytes or the
+    /// stream has ended, exactly as with a window of full size from the start, so the size of the
+    /// window never moves a boundary. The window is wiped when the enumeration ends.
+    /// </remarks>
     /// <param name="source">The stream to chunk.</param>
     /// <param name="cancellationToken">A token to cancel the enumeration.</param>
     /// <returns>An asynchronous sequence of chunk buffers covering the stream in order.</returns>
-    private static async IAsyncEnumerable<ReadOnlyMemory<byte>> ChunkCoreAsync(
+    private static async IAsyncEnumerable<IMemoryOwner<byte>> ChunkCoreAsync(
         Stream source,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(ChunkMaxSize);
+        var window = PooledBuffer.Rent(InitialWindowSize(source));
         var bufferedLength = 0;
         var eof = false;
 
@@ -370,11 +403,13 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
 
                 while (!eof && bufferedLength < ChunkMaxSize)
                 {
+                    if (bufferedLength == window.Length)
+                    {
+                        window = Grow(window, bufferedLength);
+                    }
+
                     var bytesRead = await source
-                        .ReadAsync(
-                            buffer.AsMemory(bufferedLength, ChunkMaxSize - bufferedLength),
-                            cancellationToken
-                        )
+                        .ReadAsync(window.Memory[bufferedLength..], cancellationToken)
                         .ConfigureAwait(false);
 
                     eof = bytesRead is 0;
@@ -386,25 +421,34 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
                     yield break;
                 }
 
-                var chunkSize = FindChunkBoundary(buffer.AsSpan(0, bufferedLength));
+                var chunkSize = FindChunkBoundary(window.Span[..bufferedLength]);
 
-                var chunk = GC.AllocateUninitializedArray<byte>(chunkSize);
-                buffer.AsSpan(0, chunkSize).CopyTo(chunk);
-                yield return chunk;
+                yield return PooledBuffer.CopyOf(window.Span[..chunkSize]);
 
-                var remaining = bufferedLength - chunkSize;
-                if (remaining > 0)
-                {
-                    Buffer.BlockCopy(buffer, chunkSize, buffer, 0, remaining);
-                }
-
-                bufferedLength = remaining;
+                window.Span[chunkSize..bufferedLength].CopyTo(window.Span);
+                bufferedLength -= chunkSize;
             }
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+            window.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Replaces a full window with one of <see cref="ChunkMaxSize"/> bytes holding the same buffered
+    /// bytes, wiping the old one.
+    /// </summary>
+    /// <param name="window">The full window.</param>
+    /// <param name="bufferedLength">The number of bytes it holds.</param>
+    /// <returns>The larger window.</returns>
+    private static PooledBuffer Grow(PooledBuffer window, int bufferedLength)
+    {
+        var larger = PooledBuffer.Rent(ChunkMaxSize);
+        window.Span[..bufferedLength].CopyTo(larger.Span);
+        window.Dispose();
+
+        return larger;
     }
 
     /// <summary>

@@ -280,13 +280,16 @@ internal sealed class BackupBenchmarkService(
                 .ConfigureAwait(false)
         )
         {
-            await SealAndDiscardAsync(sealer, compression, chunk, cancellationToken).ConfigureAwait(false);
+            using (chunk)
+            {
+                SealAndDiscard(sealer, compression, chunk.Memory.Span);
+            }
         }
     }
 
     /// <summary>
     /// Runs the pipeline a real backup runs — readers that chunk their file in order, sharing
-    /// a bounded pool of chunk slots in which chunks are compressed and encrypted concurrently — for
+    /// a bounded budget of chunks in which chunks are compressed and encrypted concurrently — for
     /// the measure window, and reports the aggregate rate at which source bytes were consumed.
     /// </summary>
     /// <param name="sample">The synthetic sample data each reader reads from.</param>
@@ -305,7 +308,7 @@ internal sealed class BackupBenchmarkService(
         CancellationToken cancellationToken
     )
     {
-        using SemaphoreSlim slots = new(chunkSlots, chunkSlots);
+        MemoryBudget budget = new(FileParallelismPolicy.ChunkMemoryBudget, chunkSlots);
         var stopwatch = Stopwatch.StartNew();
         var workers = new Task<long>[readers];
 
@@ -316,7 +319,7 @@ internal sealed class BackupBenchmarkService(
                     MeasureReaderAsync(
                         sample,
                         stopwatch,
-                        slots,
+                        budget,
                         sealer,
                         compression,
                         cancellationToken
@@ -333,12 +336,12 @@ internal sealed class BackupBenchmarkService(
 
     /// <summary>
     /// Replays the sample through the chunker until the shared stopwatch passes the measure window,
-    /// handing every chunk in order to a chunk slot for hashing, compression, and encryption, then
+    /// handing every chunk in order to the chunk budget for hashing, compression, and encryption, then
     /// waits for the chunks still in flight.
     /// </summary>
     /// <param name="sample">The synthetic sample data to chunk.</param>
     /// <param name="stopwatch">The stopwatch shared by all readers that bounds the measure window.</param>
-    /// <param name="slots">The chunk slots shared by all readers.</param>
+    /// <param name="budget">The chunk budget shared by all readers.</param>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
     /// <param name="compression">Whether chunks are compressed before they are encrypted.</param>
     /// <param name="cancellationToken">A token to cancel the reader.</param>
@@ -346,7 +349,7 @@ internal sealed class BackupBenchmarkService(
     private async Task<long> MeasureReaderAsync(
         byte[] sample,
         Stopwatch stopwatch,
-        SemaphoreSlim slots,
+        MemoryBudget budget,
         ChunkSealer sealer,
         ChunkCompression compression,
         CancellationToken cancellationToken
@@ -367,27 +370,37 @@ internal sealed class BackupBenchmarkService(
                         .ConfigureAwait(false)
                 )
                 {
-                    await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    var chunkLength = chunk.Memory.Length;
+
+                    try
+                    {
+                        await budget.AcquireAsync(chunkLength, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        chunk.Dispose();
+                        throw;
+                    }
 
                     inFlight.Add(
                         Task.Run(
-                            async () =>
+                            () =>
                             {
                                 try
                                 {
-                                    await SealAndDiscardAsync(sealer, compression, chunk, cancellationToken)
-                                        .ConfigureAwait(false);
+                                    SealAndDiscard(sealer, compression, chunk.Memory.Span);
                                 }
                                 finally
                                 {
-                                    _ = slots.Release();
+                                    chunk.Dispose();
+                                    budget.Release(chunkLength);
                                 }
                             },
-                            cancellationToken
+                            CancellationToken.None
                         )
                     );
 
-                    processed += chunk.Length;
+                    processed += chunkLength;
                     _ = inFlight.RemoveAll(static task => task.IsCompletedSuccessfully);
                 }
             }
@@ -405,38 +418,25 @@ internal sealed class BackupBenchmarkService(
     /// the stored bytes.
     /// </summary>
     /// <remarks>
-    /// The chunk hash and the stored bytes are zeroed in a <see langword="finally"/> block so the
-    /// benchmark leaves no derived material in memory; the sealer wipes its own intermediate buffers.
+    /// The chunk hash is zeroed and the stored bytes are wiped in <see langword="finally"/> blocks so
+    /// the benchmark leaves no derived material in memory; the sealer wipes its own intermediate
+    /// buffers.
     /// </remarks>
     /// <param name="sealer">The sealer under test, holding the throwaway keys.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="chunk">The chunk produced by the chunking strategy.</param>
-    /// <param name="cancellationToken">A token to cancel the compression step.</param>
-    /// <returns>A task that completes when the chunk has been sealed and its buffers cleared.</returns>
-    private static async Task SealAndDiscardAsync(
-        ChunkSealer sealer,
-        ChunkCompression compression,
-        ReadOnlyMemory<byte> chunk,
-        CancellationToken cancellationToken
-    )
+    private static void SealAndDiscard(ChunkSealer sealer, ChunkCompression compression, ReadOnlySpan<byte> chunk)
     {
-        var chunkHash = SHA256.HashData(chunk.Span);
-        byte[]? storedChunk = null;
+        var chunkHash = SHA256.HashData(chunk);
 
         try
         {
-            (storedChunk, _) = await sealer
-                .SealAsync(chunk, chunkHash, compression, cancellationToken)
-                .ConfigureAwait(false);
+            var (storedChunk, _) = sealer.Seal(chunk, chunkHash, compression);
+            storedChunk.Dispose();
         }
         finally
         {
             CryptographicOperations.ZeroMemory(chunkHash);
-
-            if (storedChunk is not null)
-            {
-                CryptographicOperations.ZeroMemory(storedChunk);
-            }
         }
     }
 

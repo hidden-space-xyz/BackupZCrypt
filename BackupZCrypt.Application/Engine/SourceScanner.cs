@@ -62,11 +62,11 @@ internal static class SourceScanner
 
         foreach (var file in scan.Files)
         {
-            var display = DisplayPath(sourcePath, file);
+            var display = DisplayPath(sourcePath, file.FullPath);
 
-            if (TryGetManifestPath(sourcePath, file, out var manifestPath))
+            if (TryGetManifestPath(sourcePath, file.FullPath, out var manifestPath))
             {
-                candidates.Add(new SourceFile(file, manifestPath, display));
+                candidates.Add(new SourceFile(file.FullPath, manifestPath, display, file.Length, file.LastWriteTimeUtc));
             }
             else
             {
@@ -201,7 +201,15 @@ internal static class SourceScanner
 /// <param name="FullPath">The file's full path.</param>
 /// <param name="RelativePath">The canonical manifest path.</param>
 /// <param name="DisplayPath">The path relative to the source, as the user reads it.</param>
-internal sealed record class SourceFile(string FullPath, string RelativePath, string DisplayPath);
+/// <param name="Length">The file size the directory listing reported, used only for estimates.</param>
+/// <param name="LastWriteTimeUtc">The modification time the directory listing reported, in UTC, used only for estimates.</param>
+internal sealed record class SourceFile(
+    string FullPath,
+    string RelativePath,
+    string DisplayPath,
+    long Length = 0,
+    DateTime LastWriteTimeUtc = default
+);
 
 /// <summary>
 /// A file left out because its name only differs from another file's in its Unicode form.
@@ -241,6 +249,17 @@ internal sealed record class SourceSnapshot(
                 this.SkippedLinks.Count,
                 PathSample.Of(this.SkippedLinks)
             );
+
+    /// <summary>
+    /// Gets the total size of the files to back up as the directory listing reported it, saturating
+    /// at <see cref="long.MaxValue"/> instead of overflowing. It only feeds estimates such as progress
+    /// totals and free-space warnings.
+    /// </summary>
+    public long TotalLength =>
+        this.Files.Aggregate(
+            0L,
+            static (total, file) => file.Length > long.MaxValue - total ? long.MaxValue : total + Math.Max(file.Length, 0)
+        );
 
     /// <summary>
     /// Determines whether a manifest path lies inside a folder the walk could not read, which means

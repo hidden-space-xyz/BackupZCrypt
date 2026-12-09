@@ -14,21 +14,21 @@ namespace BackupZCrypt.Application.FileSystem;
 internal static class FileOperationsServiceExtensions
 {
     /// <summary>
-    /// Atomically writes a byte array to a file without following an existing temporary entry.
+    /// Atomically writes a block of bytes to a file without following an existing temporary entry.
     /// </summary>
     /// <param name="fileOperationsService">The service that performs the file operations.</param>
     /// <param name="finalPath">The path the completed file is published at.</param>
-    /// <param name="bytes">The bytes to write.</param>
+    /// <param name="bytes">The bytes to write, which must not change until the returned task completes.</param>
     /// <param name="cancellationToken">A token to cancel the write before it is published.</param>
     /// <returns>A task that completes after the bytes have been renamed into place.</returns>
     public static Task WriteAllBytesAtomicallyAsync(
         this IFileOperationsService fileOperationsService,
         string finalPath,
-        byte[] bytes,
+        ReadOnlyMemory<byte> bytes,
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(bytes);
+        ArgumentNullException.ThrowIfNull(fileOperationsService);
 
         return fileOperationsService.WriteFileAtomicallyAsync(
             finalPath,

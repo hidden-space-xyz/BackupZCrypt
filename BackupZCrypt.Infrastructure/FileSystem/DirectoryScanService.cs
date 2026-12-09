@@ -40,7 +40,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
     /// <returns>The files and folders found and the entries that were skipped.</returns>
     private static DirectoryScan ScanDirectory(string root, CancellationToken cancellationToken)
     {
-        List<string> files = [];
+        List<ScannedFile> files = [];
         List<string> emptyDirectories = [];
         List<InaccessibleDirectory> inaccessibleDirectories = [];
         List<string> skippedLinks = [];
@@ -86,7 +86,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
                 }
                 else
                 {
-                    files.Add(entry.FullPath);
+                    files.Add(new ScannedFile(entry.FullPath, entry.Length, entry.LastWriteTimeUtc));
                     keptEntries++;
                 }
             }
@@ -113,7 +113,9 @@ internal sealed class DirectoryScanService : IDirectoryScanService
                 var isLink =
                     entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && IsLinkReparsePoint(fullPath, entry.IsDirectory);
 
-                return new ScannedEntry(fullPath, entry.IsDirectory, isLink);
+                return entry.IsDirectory || isLink
+                    ? new ScannedEntry(fullPath, entry.IsDirectory, isLink, 0, default)
+                    : new ScannedEntry(fullPath, false, false, entry.Length, entry.LastWriteTimeUtc.UtcDateTime);
             },
             new EnumerationOptions
             {
@@ -153,5 +155,13 @@ internal sealed class DirectoryScanService : IDirectoryScanService
     /// <param name="FullPath">The entry's full path.</param>
     /// <param name="IsDirectory">Whether the entry is a folder.</param>
     /// <param name="IsLink">Whether the entry is a symbolic link or junction.</param>
-    private readonly record struct ScannedEntry(string FullPath, bool IsDirectory, bool IsLink);
+    /// <param name="Length">The size of a regular file as listed, or zero for anything else.</param>
+    /// <param name="LastWriteTimeUtc">The last modification time of a regular file as listed, in UTC.</param>
+    private readonly record struct ScannedEntry(
+        string FullPath,
+        bool IsDirectory,
+        bool IsLink,
+        long Length,
+        DateTime LastWriteTimeUtc
+    );
 }

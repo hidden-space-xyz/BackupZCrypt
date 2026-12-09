@@ -3,8 +3,8 @@ using System.Numerics;
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// The length a pack file is padded to before it is written, so the size of a pack reveals only
-/// roughly how much it holds.
+/// The length a pack file, and the encrypted document of a manifest, is padded to before it is
+/// written, so its size reveals only roughly how much it holds.
 /// </summary>
 /// <remarks>
 /// The rule is Padmé, from Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and
@@ -14,12 +14,12 @@ namespace BackupZCrypt.Domain.Archive;
 /// that is already a power of two leaves it unchanged, so a pack never grows past
 /// <see cref="BackupConstants.MaximumPackSize"/>.
 /// </remarks>
-public static class PackPadding
+public static class LengthPadding
 {
     /// <summary>
-    /// Returns the length a pack of the given content length is padded to.
+    /// Returns the length content of the given length is padded to.
     /// </summary>
-    /// <param name="length">The number of bytes of stored chunks the pack holds.</param>
+    /// <param name="length">The number of bytes of content: the stored chunks of a pack, or the compressed document of a manifest.</param>
     /// <returns>The padded length, never smaller than <paramref name="length"/>.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive.</exception>
     public static int GetPaddedLength(int length)

@@ -111,13 +111,15 @@ On Linux and macOS, run `chmod +x BackupZCrypt` after extracting.
 | **Key separation**   | HKDF-SHA256 expands that master key into two sub-keys bound to the cipher and to their purpose, one for the chunks and one for the manifest                                                                                                      |
 | **Chunk encryption** | Each chunk is compressed when the compression mode calls for it, then sealed with the chosen AEAD cipher under a fresh random nonce stored with it (256-bit for AEGIS-256, 192-bit for XChaCha20-Poly1305), bound to its content hash            |
 | **Packs**            | Sealed chunks are written together into pack files of up to 16 MiB with random names, padded with random bytes (Padmé), so your backup folder never shows the name or the exact size of any file or chunk                                      |
-| **Manifest**         | The file list is a separately encrypted, authenticated document. Only its 30-byte header (signature, format version, cipher, key derivation function and costs, salt) is readable, and it is bound into the ciphertext so it cannot be swapped   |
+| **Manifest**         | The file list is a separately encrypted, authenticated document, compressed and padded (Padmé) before it is encrypted so its size reveals only roughly how much it lists. Only its 30-byte header (signature, format version, cipher, key derivation function and costs, salt) is readable, and it is bound into the ciphertext so it cannot be swapped |
 | **Durability**       | Every pack, and then the manifest, is flushed to the disk before it is put in place, so a crash or power cut leaves either the previous backup or the new one, never a broken mix                                                               |
-| **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every chunk's SHA-256 is re-checked against the manifest                                                                          |
+| **Restore**          | Entry paths are validated and confined to the destination, decompression is bounded by the declared size, and every chunk's SHA-256 is re-checked against the manifest before any of it is written                                             |
 
 The master key is derived into a stack buffer and wiped as soon as the sub-keys are expanded from it. The
-sub-keys are held in libsodium's guarded memory, can never be exported, and are wiped when the operation ends.
-Chunk hashes are compared in constant time.
+sub-keys are held in libsodium's guarded memory, can never be exported, and are wiped when the operation ends;
+an operation derives them once for its preview and its run, and never holds them while a warning waits for
+your answer. Chunk hashes are compared in constant time, and the buffers the engine works on a chunk in, in
+any form, are wiped before they are reused.
 
 Backups are portable between operating systems: the manifest records paths with `/` separators and in Unicode
 composed form regardless of the platform that wrote it, so an archive created on Windows rebuilds the same

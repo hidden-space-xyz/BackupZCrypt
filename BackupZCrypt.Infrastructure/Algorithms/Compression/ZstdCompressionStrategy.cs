@@ -1,5 +1,6 @@
-using BackupZCrypt.Application.Algorithms;
-using BackupZCrypt.Application.FileSystem;
+using System.Collections.Concurrent;
+
+using BackupZCrypt.Domain.Algorithms;
 
 using ZstdSharp;
 
@@ -10,6 +11,12 @@ namespace BackupZCrypt.Infrastructure.Algorithms.Compression;
 /// ratio and speed: higher levels shrink typical backup data only a few percent more while compressing
 /// several times slower, and lower ones save little time.
 /// </summary>
+/// <remarks>
+/// Every call compresses or decompresses one whole buffer in a single pass, with no stream and no
+/// intermediate copy. The compression and decompression contexts are expensive to create and cannot
+/// be shared between threads, so each call borrows one from a pool and hands it back once done; the
+/// pool never holds more contexts than were ever in use at the same time.
+/// </remarks>
 internal sealed class ZstdCompressionStrategy : ICompressionStrategy
 {
     /// <summary>
@@ -18,43 +25,83 @@ internal sealed class ZstdCompressionStrategy : ICompressionStrategy
     internal const int CompressionLevel = 3;
 
     /// <summary>
-    /// Compresses the input stream with zstd and returns a rewound stream positioned at the
-    /// start of the compressed data. Compression is performed entirely in memory because chunk
-    /// sizes are bounded by the chunking strategy; spilling plaintext-derived data to temporary
-    /// files would leak unencrypted content to disk.
+    /// The compression contexts not in use.
     /// </summary>
-    /// <param name="inputStream">The data to compress.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A stream over the compressed data, positioned at offset zero.</returns>
-    public async Task<Stream> CompressAsync(
-        Stream inputStream,
-        CancellationToken cancellationToken = default
-    )
+    private readonly ConcurrentBag<Compressor> compressors = [];
+
+    /// <summary>
+    /// The decompression contexts not in use.
+    /// </summary>
+    private readonly ConcurrentBag<Decompressor> decompressors = [];
+
+    /// <inheritdoc/>
+    public int GetMaximumCompressedLength(int length)
     {
-        MemoryStream output = new();
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
 
-        await using (CompressionStream zstd = new(output, CompressionLevel))
-        {
-            await inputStream.CopyToAsync(zstd, StreamConstants.CopyBufferSize, cancellationToken);
-        }
-
-        output.Position = 0;
-        return output;
+        return Compressor.GetCompressBound(length);
     }
 
     /// <summary>
-    /// Wraps the compressed input stream in a zstd decompression stream that decompresses lazily as
-    /// it is read. A zstd frame does not depend on the level it was written with, so this reads a
-    /// frame written at any level.
+    /// Compresses <paramref name="source"/> into a single Zstandard frame written to
+    /// <paramref name="destination"/>.
     /// </summary>
-    /// <param name="inputStream">The compressed data to read from.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A stream that yields the decompressed data as it is read.</returns>
-    public Task<Stream> DecompressAsync(
-        Stream inputStream,
-        CancellationToken cancellationToken = default
-    )
+    /// <param name="source">The bytes to compress.</param>
+    /// <param name="destination">The buffer the frame is written to.</param>
+    /// <returns>The number of bytes written to <paramref name="destination"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="destination"/> is too short for the frame.</exception>
+    public int Compress(ReadOnlySpan<byte> source, Span<byte> destination)
     {
-        return Task.FromResult<Stream>(new DecompressionStream(inputStream));
+        var compressor = this.compressors.TryTake(out var pooled) ? pooled : new Compressor(CompressionLevel);
+
+        try
+        {
+            return compressor.Wrap(source, destination);
+        }
+        catch (ZstdException exception)
+        {
+            throw new ArgumentException(
+                "The destination is too short for the compressed frame.",
+                nameof(destination),
+                exception
+            );
+        }
+        finally
+        {
+            this.compressors.Add(compressor);
+        }
+    }
+
+    /// <summary>
+    /// Decompresses the Zstandard frames in <paramref name="source"/> into
+    /// <paramref name="destination"/>. A frame does not depend on the level it was written with, so
+    /// this reads a frame written at any level, by a single pass or by a stream.
+    /// </summary>
+    /// <param name="source">The compressed frames.</param>
+    /// <param name="destination">The buffer the decompressed bytes are written to.</param>
+    /// <returns>The number of bytes written to <paramref name="destination"/>.</returns>
+    /// <exception cref="InvalidDataException">
+    /// <paramref name="source"/> is damaged or truncated, or it decompresses to more bytes than
+    /// <paramref name="destination"/> holds.
+    /// </exception>
+    public int Decompress(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        var decompressor = this.decompressors.TryTake(out var pooled) ? pooled : new Decompressor();
+
+        try
+        {
+            return decompressor.Unwrap(source, destination);
+        }
+        catch (ZstdException exception)
+        {
+            throw new InvalidDataException(
+                "The compressed data is damaged or decompresses to more bytes than expected.",
+                exception
+            );
+        }
+        finally
+        {
+            this.decompressors.Add(decompressor);
+        }
     }
 }

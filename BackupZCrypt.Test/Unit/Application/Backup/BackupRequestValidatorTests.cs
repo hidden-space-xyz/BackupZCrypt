@@ -219,7 +219,23 @@ public sealed class BackupRequestValidatorTests
     /// <returns>The walk result.</returns>
     private static DirectoryScan Scan(params string[] files)
     {
-        return new DirectoryScan(files, [], [], []);
+        return ScanWithSizes([.. files.Select(static file => (file, 0L))]);
+    }
+
+    /// <summary>
+    /// Builds the walk of a source folder holding exactly the given files, with the sizes the
+    /// directory listing reported for them.
+    /// </summary>
+    /// <param name="files">The full paths of the files the walk finds and their listed sizes.</param>
+    /// <returns>The walk result.</returns>
+    private static DirectoryScan ScanWithSizes(params (string Path, long Length)[] files)
+    {
+        return new DirectoryScan(
+            [.. files.Select(static file => new ScannedFile(file.Path, file.Length, DateTime.UnixEpoch))],
+            [],
+            [],
+            []
+        );
     }
 
     /// <summary>
@@ -271,6 +287,36 @@ public sealed class BackupRequestValidatorTests
     private static string UnnormalizablePath()
     {
         return new string('a', 300_000);
+    }
+
+    [Fact]
+    internal async Task TakeSourceSnapshot_AfterAnalyzingACreate_HandsOverTheWalkOfThatRequestOnceAndOnlyAtThatPath()
+    {
+        _ = this.fileOperations.DirectoryExists(SourceDir).Returns(true);
+        _ = this.directoryScan
+            .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
+            .Returns(Scan(Path.Join(SourceDir, "a.txt")));
+        var sut = this.CreateSut();
+        var request = ValidRequest(SourceDir, DestinationDir);
+        var sourcePath = PathNormalizationHelper.TryNormalize(SourceDir, out _)!;
+
+        var beforeAnalysis = sut.TakeSourceSnapshot(request, sourcePath);
+        _ = await sut.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+        var ofAnotherRequest = sut.TakeSourceSnapshot(ValidRequest(SourceDir, DestinationDir), sourcePath);
+        var taken = sut.TakeSourceSnapshot(request, sourcePath);
+        var takenAgain = sut.TakeSourceSnapshot(request, sourcePath);
+        _ = await sut.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+        var atAnotherPath = sut.TakeSourceSnapshot(request, sourcePath + "-elsewhere");
+
+        Assert.Multiple(
+            () => Assert.Null(beforeAnalysis),
+            () => Assert.Null(ofAnotherRequest),
+            () => Assert.Equal("a.txt", Assert.Single(taken!.Files).RelativePath),
+            () => Assert.Null(takenAgain),
+            () => Assert.Null(atAnotherPath),
+            () => Assert.Throws<ArgumentNullException>(() => sut.TakeSourceSnapshot(null!, sourcePath))
+        );
+        _ = await this.directoryScan.Received(2).ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -470,8 +516,7 @@ public sealed class BackupRequestValidatorTests
         var sourceFile = Path.Join(SourceDir, "big.bin");
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
-            .Returns(Scan(sourceFile));
-        _ = this.fileOperations.GetFileSize(sourceFile).Returns(1_000_000L);
+            .Returns(ScanWithSizes((sourceFile, 1_000_000L)));
 
         _ = this.systemStorage.GetPathRoot(DestinationDir).Returns("C:\\");
         _ = this.systemStorage.IsDriveReady("C:\\").Returns(true);
@@ -913,8 +958,7 @@ public sealed class BackupRequestValidatorTests
         var sourceFile = Path.Join(SourceDir, "big.bin");
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
-            .Returns(Scan(sourceFile));
-        _ = this.fileOperations.GetFileSize(sourceFile).Returns(1_000_000L);
+            .Returns(ScanWithSizes((sourceFile, 1_000_000L)));
 
         _ = this.systemStorage.GetPathRoot(DestinationDir).Returns(driveRoot);
         _ = this.systemStorage.IsDriveReady(driveRoot).Returns(true);
@@ -964,7 +1008,7 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Fact]
-    internal async Task AnalyzeWarnings_FileSizeProbeThrows_CountsThatFileAsZeroAndKeepsSweeping()
+    internal async Task AnalyzeWarnings_FileListedWithoutASize_CountsThatFileAsZeroAndKeepsSweeping()
     {
         var driveRoot = Path.GetPathRoot(DestinationDir)!;
         var readable = Path.Join(SourceDir, "readable.bin");
@@ -975,11 +1019,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.fileOperations.DirectoryExists(DestinationDir).Returns(false);
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
-            .Returns(Scan(readable, unreadable));
-        _ = this.fileOperations.GetFileSize(readable).Returns(1_000_000L);
-        _ = this.fileOperations
-            .GetFileSize(unreadable)
-            .Returns(_ => throw new UnauthorizedAccessException("denied"));
+            .Returns(ScanWithSizes((readable, 1_000_000L), (unreadable, 0L)));
 
         _ = this.systemStorage.GetPathRoot(DestinationDir).Returns(driveRoot);
         _ = this.systemStorage.IsDriveReady(driveRoot).Returns(true);
@@ -1156,7 +1196,7 @@ public sealed class BackupRequestValidatorTests
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
             .Returns(
                 new DirectoryScan(
-                    [Path.Join(SourceDir, "a.txt")],
+                    [new ScannedFile(Path.Join(SourceDir, "a.txt"), 0, DateTime.UnixEpoch)],
                     [],
                     [new InaccessibleDirectory(Path.Join(SourceDir, "secret"), new UnauthorizedAccessException())],
                     [Path.Join(SourceDir, "linked")]
@@ -1388,8 +1428,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.fileOperations.DirectoryExists(SourceDir).Returns(true);
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
-            .Returns(Scan(sourceFile));
-        _ = this.fileOperations.GetFileSize(sourceFile).Returns(sizeInMebibytes * 1024 * 1024);
+            .Returns(ScanWithSizes((sourceFile, sizeInMebibytes * 1024 * 1024)));
         _ = this.systemStorage.GetPathRoot(DestinationDir).Returns(driveRoot);
         _ = this.systemStorage.IsDriveReady(driveRoot).Returns(false);
         _ = this.systemStorage.GetDriveFormat(driveRoot).Returns(driveFormat);
@@ -1414,9 +1453,7 @@ public sealed class BackupRequestValidatorTests
         _ = this.fileOperations.DirectoryExists(SourceDir).Returns(true);
         _ = this.directoryScan
             .ScanDirectoryAsync(SourceDir, Arg.Any<CancellationToken>())
-            .Returns(Scan(huge, small));
-        _ = this.fileOperations.GetFileSize(huge).Returns(long.MaxValue - 10);
-        _ = this.fileOperations.GetFileSize(small).Returns(100L);
+            .Returns(ScanWithSizes((huge, long.MaxValue - 10), (small, 100L)));
         _ = this.systemStorage.GetPathRoot(DestinationDir).Returns(driveRoot);
         _ = this.systemStorage.IsDriveReady(driveRoot).Returns(true);
         _ = this.systemStorage.GetAvailableFreeSpace(driveRoot).Returns(long.MaxValue - 1);

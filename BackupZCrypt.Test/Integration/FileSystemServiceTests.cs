@@ -195,6 +195,58 @@ public sealed class FileSystemServiceTests
     }
 
     [Fact]
+    internal async Task ScanDirectoryAsync_File_ReportsTheSizeAndModificationTimeTheListingGives()
+    {
+        using var dir = new TempDir();
+        var file = dir.WriteText("sized.txt", "twelve bytes");
+        var written = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, written);
+
+        var scan = await new DirectoryScanService().ScanDirectoryAsync(dir.Path, TestContext.Current.CancellationToken);
+
+        var listed = Assert.Single(scan.Files);
+        Assert.Multiple(
+            () => Assert.Equal(file, listed.FullPath),
+            () => Assert.Equal(12, listed.Length),
+            () => Assert.Equal(written, listed.LastWriteTimeUtc),
+            () => Assert.Equal(DateTimeKind.Utc, listed.LastWriteTimeUtc.Kind)
+        );
+    }
+
+    [Fact]
+    internal async Task OpenRandomAccess_ReadsAtAnyOffsetAndLetsTheFileBeDeletedWhileOpen()
+    {
+        using var dir = new TempDir();
+        var path = dir.WriteFile("pack.bzc", [10, 11, 12, 13, 14, 15, 16, 17]);
+        var service = new FileOperationsService();
+        var buffer = new byte[3];
+
+        using (var file = service.OpenRandomAccess(path))
+        {
+            var read = await file.ReadAsync(4, buffer, TestContext.Current.CancellationToken);
+            var pastTheEnd = await file.ReadAsync(8, buffer, TestContext.Current.CancellationToken);
+            File.Delete(path);
+
+            Assert.Multiple(
+                () => Assert.Equal(8, file.Length),
+                () => Assert.Equal(3, read),
+                () => Assert.Equal([14, 15, 16], buffer),
+                () => Assert.Equal(0, pastTheEnd)
+            );
+        }
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    internal void OpenRandomAccess_MissingFile_Throws()
+    {
+        using var dir = new TempDir();
+
+        _ = Assert.Throws<FileNotFoundException>(() => new FileOperationsService().OpenRandomAccess(dir.Combine("missing.bzc")));
+    }
+
+    [Fact]
     internal async Task ScanDirectoryAsync_Tree_ReportsFilesAndOnlyTheEmptyLeafFolders()
     {
         using var dir = new TempDir();
@@ -208,7 +260,7 @@ public sealed class FileSystemServiceTests
         var scan = await service.ScanDirectoryAsync(dir.Path, TestContext.Current.CancellationToken);
 
         Assert.Multiple(
-            () => Assert.Equal([inner, top], scan.Files.Order(StringComparer.Ordinal)),
+            () => Assert.Equal([inner, top], scan.Files.Select(static file => file.FullPath).Order(StringComparer.Ordinal)),
             () => Assert.Equal([Path.Join(empty, "deeper")], scan.EmptyDirectories),
             () => Assert.Empty(scan.InaccessibleDirectories),
             () => Assert.Empty(scan.SkippedLinks)
@@ -240,7 +292,7 @@ public sealed class FileSystemServiceTests
         var scan = await service.ScanDirectoryAsync(root, TestContext.Current.CancellationToken);
 
         Assert.Multiple(
-            () => Assert.Equal([Path.Join(root, "kept.txt")], scan.Files),
+            () => Assert.Equal([Path.Join(root, "kept.txt")], scan.Files.Select(static file => file.FullPath)),
             () => Assert.Equal([link], scan.SkippedLinks)
         );
     }
@@ -269,7 +321,7 @@ public sealed class FileSystemServiceTests
         var scan = await service.ScanDirectoryAsync(root, TestContext.Current.CancellationToken);
 
         Assert.Multiple(
-            () => Assert.Equal([Path.Join(root, "kept.txt")], scan.Files),
+            () => Assert.Equal([Path.Join(root, "kept.txt")], scan.Files.Select(static file => file.FullPath)),
             () => Assert.Equal([link], scan.SkippedLinks)
         );
     }

@@ -1,4 +1,3 @@
-using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 

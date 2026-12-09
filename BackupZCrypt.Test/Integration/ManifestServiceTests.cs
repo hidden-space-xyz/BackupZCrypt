@@ -10,6 +10,7 @@ using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Application.Manifest;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Test.Common;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -163,7 +164,7 @@ public sealed class ManifestServiceTests
         var nonce = RandomNumberGenerator.GetBytes(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256));
         var ciphertext = encryptionStrategies
             .Resolve(EncryptionAlgorithm.Aegis256)
-            .EncryptToArray(Encoding.UTF8.GetBytes(json), key, nonce, associatedData);
+            .EncryptToArray(ManifestPayloads.Wrap(Encoding.UTF8.GetBytes(json)), key, nonce, associatedData);
 
         return new ManifestPreamble(
             EncryptionAlgorithm.Aegis256,
@@ -195,14 +196,16 @@ public sealed class ManifestServiceTests
         );
         var nonceLength = EncryptionConstants.GetNonceSize((EncryptionAlgorithm)manifest[4]);
 
-        var json = encryptionStrategies
-            .Resolve((EncryptionAlgorithm)manifest[4])
-            .DecryptChunk(
-                manifest.AsSpan(PreambleHeaderLength + nonceLength),
-                key,
-                manifest.AsSpan(PreambleHeaderLength, nonceLength),
-                manifest.AsSpan(0, PreambleHeaderLength)
-            );
+        var json = ManifestPayloads.Unwrap(
+            encryptionStrategies
+                .Resolve((EncryptionAlgorithm)manifest[4])
+                .DecryptToArray(
+                    manifest.AsSpan(PreambleHeaderLength + nonceLength),
+                    key,
+                    manifest.AsSpan(PreambleHeaderLength, nonceLength),
+                    manifest.AsSpan(0, PreambleHeaderLength)
+                )
+        );
 
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
@@ -275,7 +278,8 @@ public sealed class ManifestServiceTests
 
         return new ManifestService(
             fileOperations,
-            Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>(),
+            new ZstdCompressionStrategy()
         );
     }
 
@@ -861,7 +865,7 @@ public sealed class ManifestServiceTests
         await using var provider = TestHost.CreateProvider();
         var realFileOperations = provider.GetRequiredService<IFileOperationsService>();
         var encryptionStrategies = provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>();
-        var manifestService = new ManifestService(realFileOperations, encryptionStrategies);
+        var manifestService = new ManifestService(realFileOperations, encryptionStrategies, new ZstdCompressionStrategy());
 
         using var backup = new TempDir();
         using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
@@ -885,7 +889,7 @@ public sealed class ManifestServiceTests
             )
             .Returns(Task.FromException(new IOException("injected atomic write failure")));
 
-        var failingService = new ManifestService(failingFileOperations, encryptionStrategies);
+        var failingService = new ManifestService(failingFileOperations, encryptionStrategies, new ZstdCompressionStrategy());
 
         var errors = await failingService.SaveChunkManifestAsync(
             NewManifest(5),
@@ -931,7 +935,7 @@ public sealed class ManifestServiceTests
             )
             .Returns(Task.FromException(new IOException("injected atomic write failure")));
 
-        var failingService = new ManifestService(failingFileOperations, encryptionStrategies);
+        var failingService = new ManifestService(failingFileOperations, encryptionStrategies, new ZstdCompressionStrategy());
         using var key = TestKeys.Random(EncryptionAlgorithm.Aegis256);
 
         var errors = await failingService.SaveChunkManifestAsync(
@@ -991,7 +995,8 @@ public sealed class ManifestServiceTests
 
         var manifestService = new ManifestService(
             fileOperations,
-            Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            Substitute.For<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>(),
+            new ZstdCompressionStrategy()
         );
 
         var kind = await manifestService.DetectManifestKindAsync(

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.Infrastructure.Algorithms.Encryption;
 using BackupZCrypt.Test.Common;
 
@@ -21,6 +22,11 @@ public sealed class ManifestCodecTests
     private readonly Aegis256EncryptionStrategy aegis = new();
 
     /// <summary>
+    /// The compressor every manifest document is compressed with.
+    /// </summary>
+    private readonly ZstdCompressionStrategy zstd = new();
+
+    /// <summary>
     /// Gets every production cipher as a theory case, so the manifest layout holds for each of them.
     /// </summary>
     public static TheoryData<EncryptionAlgorithm> Ciphers =>
@@ -35,9 +41,9 @@ public sealed class ManifestCodecTests
         var manifest = Manifest(salt, algorithm);
         var encryption = StrategyFor(algorithm);
 
-        var file = ManifestCodec.Encrypt(manifest, key, encryption);
+        var file = ManifestCodec.Encrypt(manifest, key, encryption, this.zstd);
         var preamble = ManifestCodec.ReadPreamble(file);
-        var decrypted = ManifestCodec.Decrypt(preamble!, key, encryption);
+        var decrypted = ManifestCodec.Decrypt(preamble!, key, encryption, this.zstd);
 
         Assert.Multiple(
             () => Assert.Equal("BZC"u8.ToArray(), file[..3]),
@@ -61,9 +67,9 @@ public sealed class ManifestCodecTests
     }
 
     [Theory]
-    [InlineData(EncryptionAlgorithm.Aegis256, 30 + 32 + 32)]
-    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, 30 + 24 + 16)]
-    internal void GetMinimumManifestSize_IsThePreambleAndTheNonceAndTagOfTheCipher(
+    [InlineData(EncryptionAlgorithm.Aegis256, 30 + 32 + 8 + 32)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, 30 + 24 + 8 + 16)]
+    internal void GetMinimumManifestSize_IsThePreambleTheNonceThePayloadLengthsAndTheTagOfTheCipher(
         EncryptionAlgorithm algorithm,
         int expected
     )
@@ -178,13 +184,13 @@ public sealed class ManifestCodecTests
     {
         var salt = SaltOf(3);
         using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
-        var file = ManifestCodec.Encrypt(Manifest(salt), key, this.aegis);
+        var file = ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd);
         var nonceSize = EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256);
         var payloadStart = ManifestCodec.PreambleHeaderSize + nonceSize;
         byte[] headerOfAnotherVersion = [.. file[..ManifestCodec.PreambleHeaderSize]];
         headerOfAnotherVersion[3] ^= 0x01;
 
-        var underItsOwnHeader = this.aegis.DecryptChunk(
+        var underItsOwnHeader = this.aegis.DecryptToArray(
             file.AsSpan(payloadStart),
             key,
             file.AsSpan(ManifestCodec.PreambleHeaderSize, nonceSize),
@@ -193,7 +199,7 @@ public sealed class ManifestCodecTests
 
         Assert.NotEmpty(underItsOwnHeader);
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => this.aegis.DecryptChunk(
+            () => this.aegis.DecryptToArray(
                 file.AsSpan(payloadStart),
                 key,
                 file.AsSpan(ManifestCodec.PreambleHeaderSize, nonceSize),
@@ -208,15 +214,15 @@ public sealed class ManifestCodecTests
         var salt = SaltOf(3);
         using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var preamble = ManifestCodec.ReadPreamble(
-            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis)
+            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd)
         )!;
 
         Assert.Multiple(
             () => Assert.Null(
-                ManifestCodec.Decrypt(preamble with { Algorithm = (EncryptionAlgorithm)99 }, key, this.aegis)
+                ManifestCodec.Decrypt(preamble with { Algorithm = (EncryptionAlgorithm)99 }, key, this.aegis, this.zstd)
             ),
             () => Assert.Null(
-                ManifestCodec.Decrypt(preamble with { KeyDerivation = (KeyDerivationAlgorithm)99 }, key, this.aegis)
+                ManifestCodec.Decrypt(preamble with { KeyDerivation = (KeyDerivationAlgorithm)99 }, key, this.aegis, this.zstd)
             )
         );
     }
@@ -227,19 +233,20 @@ public sealed class ManifestCodecTests
         var salt = SaltOf(3);
         using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var preamble = ManifestCodec.ReadPreamble(
-            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis)
+            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd)
         )!;
 
         Assert.Multiple(
-            () => Assert.NotNull(ManifestCodec.Decrypt(preamble, key, this.aegis)),
+            () => Assert.NotNull(ManifestCodec.Decrypt(preamble, key, this.aegis, this.zstd)),
             () => Assert.Null(
-                ManifestCodec.Decrypt(preamble with { Nonce = preamble.Nonce[..^1] }, key, this.aegis)
+                ManifestCodec.Decrypt(preamble with { Nonce = preamble.Nonce[..^1] }, key, this.aegis, this.zstd)
             ),
             () => Assert.Null(
                 ManifestCodec.Decrypt(
                     preamble with { Algorithm = EncryptionAlgorithm.XChaCha20Poly1305 },
                     key,
-                    new XChaCha20Poly1305EncryptionStrategy()
+                    new XChaCha20Poly1305EncryptionStrategy(),
+                    this.zstd
                 )
             )
         );
@@ -252,7 +259,7 @@ public sealed class ManifestCodecTests
         using var key = KeyOf(6, EncryptionAlgorithm.Aegis256);
 
         _ = Assert.Throws<ArgumentException>(
-            () => ManifestCodec.Encrypt(Manifest(salt[..^1]), key, this.aegis)
+            () => ManifestCodec.Encrypt(Manifest(salt[..^1]), key, this.aegis, this.zstd)
         );
     }
 
@@ -263,7 +270,7 @@ public sealed class ManifestCodecTests
         using var key = KeyOf(6, EncryptionAlgorithm.Aegis256);
 
         _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => ManifestCodec.Encrypt(Manifest(salt, (EncryptionAlgorithm)99), key, this.aegis)
+            () => ManifestCodec.Encrypt(Manifest(salt, (EncryptionAlgorithm)99), key, this.aegis, this.zstd)
         );
     }
 
@@ -276,9 +283,9 @@ public sealed class ManifestCodecTests
         var manifest = Manifest(salt);
         manifest = manifest with { Header = manifest.Header with { KeyDerivationParameters = costlier } };
 
-        var file = ManifestCodec.Encrypt(manifest, key, this.aegis);
+        var file = ManifestCodec.Encrypt(manifest, key, this.aegis, this.zstd);
         var preamble = ManifestCodec.ReadPreamble(file);
-        var decrypted = ManifestCodec.Decrypt(preamble!, key, this.aegis);
+        var decrypted = ManifestCodec.Decrypt(preamble!, key, this.aegis, this.zstd);
 
         Assert.Multiple(
             () => Assert.Equal(Le32(KeyDerivationPolicy.Argon2idMaximumMemorySize), file[6..10]),
@@ -313,14 +320,14 @@ public sealed class ManifestCodecTests
     {
         var salt = SaltOf(3);
         using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
-        var file = ManifestCodec.Encrypt(Manifest(salt), key, this.aegis);
+        var file = ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd);
         WriteParameters(file, new KeyDerivationParameters(KeyDerivationPolicy.Argon2idMinimumMemorySize, 1));
 
         var preamble = ManifestCodec.ReadPreamble(file);
 
         Assert.Multiple(
             () => Assert.NotNull(preamble),
-            () => Assert.Null(ManifestCodec.Decrypt(preamble!, key, this.aegis))
+            () => Assert.Null(ManifestCodec.Decrypt(preamble!, key, this.aegis, this.zstd))
         );
     }
 
@@ -330,14 +337,15 @@ public sealed class ManifestCodecTests
         var salt = SaltOf(3);
         using var key = KeyOf(4, EncryptionAlgorithm.Aegis256);
         var preamble = ManifestCodec.ReadPreamble(
-            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis)
+            ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd)
         )!;
 
         Assert.Null(
             ManifestCodec.Decrypt(
                 preamble with { KeyDerivationParameters = preamble.KeyDerivationParameters with { Iterations = KeyDerivationPolicy.Argon2idMaximumIterations + 1 } },
                 key,
-                this.aegis
+                this.aegis,
+                this.zstd
             )
         );
     }
@@ -354,8 +362,120 @@ public sealed class ManifestCodecTests
         };
 
         _ = Assert.Throws<ArgumentOutOfRangeException>(
-            () => ManifestCodec.Encrypt(manifest, key, this.aegis)
+            () => ManifestCodec.Encrypt(manifest, key, this.aegis, this.zstd)
         );
+    }
+
+    [Fact]
+    internal void Encrypt_PayloadHoldsTheCompressedDocumentPaddedToThePadmeLength()
+    {
+        var salt = SaltOf(11);
+        using var key = KeyOf(12, EncryptionAlgorithm.Aegis256);
+        var file = ManifestCodec.Encrypt(ManifestWithFiles(salt, 400), key, this.aegis, this.zstd);
+        var preamble = ManifestCodec.ReadPreamble(file)!;
+
+        var payload = this.aegis.DecryptToArray(
+            preamble.EncryptedPayload,
+            key,
+            preamble.Nonce,
+            file.AsSpan(0, ManifestCodec.PreambleHeaderSize)
+        );
+        var documentLength = BinaryPrimitives.ReadInt32LittleEndian(payload);
+        var frameLength = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(sizeof(int)));
+
+        Assert.Multiple(
+            () => Assert.Equal(LengthPadding.GetPaddedLength(ManifestCodec.PayloadHeaderSize + frameLength), payload.Length),
+            () => Assert.True(frameLength * 3 < documentLength, $"The document of {documentLength} bytes compressed only to {frameLength}."),
+            () => Assert.All(payload[(ManifestCodec.PayloadHeaderSize + frameLength)..], static b => Assert.Equal(0, b)),
+            () => Assert.Equal(documentLength, ManifestPayloads.Unwrap(payload).Length)
+        );
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-1, 10)]
+    [InlineData(100, 0)]
+    [InlineData(100, -1)]
+    [InlineData(100, 1_000_000)]
+    internal void Decrypt_PayloadDeclaringImpossibleLengths_ReturnsNull(int documentLength, int frameLength)
+    {
+        var payload = new byte[64];
+        BinaryPrimitives.WriteInt32LittleEndian(payload, documentLength);
+        BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(sizeof(int)), frameLength);
+
+        Assert.Null(this.DecryptCraftedPayload(payload));
+    }
+
+    [Fact]
+    internal void Decrypt_FrameThatDoesNotDecompressToTheDeclaredLength_ReturnsNull()
+    {
+        var document = "{\"Compression\":0,\"Files\":[]}"u8.ToArray();
+        var payload = ManifestPayloads.Wrap(document);
+        BinaryPrimitives.WriteInt32LittleEndian(payload, document.Length + 1);
+
+        Assert.Null(this.DecryptCraftedPayload(payload));
+    }
+
+    [Fact]
+    internal void Decrypt_FrameThatExpandsPastTheDeclaredLength_ReturnsNull()
+    {
+        var document = "{\"Compression\":0,\"Files\":[]}"u8.ToArray();
+        var payload = ManifestPayloads.Wrap(document);
+        BinaryPrimitives.WriteInt32LittleEndian(payload, document.Length - 1);
+
+        Assert.Null(this.DecryptCraftedPayload(payload));
+    }
+
+    [Fact]
+    internal void Decrypt_CraftedPayloadOfAValidDocument_OpensIt()
+    {
+        var payload = ManifestPayloads.Wrap("{\"Compression\":0,\"Files\":[]}"u8.ToArray());
+
+        Assert.Empty(this.DecryptCraftedPayload(payload)!.Files);
+    }
+
+    /// <summary>
+    /// Encrypts an arbitrary payload under the header of a genuine manifest and decrypts it again.
+    /// </summary>
+    /// <param name="payload">The payload to encrypt in place of the codec's own.</param>
+    /// <returns>What decryption returned.</returns>
+    private ChunkManifestData? DecryptCraftedPayload(byte[] payload)
+    {
+        var salt = SaltOf(13);
+        using var key = KeyOf(14, EncryptionAlgorithm.Aegis256);
+        var file = ManifestCodec.Encrypt(Manifest(salt), key, this.aegis, this.zstd);
+        var preamble = ManifestCodec.ReadPreamble(file)!;
+        var encrypted = this.aegis.EncryptToArray(
+            payload,
+            key,
+            preamble.Nonce,
+            file.AsSpan(0, ManifestCodec.PreambleHeaderSize)
+        );
+
+        return ManifestCodec.Decrypt(preamble with { EncryptedPayload = encrypted }, key, this.aegis, this.zstd);
+    }
+
+    /// <summary>
+    /// Builds a manifest listing many files with similar names, as real backups do.
+    /// </summary>
+    /// <param name="salt">The master salt.</param>
+    /// <param name="fileCount">The number of files listed.</param>
+    /// <returns>The manifest.</returns>
+    private static ChunkManifestData ManifestWithFiles(byte[] salt, int fileCount)
+    {
+        var manifest = Manifest(salt);
+
+        return manifest with
+        {
+            Files =
+            [
+                .. Enumerable.Range(0, fileCount).Select(index => new ChunkManifestFileEntry(
+                    $"documents/projects/report-{index:D4}.txt",
+                    [new ChunkManifestChunkRef(Convert.ToBase64String(SHA256.HashData(BitConverter.GetBytes(index))), 1024, "0123456789abcdef0123456789abcdef", index * 1100, 1064)],
+                    DateTime.UnixEpoch.AddDays(index)
+                )),
+            ],
+        };
     }
 
     /// <summary>

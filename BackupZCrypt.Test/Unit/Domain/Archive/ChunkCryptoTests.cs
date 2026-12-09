@@ -87,6 +87,43 @@ public sealed class ChunkCryptoTests
 
     [Theory]
     [MemberData(nameof(Ciphers))]
+    internal void SealAndOpen_DestinationOfAnyOtherLength_IsRefused(EncryptionAlgorithm algorithm)
+    {
+        using var key = KeyFor(algorithm);
+        var strategy = StrategyFor(algorithm);
+        var content = "chunk plaintext"u8.ToArray();
+        var chunkHash = SHA256.HashData(content);
+        var overhead = ChunkCrypto.GetSealOverhead(algorithm);
+        var stored = strategy.SealToArray(content, chunkHash, key);
+
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentException>(() => ChunkCrypto.Seal(content, chunkHash, key, strategy, new byte[content.Length + overhead - 1])),
+            () => Assert.Throws<ArgumentException>(() => ChunkCrypto.Seal(content, chunkHash, key, strategy, new byte[content.Length + overhead + 1])),
+            () => Assert.Throws<ArgumentException>(() => ChunkCrypto.Open(stored, chunkHash, key, strategy, new byte[content.Length + 1])),
+            () => Assert.Equal(content.Length, ChunkCrypto.GetContentLength(stored.Length, algorithm)),
+            () => Assert.True(ChunkCrypto.GetContentLength(overhead - 1, algorithm) < 0)
+        );
+    }
+
+    [Fact]
+    internal void SealAndOpen_MissingArguments_AreRefused()
+    {
+        using var key = KeyFor(EncryptionAlgorithm.Aegis256);
+        var strategy = StrategyFor(EncryptionAlgorithm.Aegis256);
+        var hash = SHA256.HashData([1]);
+
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Seal([1], null!, key, strategy, new byte[65])),
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Seal([1], hash, null!, strategy, new byte[65])),
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Seal([1], hash, key, null!, new byte[65])),
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Open(new byte[65], null!, key, strategy, new byte[1])),
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Open(new byte[65], hash, null!, strategy, new byte[1])),
+            () => Assert.Throws<ArgumentNullException>(() => ChunkCrypto.Open(new byte[65], hash, key, null!, new byte[1]))
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(Ciphers))]
     internal void Seal_StoresTheNonceInFrontOfTheCiphertextItWasEncryptedUnder(EncryptionAlgorithm algorithm)
     {
         using var key = KeyFor(algorithm);
@@ -94,7 +131,7 @@ public sealed class ChunkCryptoTests
         var chunkHash = SHA256.HashData(content);
         var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
 
-        var stored = ChunkCrypto.Seal(content, chunkHash, key, StrategyFor(algorithm));
+        var stored = StrategyFor(algorithm).SealToArray(content, chunkHash, key);
 
         var nonce = stored[..nonceSize];
         var oracle = OracleFor(algorithm);
@@ -137,8 +174,8 @@ public sealed class ChunkCryptoTests
         var strategy = StrategyFor(algorithm);
         var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
 
-        var first = ChunkCrypto.Seal(content, chunkHash, key, strategy);
-        var second = ChunkCrypto.Seal(content, chunkHash, key, strategy);
+        var first = strategy.SealToArray(content, chunkHash, key);
+        var second = strategy.SealToArray(content, chunkHash, key);
 
         Assert.NotEqual(first[..nonceSize], second[..nonceSize]);
     }
@@ -154,13 +191,13 @@ public sealed class ChunkCryptoTests
         var strategy = StrategyFor(algorithm);
         var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
 
-        var first = ChunkCrypto.Seal(oneCompressedForm, chunkHash, key, strategy);
-        var second = ChunkCrypto.Seal(anotherCompressedForm, chunkHash, key, strategy);
+        var first = strategy.SealToArray(oneCompressedForm, chunkHash, key);
+        var second = strategy.SealToArray(anotherCompressedForm, chunkHash, key);
 
         Assert.Multiple(
             () => Assert.NotEqual(first[..nonceSize], second[..nonceSize]),
-            () => Assert.Equal(oneCompressedForm, ChunkCrypto.Open(first, chunkHash, key, strategy)),
-            () => Assert.Equal(anotherCompressedForm, ChunkCrypto.Open(second, chunkHash, key, strategy))
+            () => Assert.Equal(oneCompressedForm, strategy.OpenToArray(first, chunkHash, key)),
+            () => Assert.Equal(anotherCompressedForm, strategy.OpenToArray(second, chunkHash, key))
         );
     }
 
@@ -178,7 +215,7 @@ public sealed class ChunkCryptoTests
         var chunkHash = SHA256.HashData(content);
         var strategy = StrategyFor(algorithm);
 
-        var opened = ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, key, strategy), chunkHash, key, strategy);
+        var opened = strategy.OpenToArray(strategy.SealToArray(content, chunkHash, key), chunkHash, key);
 
         Assert.Equal(content, opened);
     }
@@ -198,10 +235,10 @@ public sealed class ChunkCryptoTests
             offsets,
             offset =>
             {
-                var stored = ChunkCrypto.Seal(content, chunkHash, key, strategy);
+                var stored = strategy.SealToArray(content, chunkHash, key);
                 stored[offset < 0 ? stored.Length + offset : offset] ^= 0x01;
 
-                _ = Assert.ThrowsAny<CryptographicException>(() => ChunkCrypto.Open(stored, chunkHash, key, strategy));
+                _ = Assert.ThrowsAny<CryptographicException>(() => strategy.OpenToArray(stored, chunkHash, key));
             }
         );
     }
@@ -213,10 +250,10 @@ public sealed class ChunkCryptoTests
         using var key = KeyFor(algorithm);
         var content = "chunk plaintext"u8.ToArray();
         var strategy = StrategyFor(algorithm);
-        var stored = ChunkCrypto.Seal(content, SHA256.HashData(content), key, strategy);
+        var stored = strategy.SealToArray(content, SHA256.HashData(content), key);
         var otherHash = SHA256.HashData("another chunk"u8);
 
-        _ = Assert.ThrowsAny<CryptographicException>(() => ChunkCrypto.Open(stored, otherHash, key, strategy));
+        _ = Assert.ThrowsAny<CryptographicException>(() => strategy.OpenToArray(stored, otherHash, key));
     }
 
     [Fact]
@@ -231,10 +268,10 @@ public sealed class ChunkCryptoTests
 
         Assert.Multiple(
             () => Assert.ThrowsAny<CryptographicException>(
-                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, aegisKey, aegis), chunkHash, xchachaKey, xchacha)
+                () => xchacha.OpenToArray(aegis.SealToArray(content, chunkHash, aegisKey), chunkHash, xchachaKey)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => ChunkCrypto.Open(ChunkCrypto.Seal(content, chunkHash, xchachaKey, xchacha), chunkHash, aegisKey, aegis)
+                () => aegis.OpenToArray(xchacha.SealToArray(content, chunkHash, xchachaKey), chunkHash, aegisKey)
             )
         );
     }
@@ -248,7 +285,7 @@ public sealed class ChunkCryptoTests
         var stored = new byte[length];
 
         _ = Assert.Throws<CryptographicException>(
-            () => ChunkCrypto.Open(stored, chunkHash, key, StrategyFor(algorithm))
+            () => StrategyFor(algorithm).OpenToArray(stored, chunkHash, key)
         );
     }
 }

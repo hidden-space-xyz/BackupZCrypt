@@ -1,9 +1,6 @@
-using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 using BackupZCrypt.Application.Algorithms;
-using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 
@@ -24,10 +21,11 @@ namespace BackupZCrypt.Application.Engine;
 /// <para>
 /// The sealer holds the caller's key rather than a copy of it, such as the one
 /// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the key nor survives its
-/// disposal: whoever owns the key still disposes of it. The decrypted chunk and the compressed copy
-/// of the chunk are zeroed on every path, as is the in-memory buffer compression wrote into whenever
-/// it exposes one; buffers a compression or decompression stream keeps internally are beyond its reach.
-/// The plaintext, the chunk hash, and the stored bytes belong to the caller.
+/// disposal: whoever owns the key still disposes of it. Every buffer it works in, the compressed copy
+/// and the decrypted content included, is a <see cref="PooledBuffer"/> wiped once it is no longer
+/// needed, and compression and decompression write straight into those buffers, so no copy derived
+/// from the plaintext is left behind in memory nobody wipes. The plaintext and the chunk hash belong
+/// to the caller.
 /// </para>
 /// </remarks>
 /// <param name="encryptionKey">The sub-key chunk contents are encrypted with.</param>
@@ -95,136 +93,96 @@ internal sealed class ChunkSealer(
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
-    /// <param name="cancellationToken">A token to cancel the compression.</param>
     /// <returns>
-    /// The stored bytes, which the caller owns and must zero, and whether they hold the chunk
+    /// The stored bytes, which the caller owns and must dispose of, and whether they hold the chunk
     /// compressed.
     /// </returns>
     /// <exception cref="InvalidDataException">The compressed chunk would exceed the largest stored chunk the reader accepts.</exception>
-    internal async Task<(byte[] StoredChunk, bool Compressed)> SealAsync(
-        ReadOnlyMemory<byte> chunk,
+    internal (PooledBuffer StoredChunk, bool Compressed) Seal(
+        ReadOnlySpan<byte> chunk,
         byte[] chunkHash,
-        ChunkCompression compression,
-        CancellationToken cancellationToken
+        ChunkCompression compression
     )
     {
         if (compression is ChunkCompression.Never)
         {
-            return (ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy), false);
+            return (this.SealContent(chunk, chunkHash), false);
         }
 
-        byte[]? compressed = null;
+        using var compressed = PooledBuffer.Rent(compressionStrategy.GetMaximumCompressedLength(chunk.Length));
+        var compressedLength = compressionStrategy.Compress(chunk, compressed.Span);
 
-        try
+        if (compressedLength > EngineLimits.MaximumCompressedChunkSize)
         {
-            compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (compressed.Length > EngineLimits.MaximumCompressedChunkSize)
-            {
-                throw new InvalidDataException("Compressed chunk exceeds the supported size.");
-            }
-
-            return (ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy), true);
+            throw new InvalidDataException("Compressed chunk exceeds the supported size.");
         }
-        finally
-        {
-            if (compressed is not null)
-            {
-                CryptographicOperations.ZeroMemory(compressed);
-            }
-        }
+
+        return (this.SealContent(compressed.Span[..compressedLength], chunkHash), true);
     }
 
     /// <summary>
     /// Authenticates and decrypts stored chunk bytes, decompresses them when the chunk is stored
-    /// compressed, writes the plaintext to <paramref name="destination"/>, and checks it against the
-    /// chunk's hash.
+    /// compressed, and checks the plaintext against the chunk's size and hash before handing it over.
     /// </summary>
     /// <remarks>
-    /// A tampered chunk fails authentication before any of it reaches <paramref name="destination"/>,
-    /// and decompression is bounded by <paramref name="chunkSize"/> so a crafted chunk cannot expand
-    /// past the size the manifest declares. The plaintext is then hashed and compared with
+    /// A tampered chunk fails authentication before any of it is decompressed, and decompression is
+    /// bounded by <paramref name="chunkSize"/> so a crafted chunk cannot expand past the size the
+    /// manifest declares. The plaintext is then hashed and compared with
     /// <paramref name="chunkHash"/>, end to end, so a chunk that decompresses to anything but the
-    /// bytes backed up is refused. An uncompressed chunk is checked before it is written; a
-    /// compressed one streams to <paramref name="destination"/> first, which the caller discards when
-    /// the check fails.
+    /// bytes backed up is refused, and nothing it held reaches the caller: every buffer it passed
+    /// through is wiped.
     /// </remarks>
     /// <param name="storedChunk">The stored bytes of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
     /// <param name="chunkSize">The plaintext length the manifest records for the chunk.</param>
     /// <param name="compressed">Whether the manifest records the chunk as stored compressed.</param>
-    /// <param name="destination">The stream the plaintext is written to.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>
-    /// A task that completes once exactly <paramref name="chunkSize"/> plaintext bytes have been
-    /// written to <paramref name="destination"/>.
-    /// </returns>
+    /// <returns>The verified plaintext, exactly <paramref name="chunkSize"/> bytes long, which the caller owns and must dispose of.</returns>
     /// <exception cref="CryptographicException">
     /// The chunk fails authentication, or its plaintext length or hash differs from what the manifest
     /// records.
     /// </exception>
-    /// <exception cref="InvalidDataException">The chunk decompresses beyond <paramref name="chunkSize"/>.</exception>
-    internal async Task OpenAsync(
-        byte[] storedChunk,
-        byte[] chunkHash,
-        int chunkSize,
-        bool compressed,
-        Stream destination,
-        CancellationToken cancellationToken
-    )
+    /// <exception cref="InvalidDataException">The chunk decompresses beyond <paramref name="chunkSize"/> or is not valid compressed data.</exception>
+    internal PooledBuffer Open(ReadOnlySpan<byte> storedChunk, byte[] chunkHash, int chunkSize, bool compressed)
     {
-        byte[]? decrypted = null;
+        var contentLength = ChunkCrypto.GetContentLength(storedChunk.Length, encryptionStrategy.Id);
+
+        if (contentLength < 0)
+        {
+            throw new CryptographicException("Stored chunk is too short to hold a nonce and a tag.");
+        }
+
+        if (!compressed && contentLength != chunkSize)
+        {
+            throw new CryptographicException("Chunk size does not match the manifest.");
+        }
+
+        var plaintext = PooledBuffer.Rent(chunkSize);
 
         try
         {
-            decrypted = ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy);
-
             if (compressed)
             {
-                await using MemoryStream compressedStream = new(decrypted, writable: false);
+                using var content = PooledBuffer.Rent(contentLength);
+                ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy, content.Span);
 
-                await using var decompressedStream = await compressionStrategy
-                    .DecompressAsync(compressedStream, cancellationToken)
-                    .ConfigureAwait(false);
-
-                using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
-                var decompressedSize = await CopyToWithHashAsync(
-                        decompressedStream,
-                        destination,
-                        hasher,
-                        chunkSize,
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
-
-                if (decompressedSize != chunkSize)
+                if (compressionStrategy.Decompress(content.Span, plaintext.Span) != chunkSize)
                 {
-                    throw new CryptographicException(
-                        "Decompressed chunk size does not match the manifest."
-                    );
+                    throw new CryptographicException("Decompressed chunk size does not match the manifest.");
                 }
-
-                EnsureHashMatches(hasher.GetHashAndReset(), chunkHash);
-
-                return;
             }
-
-            if (decrypted.Length != chunkSize)
+            else
             {
-                throw new CryptographicException("Chunk size does not match the manifest.");
+                ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy, plaintext.Span);
             }
 
-            EnsureHashMatches(SHA256.HashData(decrypted), chunkHash);
-            await destination.WriteAsync(decrypted, cancellationToken).ConfigureAwait(false);
+            EnsureHashMatches(plaintext.Span, chunkHash);
+
+            return plaintext;
         }
-        finally
+        catch
         {
-            if (decrypted is not null)
-            {
-                CryptographicOperations.ZeroMemory(decrypted);
-            }
+            plaintext.Dispose();
+            throw;
         }
     }
 
@@ -234,42 +192,42 @@ internal sealed class ChunkSealer(
     /// </summary>
     /// <remarks>
     /// Copying the stored bytes as they are would let someone comparing the old and the new pack find
-    /// where each chunk starts and ends. The decrypted content is zeroed.
+    /// where each chunk starts and ends. The decrypted content is wiped.
     /// </remarks>
     /// <param name="storedChunk">The stored bytes of the chunk.</param>
     /// <param name="chunkHash">The SHA-256 content hash the manifest records for the chunk, owned by the caller.</param>
-    /// <returns>The new stored bytes, of the same length, which the caller owns.</returns>
+    /// <returns>The new stored bytes, of the same length, which the caller owns and must dispose of.</returns>
     /// <exception cref="CryptographicException">The chunk fails authentication.</exception>
-    internal byte[] Reseal(ReadOnlySpan<byte> storedChunk, byte[] chunkHash)
+    internal PooledBuffer Reseal(ReadOnlySpan<byte> storedChunk, byte[] chunkHash)
     {
-        byte[]? content = null;
+        var contentLength = ChunkCrypto.GetContentLength(storedChunk.Length, encryptionStrategy.Id);
 
-        try
+        if (contentLength < 0)
         {
-            content = ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy);
+            throw new CryptographicException("Stored chunk is too short to hold a nonce and a tag.");
+        }
 
-            return ChunkCrypto.Seal(content, chunkHash, encryptionKey, encryptionStrategy);
-        }
-        finally
-        {
-            if (content is not null)
-            {
-                CryptographicOperations.ZeroMemory(content);
-            }
-        }
+        using var content = PooledBuffer.Rent(contentLength);
+        ChunkCrypto.Open(storedChunk, chunkHash, encryptionKey, encryptionStrategy, content.Span);
+
+        return this.SealContent(content.Span, chunkHash);
     }
 
     /// <summary>
     /// Compares the hash of a chunk's plaintext with the one the manifest records, in constant time,
-    /// and zeroes the computed hash.
+    /// and wipes the computed hash.
     /// </summary>
-    /// <param name="actualHash">The hash computed from the plaintext, which this method zeroes.</param>
+    /// <param name="plaintext">The plaintext of the chunk.</param>
     /// <param name="expectedHash">The hash the manifest records.</param>
     /// <exception cref="CryptographicException">The hashes differ.</exception>
-    private static void EnsureHashMatches(byte[] actualHash, byte[] expectedHash)
+    private static void EnsureHashMatches(ReadOnlySpan<byte> plaintext, byte[] expectedHash)
     {
+        Span<byte> actualHash = stackalloc byte[SHA256.HashSizeInBytes];
+
         try
         {
+            _ = SHA256.HashData(plaintext, actualHash);
+
             if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
             {
                 throw new CryptographicException("Chunk hash does not match the manifest.");
@@ -282,172 +240,24 @@ internal sealed class ChunkSealer(
     }
 
     /// <summary>
-    /// Compresses a chunk entirely in memory, wiping the in-memory buffers the compressed bytes passed
-    /// through, and the returned copy too when compression fails after it was made.
+    /// Encrypts content into a new stored chunk under a fresh nonce.
     /// </summary>
-    /// <param name="compressionStrategy">The compression to apply.</param>
-    /// <param name="chunk">The plaintext of the chunk.</param>
-    /// <param name="cancellationToken">A token to cancel the compression.</param>
-    /// <returns>The compressed bytes, which the caller owns and must zero.</returns>
-    private static async Task<byte[]> CompressAsync(
-        ICompressionStrategy compressionStrategy,
-        ReadOnlyMemory<byte> chunk,
-        CancellationToken cancellationToken
-    )
+    /// <param name="content">The bytes to encrypt: the chunk, or its compressed form.</param>
+    /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
+    /// <returns>The stored chunk, which the caller owns and must dispose of.</returns>
+    private PooledBuffer SealContent(ReadOnlySpan<byte> content, byte[] chunkHash)
     {
-        byte[]? compressed = null;
+        var storedChunk = PooledBuffer.Rent(checked(content.Length + this.SealOverhead));
 
         try
         {
-            await using (var input = CreateReadOnlyStream(chunk))
-            await using (
-                var compressedStream = await compressionStrategy
-                    .CompressAsync(input, cancellationToken)
-                    .ConfigureAwait(false)
-            )
-            {
-                compressed = compressedStream is MemoryStream compressedMemory
-                    ? CopyAndWipe(compressedMemory)
-                    : await BufferAndWipeAsync(compressedStream, cancellationToken)
-                        .ConfigureAwait(false);
-            }
-
-            return compressed;
+            ChunkCrypto.Seal(content, chunkHash, encryptionKey, encryptionStrategy, storedChunk.Span);
+            return storedChunk;
         }
         catch
         {
-            if (compressed is not null)
-            {
-                CryptographicOperations.ZeroMemory(compressed);
-            }
-
+            storedChunk.Dispose();
             throw;
-        }
-    }
-
-    /// <summary>
-    /// Reads a stream to its end into a new array through an in-memory buffer that is wiped on every
-    /// path.
-    /// </summary>
-    /// <param name="source">The stream to read.</param>
-    /// <param name="cancellationToken">A token to cancel the read.</param>
-    /// <returns>The bytes read.</returns>
-    private static async Task<byte[]> BufferAndWipeAsync(Stream source, CancellationToken cancellationToken)
-    {
-        await using MemoryStream buffer = new();
-
-        try
-        {
-            await source.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-
-            return buffer.ToArray();
-        }
-        finally
-        {
-            Wipe(buffer);
-        }
-    }
-
-    /// <summary>
-    /// Copies the contents of a memory stream into a new array, then zeroes the stream's buffer.
-    /// </summary>
-    /// <param name="stream">The stream whose contents are copied.</param>
-    /// <returns>The copied contents.</returns>
-    private static byte[] CopyAndWipe(MemoryStream stream)
-    {
-        try
-        {
-            return stream.ToArray();
-        }
-        finally
-        {
-            Wipe(stream);
-        }
-    }
-
-    /// <summary>
-    /// Zeroes the contents of a memory stream's buffer when the stream exposes it.
-    /// </summary>
-    /// <param name="stream">The stream whose buffer is zeroed.</param>
-    private static void Wipe(MemoryStream stream)
-    {
-        if (stream.TryGetBuffer(out var segment))
-        {
-            CryptographicOperations.ZeroMemory(segment.Array!.AsSpan(segment.Offset, segment.Count));
-        }
-    }
-
-    /// <summary>
-    /// Wraps a block of memory in a non-writable stream, reusing the backing array when the memory
-    /// exposes one so chunk data is not copied.
-    /// </summary>
-    /// <param name="data">The bytes to expose as a stream.</param>
-    /// <returns>A read-only stream over the data.</returns>
-    private static MemoryStream CreateReadOnlyStream(ReadOnlyMemory<byte> data)
-    {
-        return MemoryMarshal.TryGetArray(data, out var segment)
-            ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
-            : new MemoryStream(data.ToArray(), writable: false);
-    }
-
-    /// <summary>
-    /// Copies a stream to a destination while appending the copied bytes to a running hash, stopping
-    /// with an error if the copy would exceed the caller's byte budget.
-    /// </summary>
-    /// <remarks>
-    /// The budget bounds decompression to the size the manifest declares for the chunk, so a crafted
-    /// chunk cannot expand without limit. The pooled buffer is zeroed before it is returned.
-    /// </remarks>
-    /// <param name="source">The stream to read from.</param>
-    /// <param name="destination">The stream the bytes are written to.</param>
-    /// <param name="hasher">The running hash the copied bytes are appended to.</param>
-    /// <param name="maxBytes">The maximum number of bytes this copy is allowed to produce.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The number of bytes copied.</returns>
-    /// <exception cref="InvalidDataException">The source yields more than <paramref name="maxBytes"/> bytes.</exception>
-    private static async Task<long> CopyToWithHashAsync(
-        Stream source,
-        Stream destination,
-        IncrementalHash hasher,
-        long maxBytes,
-        CancellationToken cancellationToken
-    )
-    {
-        var buffer = ArrayPool<byte>.Shared.Rent(StreamConstants.CopyBufferSize);
-        long total = 0;
-
-        try
-        {
-            while (true)
-            {
-                var read = await source
-                    .ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (read is 0)
-                {
-                    return total;
-                }
-
-                total += read;
-
-                if (total > maxBytes)
-                {
-                    throw new InvalidDataException(
-                        "Decompressed data exceeds the size declared in the manifest."
-                    );
-                }
-
-                hasher.AppendData(buffer.AsSpan(0, read));
-                await destination
-                    .WriteAsync(buffer.AsMemory(0, read), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(buffer.AsSpan(0, buffer.Length));
-            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }

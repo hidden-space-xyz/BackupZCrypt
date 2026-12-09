@@ -326,14 +326,10 @@ public sealed class OnDiskFormatTests
             Convert.FromHexString(OnDiskFormatFixtures.GoldenChunkEncryptionKeyHex(algorithm))
         );
 
-        var content = ChunkCrypto.Open(
-            stored,
-            SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent),
-            key,
-            provider
-                .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-                .Resolve(algorithm)
-        );
+        var content = provider
+            .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
+            .Resolve(algorithm)
+            .OpenToArray(stored, SHA256.HashData(OnDiskFormatFixtures.GoldenChunkContent), key);
 
         Assert.Multiple(
             () => Assert.Equal(nonce, stored[..nonce.Length]),
@@ -353,7 +349,7 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(16 * 1024 * 1024, BackupConstants.MaximumPackSize),
             () => Assert.Equal("chunks", BackupConstants.ChunksDirectoryName),
             () => Assert.True(BackupLayout.IsPackName("00112233445566778899aabbccddeeff")),
-            () => Assert.Equal(16 * 1024 * 1024, PackPadding.GetPaddedLength(BackupConstants.MaximumPackSize))
+            () => Assert.Equal(16 * 1024 * 1024, LengthPadding.GetPaddedLength(BackupConstants.MaximumPackSize))
         );
     }
 
@@ -371,7 +367,7 @@ public sealed class OnDiskFormatTests
                 static pack =>
                 {
                     var length = (int)new FileInfo(pack).Length;
-                    Assert.Equal(length, PackPadding.GetPaddedLength(length));
+                    Assert.Equal(length, LengthPadding.GetPaddedLength(length));
                 }
             )
         );
@@ -416,7 +412,7 @@ public sealed class OnDiskFormatTests
             () => Assert.Equal(nonceSize, EncryptionConstants.GetNonceSize(algorithm)),
             () => Assert.Equal(tagSize, EncryptionConstants.GetTagSize(algorithm)),
             () => Assert.Equal(nonceSize + tagSize, ChunkCrypto.GetSealOverhead(algorithm)),
-            () => Assert.Equal(30 + nonceSize + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
+            () => Assert.Equal(30 + nonceSize + 8 + tagSize, ManifestCodec.GetMinimumManifestSize(algorithm))
         );
     }
 

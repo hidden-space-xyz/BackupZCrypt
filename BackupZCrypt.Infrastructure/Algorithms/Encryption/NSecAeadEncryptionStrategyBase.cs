@@ -93,27 +93,30 @@ internal abstract class NSecAeadEncryptionStrategyBase : IEncryptionAlgorithmStr
 
     /// <summary>
     /// Verifies the appended authentication tag and decrypts a single chunk with the derived type's
-    /// cipher. On any failure the plaintext buffer is zeroed before the exception propagates.
+    /// cipher straight into the caller's buffer. On any failure the buffer is zeroed before the
+    /// exception propagates.
     /// </summary>
     /// <param name="ciphertext">The ciphertext with the authentication tag appended.</param>
     /// <param name="key">The encryption key, created by this strategy.</param>
     /// <param name="nonce">The nonce used during encryption, exactly as long as the cipher's nonce.</param>
     /// <param name="associatedData">The additional authenticated data supplied during encryption.</param>
-    /// <returns>The recovered plaintext.</returns>
+    /// <param name="destination">The buffer that receives the plaintext, exactly as long as the ciphertext less the tag.</param>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="key"/> was not created by this strategy, or <paramref name="nonce"/> does not
-    /// have the size the cipher requires.
+    /// <paramref name="destination"/> does not have the plaintext's length, <paramref name="key"/> was
+    /// not created by this strategy, or <paramref name="nonce"/> does not have the size the cipher
+    /// requires.
     /// </exception>
     /// <exception cref="ObjectDisposedException"><paramref name="key"/> has been disposed of.</exception>
     /// <exception cref="CryptographicException">
     /// The ciphertext is shorter than the tag, or authentication fails (tampering or wrong key).
     /// </exception>
-    public byte[] DecryptChunk(
+    public void DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         IEncryptionKey key,
         ReadOnlySpan<byte> nonce,
-        ReadOnlySpan<byte> associatedData
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     )
     {
         var algorithm = this.Algorithm;
@@ -130,22 +133,26 @@ internal abstract class NSecAeadEncryptionStrategyBase : IEncryptionAlgorithmStr
             throw new CryptographicException("The ciphertext is too short to hold an authentication tag.");
         }
 
-        var plaintext = new byte[ciphertext.Length - algorithm.TagSize];
+        if (destination.Length != ciphertext.Length - algorithm.TagSize)
+        {
+            throw new ArgumentException(
+                "The destination must be exactly as long as the ciphertext less the authentication tag.",
+                nameof(destination)
+            );
+        }
 
         try
         {
-            if (!algorithm.Decrypt(aeadKey, nonce, associatedData, ciphertext, plaintext))
+            if (!algorithm.Decrypt(aeadKey, nonce, associatedData, ciphertext, destination))
             {
                 throw new CryptographicException(
                     "The ciphertext failed authentication: it was tampered with or the key is wrong."
                 );
             }
-
-            return plaintext;
         }
         catch
         {
-            CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(destination);
             throw;
         }
     }

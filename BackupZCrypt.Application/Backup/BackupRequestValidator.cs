@@ -651,6 +651,21 @@ internal sealed class BackupRequestValidator(
         }
     }
 
+    /// <inheritdoc/>
+    public SourceSnapshot? TakeSourceSnapshot(BackupRequest request, string sourcePath)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!ScanCache.TryGetValue(request, out var cached))
+        {
+            return null;
+        }
+
+        _ = ScanCache.Remove(request);
+
+        return string.Equals(cached.SourcePath, sourcePath, StringComparison.Ordinal) ? cached.Snapshot : null;
+    }
+
     /// <summary>
     /// Walks the source of a request for an advisory check, reporting a source that cannot be walked
     /// as absent instead of failing the whole warning sweep.
@@ -703,14 +718,7 @@ internal sealed class BackupRequestValidator(
             await SourceScanner.ScanAsync(directoryScanService, sourcePath, cancellationToken)
             ?? throw new DirectoryNotFoundException(sourcePath);
 
-        long totalBytes = 0;
-
-        foreach (var file in snapshot.Files)
-        {
-            var size = fileOperations.TryGetFileSize(file.FullPath, out var fileSize) ? fileSize : 0;
-
-            totalBytes = size > long.MaxValue - totalBytes ? long.MaxValue : totalBytes + size;
-        }
+        var totalBytes = snapshot.TotalLength;
 
         var estimatedPacks =
             (totalBytes / BackupConstants.MaximumPackSize) + Math.Sign(totalBytes % BackupConstants.MaximumPackSize);

@@ -16,7 +16,7 @@ namespace BackupZCrypt.Application.Engine;
 /// and the manifest that lists them is published only once every pack is durably on disk.
 /// </summary>
 /// <param name="cipherFactory">The factory of the key schedule and chunk cipher an archive is written with.</param>
-/// <param name="fileOperationsService">The service used to measure source files.</param>
+/// <param name="fileOperationsService">The service the packs of a run are written with.</param>
 /// <param name="directoryScanService">The service used to walk the source tree.</param>
 /// <param name="fileMetadataService">The service used to read file metadata.</param>
 /// <param name="manifestService">The service used to write the encrypted backup manifest.</param>
@@ -48,6 +48,7 @@ internal sealed class BackupWriter(
     /// <param name="password">The password the archive's keys are derived from.</param>
     /// <param name="algorithms">The cipher, key derivation function, and compression the archive is written with.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
+    /// <param name="scope">The scope whose walk of the source the run reuses, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A result describing the backup outcome, including any per-file errors.</returns>
     internal async Task<Result<BackupResult>> CreateAsync(
@@ -56,14 +57,13 @@ internal sealed class BackupWriter(
         string password,
         ManifestHeader algorithms,
         IProgress<BackupStatus> progress,
+        OperationScope? scope,
         CancellationToken cancellationToken
     )
     {
         var stopwatch = Stopwatch.StartNew();
 
-        var snapshot = await SourceScanner
-            .ScanAsync(directoryScanService, sourcePath, cancellationToken)
-            .ConfigureAwait(false);
+        var snapshot = await this.ScanSourceAsync(sourcePath, scope, cancellationToken).ConfigureAwait(false);
 
         if (snapshot is null)
         {
@@ -82,7 +82,7 @@ internal sealed class BackupWriter(
 
         byte[]? masterSalt = null;
         using ChunkWriteContext context = new(
-            EngineLimits.MaximumChunksInFlight,
+            EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
         var committed = false;
@@ -100,13 +100,13 @@ internal sealed class BackupWriter(
 
             var cipher = cipherFactory.CreateChunkCipher(keys, algorithms.EncryptionAlgorithm);
 
-            List<ChunkWorkItem> workItems = [.. snapshot.Files.Select(static f => new ChunkWorkItem(f, null))];
+            List<ChunkWorkItem> workItems = [.. snapshot.Files.Select(static f => new ChunkWorkItem(f, null, f.Length))];
 
             ProgressTracker tracker = new(
                 progress,
                 stopwatch,
                 workItems.Count,
-                this.SumFileSizes(workItems.Select(static w => w.File.FullPath))
+                snapshot.TotalLength
             );
             tracker.ReportStart();
 
@@ -230,6 +230,7 @@ internal sealed class BackupWriter(
     /// <param name="destinationPath">The directory containing the existing backup to update.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
+    /// <param name="scope">The scope whose walk of the source and derived keys the run reuses, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A result describing the update outcome, including any per-file errors.</returns>
     internal async Task<Result<BackupResult>> UpdateAsync(
@@ -237,6 +238,7 @@ internal sealed class BackupWriter(
         string destinationPath,
         string password,
         IProgress<BackupStatus> progress,
+        OperationScope? scope,
         CancellationToken cancellationToken
     )
     {
@@ -247,6 +249,7 @@ internal sealed class BackupWriter(
                 password,
                 MessageCode.ManifestRequiredForUpdate,
                 MessageCode.InvalidPassword,
+                scope,
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -264,6 +267,7 @@ internal sealed class BackupWriter(
                     backup,
                     progress,
                     stopwatch,
+                    scope,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -278,6 +282,7 @@ internal sealed class BackupWriter(
     /// <param name="backup">The opened backup, whose keys stay owned by the caller.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
     /// <param name="stopwatch">The running timer of the operation.</param>
+    /// <param name="scope">The scope whose walk of the source the run reuses, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A result describing the update outcome, including any per-file errors.</returns>
     private async Task<Result<BackupResult>> UpdateOpenedBackupAsync(
@@ -286,12 +291,11 @@ internal sealed class BackupWriter(
         OpenedBackup backup,
         IProgress<BackupStatus> progress,
         Stopwatch stopwatch,
+        OperationScope? scope,
         CancellationToken cancellationToken
     )
     {
-        var snapshot = await SourceScanner
-            .ScanAsync(directoryScanService, sourcePath, cancellationToken)
-            .ConfigureAwait(false);
+        var snapshot = await this.ScanSourceAsync(sourcePath, scope, cancellationToken).ConfigureAwait(false);
 
         if (snapshot is null)
         {
@@ -325,7 +329,7 @@ internal sealed class BackupWriter(
         var target = new ChunkTarget(chunksDir, cipher, existingManifest.Header.Compression, storedChunks);
 
         using ChunkWriteContext context = new(
-            EngineLimits.MaximumChunksInFlight,
+            EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
         var committed = false;
@@ -442,6 +446,24 @@ internal sealed class BackupWriter(
     }
 
     /// <summary>
+    /// Walks the source, or takes the walk an earlier step of the same operation already made.
+    /// </summary>
+    /// <param name="sourcePath">The normalized source folder.</param>
+    /// <param name="scope">The scope of the operation, or <see langword="null"/> to walk the source.</param>
+    /// <param name="cancellationToken">A token to cancel the walk.</param>
+    /// <returns>The walk, or <see langword="null"/> when the source folder does not exist.</returns>
+    private Task<SourceSnapshot?> ScanSourceAsync(
+        string sourcePath,
+        OperationScope? scope,
+        CancellationToken cancellationToken
+    )
+    {
+        return scope is null
+            ? SourceScanner.ScanAsync(directoryScanService, sourcePath, cancellationToken)
+            : scope.ScanSourceAsync(directoryScanService, sourcePath, cancellationToken);
+    }
+
+    /// <summary>
     /// Splits the source into the manifest entries an update carries over unchanged and the files it
     /// has to chunk again, and counts the recorded files it removes.
     /// </summary>
@@ -485,7 +507,7 @@ internal sealed class BackupWriter(
                 continue;
             }
 
-            workItems.Add(new ChunkWorkItem(file, existing, metadata?.Size ?? existing?.TotalSize ?? 0));
+            workItems.Add(new ChunkWorkItem(file, existing, metadata?.Size ?? existing?.TotalSize ?? 0, metadata));
         }
 
         var removedCount = 0;
@@ -512,11 +534,16 @@ internal sealed class BackupWriter(
     /// Builds the folder list of an updated manifest: the empty folders found in the source, plus the
     /// recorded ones below a folder that could not be read, minus any that now hold a file.
     /// </summary>
+    /// <remarks>
+    /// A folder holds a file when it is one of the folders above that file, so the folders above
+    /// every entry are gathered once and each candidate is looked up among them, which keeps the merge
+    /// linear in the number of entries however many empty folders the source has.
+    /// </remarks>
     /// <param name="snapshot">The walked source.</param>
     /// <param name="previousDirectories">The folders the previous manifest recorded, if any.</param>
     /// <param name="entries">The file entries of the new manifest.</param>
     /// <returns>The folders to record.</returns>
-    private static List<string> MergeDirectories(
+    internal static List<string> MergeDirectories(
         SourceSnapshot snapshot,
         IReadOnlyList<string>? previousDirectories,
         IReadOnlyList<ChunkManifestFileEntry> entries
@@ -525,24 +552,66 @@ internal sealed class BackupWriter(
         HashSet<string> directories = new(snapshot.EmptyDirectories, StringComparer.Ordinal);
         directories.UnionWith((previousDirectories ?? []).Where(snapshot.IsInsideInaccessibleDirectory));
 
-        directories.RemoveWhere(directory =>
-            entries.Any(e => e.OriginalPath.StartsWith(directory + "/", StringComparison.Ordinal))
-        );
+        if (directories.Count is 0)
+        {
+            return [];
+        }
+
+        var occupied = FoldersHoldingFiles(entries);
+        directories.RemoveWhere(occupied.Contains);
 
         return [.. directories.Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Gathers every folder that holds at least one of the given entries, at any depth.
+    /// </summary>
+    /// <remarks>
+    /// The folders of an entry are added from the deepest up, and the walk up stops at the first
+    /// folder already gathered, because every folder above it was gathered with it.
+    /// </remarks>
+    /// <param name="entries">The file entries, whose paths use <c>/</c> as the separator.</param>
+    /// <returns>The folders holding a file.</returns>
+    private static HashSet<string> FoldersHoldingFiles(IReadOnlyList<ChunkManifestFileEntry> entries)
+    {
+        HashSet<string> folders = new(StringComparer.Ordinal);
+
+        foreach (var entry in entries)
+        {
+            var path = entry.OriginalPath;
+
+            for (var end = path.LastIndexOf('/'); end > 0; end = path.LastIndexOf('/', end - 1))
+            {
+                if (!folders.Add(path[..end]))
+                {
+                    break;
+                }
+            }
+        }
+
+        return folders;
     }
 
     /// <summary>
     /// Chunks, encrypts, and stores a list of files in parallel.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Up to <see cref="EngineLimits.MaximumConcurrentFiles"/> files are processed at once, so a
+    /// folder of small files keeps the disk busy instead of waiting on one file at a time. Each file
+    /// first takes room for its read window in a budget of <see cref="EngineLimits.FileWindowBudget"/>
+    /// bytes, so only a few large files, each holding a full window, are read at once, while small
+    /// files, whose windows are small, run alongside them.
+    /// </para>
+    /// <para>
     /// A failure confined to one file is collected and the run continues; anything else latches the
     /// first fatal error and cancels the remaining workers through a token linked to the caller's,
     /// so the caller can abandon the run without touching the manifest.
+    /// </para>
     /// </remarks>
     /// <param name="workItems">The files to capture.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and pack writer.</param>
+    /// <param name="context">The run's chunk budget and pack writer.</param>
     /// <param name="tracker">The progress tracker of the run.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The entries produced, the files that failed, and the first fatal error if one occurred.</returns>
@@ -564,6 +633,7 @@ internal sealed class BackupWriter(
         }
 
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        MemoryBudget windows = new(EngineLimits.FileWindowBudget, EngineLimits.MaximumConcurrentFiles);
 
         try
         {
@@ -572,16 +642,19 @@ internal sealed class BackupWriter(
                     Enumerable.Range(0, workItems.Count),
                     new ParallelOptions
                     {
-                        MaxDegreeOfParallelism = EngineLimits.MaximumParallelFileOperations,
+                        MaxDegreeOfParallelism = EngineLimits.MaximumConcurrentFiles,
                         CancellationToken = linkedCts.Token,
                     },
                     async (index, token) =>
                     {
                         var item = workItems[index];
+                        var window = FileParallelismPolicy.FileWindowSize(item.Size);
+
+                        await windows.AcquireAsync(window, token).ConfigureAwait(false);
 
                         try
                         {
-                            var metadata = fileMetadataService.GetFileMetadata(item.File.FullPath);
+                            var metadata = item.Metadata ?? fileMetadataService.GetFileMetadata(item.File.FullPath);
 
                             entries[index] = await chunkStore.ChunkAndEncryptFileAsync(
                                     item.File.FullPath,
@@ -613,6 +686,10 @@ internal sealed class BackupWriter(
                             );
                             await linkedCts.CancelAsync().ConfigureAwait(false);
                         }
+                        finally
+                        {
+                            windows.Release(window);
+                        }
                     }
                 )
                 .ConfigureAwait(false);
@@ -643,44 +720,20 @@ internal sealed class BackupWriter(
     }
 
     /// <summary>
-    /// Adds up the sizes of the files about to be backed up to seed the progress total.
-    /// </summary>
-    /// <remarks>
-    /// The total only feeds progress reporting, so a file whose size cannot be read (removed, locked,
-    /// or overflowing the running sum) is skipped rather than failing the backup.
-    /// </remarks>
-    /// <param name="files">The file paths to measure.</param>
-    /// <returns>The total size in bytes of the files that could be measured.</returns>
-    private long SumFileSizes(IEnumerable<string> files)
-    {
-        long total = 0;
-
-        foreach (var file in files)
-        {
-            if (
-                !fileOperationsService.TryGetFileSize(file, out var size)
-                || total > long.MaxValue - size
-            )
-            {
-                continue;
-            }
-
-            total += size;
-        }
-
-        return total;
-    }
-
-    /// <summary>
     /// One file a create or update has to chunk.
     /// </summary>
     /// <param name="File">The source file.</param>
     /// <param name="PreviousEntry">The file's entry in the backup being updated, or <see langword="null"/>.</param>
-    /// <param name="Size">The file size used for progress reporting.</param>
+    /// <param name="Size">The file size used for progress reporting and to size its read window.</param>
+    /// <param name="Metadata">
+    /// The file's metadata as an update read it while planning, recorded in its entry instead of being
+    /// read again, or <see langword="null"/> to read it right before the file is.
+    /// </param>
     private sealed record class ChunkWorkItem(
         SourceFile File,
         ChunkManifestFileEntry? PreviousEntry,
-        long Size = 0
+        long Size = 0,
+        FileMetadata? Metadata = null
     );
 
     /// <summary>

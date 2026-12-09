@@ -1,4 +1,5 @@
 using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Engine;
 
 namespace BackupZCrypt.Application.Backup;
 
@@ -28,4 +29,14 @@ internal interface IBackupRequestValidator
         BackupRequest request,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Hands over the walk of a request's source this validator made while analyzing the request, so
+    /// the operation that follows works from it instead of walking the source again, and forgets it,
+    /// so a later analysis of the same request walks the source afresh.
+    /// </summary>
+    /// <param name="request">The request that was analyzed.</param>
+    /// <param name="sourcePath">The normalized source path the operation reads.</param>
+    /// <returns>The walk, or <see langword="null"/> when the source of that request at that path was not walked.</returns>
+    public SourceSnapshot? TakeSourceSnapshot(BackupRequest request, string sourcePath);
 }

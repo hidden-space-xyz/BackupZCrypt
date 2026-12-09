@@ -4,15 +4,17 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// An existing backup whose manifest has been decrypted, holding the keys that opened it until it
-/// is disposed.
+/// is disposed, unless an <see cref="OperationScope"/> owns them.
 /// </summary>
 /// <param name="preamble">The manifest preamble read from disk.</param>
-/// <param name="keys">The keys derived for the backup, owned by this instance.</param>
+/// <param name="keys">The keys derived for the backup.</param>
 /// <param name="manifest">The decrypted manifest.</param>
+/// <param name="ownsKeys">Whether this instance wipes <paramref name="keys"/> when disposed, rather than the scope that keeps them.</param>
 internal sealed class OpenedBackup(
     ManifestPreamble preamble,
     ArchiveKeys keys,
-    ChunkManifestData manifest
+    ChunkManifestData manifest,
+    bool ownsKeys = true
 ) : IDisposable
 {
     /// <summary>
@@ -31,10 +33,18 @@ internal sealed class OpenedBackup(
     public ChunkManifestData Manifest { get; } = manifest;
 
     /// <summary>
-    /// Wipes the keys.
+    /// Gets a value indicating whether disposing of this instance wipes <see cref="Keys"/>.
+    /// </summary>
+    public bool OwnsKeys { get; } = ownsKeys;
+
+    /// <summary>
+    /// Wipes the keys, when this instance owns them.
     /// </summary>
     public void Dispose()
     {
-        this.Keys.Dispose();
+        if (this.OwnsKeys)
+        {
+            this.Keys.Dispose();
+        }
     }
 }

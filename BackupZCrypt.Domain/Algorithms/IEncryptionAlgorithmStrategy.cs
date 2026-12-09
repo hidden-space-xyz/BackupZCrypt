@@ -43,27 +43,32 @@ public interface IEncryptionAlgorithmStrategy : IAlgorithmStrategy<EncryptionAlg
     );
 
     /// <summary>
-    /// Verifies the authentication tag and decrypts a chunk.
+    /// Verifies the authentication tag and decrypts a chunk straight into a buffer the caller owns,
+    /// so the plaintext lands in memory the caller controls and wipes instead of in a new array.
     /// </summary>
     /// <param name="ciphertext">The ciphertext with its appended authentication tag.</param>
     /// <param name="key">The symmetric encryption key, created by this strategy.</param>
     /// <param name="nonce">The nonce that was used to encrypt the chunk.</param>
     /// <param name="associatedData">The additional authenticated data that was bound to the ciphertext.</param>
-    /// <returns>The recovered plaintext.</returns>
+    /// <param name="destination">
+    /// The buffer that receives the plaintext: exactly as long as the ciphertext less the
+    /// authentication tag. It is zeroed if decryption fails, so nothing unauthenticated is left in it.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="key"/> was not created by this strategy, or <paramref name="nonce"/> does not
-    /// have the size the cipher requires.
+    /// <paramref name="destination"/> is not exactly that long, <paramref name="key"/> was not created
+    /// by this strategy, or <paramref name="nonce"/> does not have the size the cipher requires.
     /// </exception>
     /// <exception cref="ObjectDisposedException"><paramref name="key"/> has been disposed of.</exception>
     /// <exception cref="System.Security.Cryptography.CryptographicException">
     /// The ciphertext is shorter than the authentication tag, or tag verification fails because the
     /// ciphertext, nonce, or associated data was tampered with or the key is wrong.
     /// </exception>
-    public byte[] DecryptChunk(
+    public void DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         IEncryptionKey key,
         ReadOnlySpan<byte> nonce,
-        ReadOnlySpan<byte> associatedData
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     );
 }

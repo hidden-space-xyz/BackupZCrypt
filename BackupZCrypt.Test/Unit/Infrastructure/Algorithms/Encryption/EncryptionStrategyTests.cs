@@ -166,7 +166,7 @@ public sealed class EncryptionStrategyTests
 
         Assert.Multiple(
             () => Assert.Equal(expectedHex, Convert.ToHexStringLower(ciphertext)),
-            () => Assert.Equal(plaintext, cipher.DecryptChunk(Convert.FromHexString(expectedHex), key, nonce, associatedData))
+            () => Assert.Equal(plaintext, cipher.DecryptToArray(Convert.FromHexString(expectedHex), key, nonce, associatedData))
         );
     }
 
@@ -216,10 +216,42 @@ public sealed class EncryptionStrategyTests
                     () => cipher.EncryptToArray(plaintext, key, wrongNonce, AssociatedData)
                 );
                 _ = Assert.ThrowsAny<ArgumentException>(
-                    () => cipher.DecryptChunk(ciphertext, key, wrongNonce, AssociatedData)
+                    () => cipher.DecryptToArray(ciphertext, key, wrongNonce, AssociatedData)
                 );
             }
         );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
+    internal void Decrypt_DestinationOfAnyOtherLength_IsRefused(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
+        var nonce = NonceFor(algorithm);
+        var ciphertext = cipher.EncryptToArray(RandomBytes(64, seed: 6), key, nonce, AssociatedData);
+
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentException>(() => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData, new byte[63])),
+            () => Assert.Throws<ArgumentException>(() => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData, new byte[65]))
+        );
+    }
+
+    [Theory]
+    [MemberData(nameof(RealCipherCases))]
+    internal void Decrypt_TamperedCiphertext_LeavesNothingUnauthenticatedInTheDestination(EncryptionAlgorithm algorithm)
+    {
+        var cipher = CipherFor(algorithm);
+        using var key = KeyFor(algorithm);
+        var nonce = NonceFor(algorithm);
+        var ciphertext = cipher.EncryptToArray(RandomBytes(64, seed: 7), key, nonce, AssociatedData);
+        ciphertext[3] ^= 0x01;
+        var destination = new byte[64];
+        Array.Fill(destination, (byte)0xEE);
+
+        _ = Assert.Throws<CryptographicException>(() => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData, destination));
+
+        Assert.All(destination, static b => Assert.Equal(0, b));
     }
 
     [Theory]
@@ -235,7 +267,7 @@ public sealed class EncryptionStrategyTests
         foreach (var plaintext in sizes.Select(size => RandomBytes(size, seed: 1000 + size)))
         {
             var ciphertext = cipher.EncryptToArray(plaintext, key, nonce, AssociatedData);
-            var decrypted = cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData);
+            var decrypted = cipher.DecryptToArray(ciphertext, key, nonce, AssociatedData);
 
             Assert.Equal(plaintext, decrypted);
         }
@@ -345,7 +377,7 @@ public sealed class EncryptionStrategyTests
         using var wrongKey = TestKeys.Import(algorithm, wrongKeyBytes);
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, wrongKey, nonce, AssociatedData)
+            () => cipher.DecryptToArray(ciphertext, wrongKey, nonce, AssociatedData)
         );
     }
 
@@ -370,7 +402,7 @@ public sealed class EncryptionStrategyTests
                     () => cipher.EncryptToArray(plaintext, wrongKey, nonce, AssociatedData)
                 );
                 _ = Assert.Throws<ArgumentException>(
-                    () => cipher.DecryptChunk(ciphertext, wrongKey, nonce, AssociatedData)
+                    () => cipher.DecryptToArray(ciphertext, wrongKey, nonce, AssociatedData)
                 );
             }
         );
@@ -399,7 +431,7 @@ public sealed class EncryptionStrategyTests
                 () => cipher.EncryptChunk(plaintext, key, nonce, AssociatedData, destination)
             ),
             () => Assert.Throws<ObjectDisposedException>(
-                () => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData)
+                () => cipher.DecryptToArray(ciphertext, key, nonce, AssociatedData)
             ),
             () => Assert.All(destination, static b => Assert.Equal(0, b))
         );
@@ -477,7 +509,7 @@ public sealed class EncryptionStrategyTests
                 () => cipher.EncryptToArray(plaintext, null!, nonce, AssociatedData)
             ),
             () => Assert.Throws<ArgumentNullException>(
-                () => cipher.DecryptChunk(ciphertext, null!, nonce, AssociatedData)
+                () => cipher.DecryptToArray(ciphertext, null!, nonce, AssociatedData)
             )
         );
     }
@@ -497,7 +529,7 @@ public sealed class EncryptionStrategyTests
         wrongNonce[^1] ^= 0xFF;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, key, wrongNonce, AssociatedData)
+            () => cipher.DecryptToArray(ciphertext, key, wrongNonce, AssociatedData)
         );
     }
 
@@ -516,7 +548,7 @@ public sealed class EncryptionStrategyTests
         wrongAad[0] ^= 0xFF;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, key, nonce, wrongAad)
+            () => cipher.DecryptToArray(ciphertext, key, nonce, wrongAad)
         );
     }
 
@@ -534,7 +566,7 @@ public sealed class EncryptionStrategyTests
         ciphertext[0] ^= 0x01;
 
         _ = Assert.ThrowsAny<CryptographicException>(
-            () => cipher.DecryptChunk(ciphertext, key, nonce, AssociatedData)
+            () => cipher.DecryptToArray(ciphertext, key, nonce, AssociatedData)
         );
     }
 
@@ -577,11 +609,11 @@ public sealed class EncryptionStrategyTests
             () => Assert.All(
                 undersizedLengths,
                 length => Assert.ThrowsAny<CryptographicException>(
-                    () => cipher.DecryptChunk(new byte[length], key, nonce, AssociatedData)
+                    () => cipher.DecryptToArray(new byte[length], key, nonce, AssociatedData)
                 )
             ),
             () => Assert.Equal(tagSize, tagOnly.Length),
-            () => Assert.Empty(cipher.DecryptChunk(tagOnly, key, nonce, AssociatedData))
+            () => Assert.Empty(cipher.DecryptToArray(tagOnly, key, nonce, AssociatedData))
         );
     }
 
@@ -612,13 +644,13 @@ public sealed class EncryptionStrategyTests
 
         Assert.Multiple(
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(lastTagByteFlipped, key, nonce, AssociatedData)
+                () => cipher.DecryptToArray(lastTagByteFlipped, key, nonce, AssociatedData)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(firstTagByteFlipped, key, nonce, AssociatedData)
+                () => cipher.DecryptToArray(firstTagByteFlipped, key, nonce, AssociatedData)
             ),
             () => Assert.ThrowsAny<CryptographicException>(
-                () => cipher.DecryptChunk(truncatedBody, key, nonce, AssociatedData)
+                () => cipher.DecryptToArray(truncatedBody, key, nonce, AssociatedData)
             )
         );
     }

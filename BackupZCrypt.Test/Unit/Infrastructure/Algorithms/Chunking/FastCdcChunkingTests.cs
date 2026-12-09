@@ -87,7 +87,10 @@ public sealed class FastCdcChunkingTests
 
         await foreach (var chunk in strategy.ChunkAsync(source))
         {
-            chunks.Add(chunk.ToArray());
+            using (chunk)
+            {
+                chunks.Add(chunk.Memory.ToArray());
+            }
         }
 
         return chunks;
@@ -301,13 +304,52 @@ public sealed class FastCdcChunkingTests
 
         await foreach (var chunk in strategy.ChunkAsync(source, TestContext.Current.CancellationToken))
         {
-            firstChunkLength = chunk.Length;
+            using (chunk)
+            {
+                firstChunkLength = chunk.Memory.Length;
+            }
+
             break;
         }
 
         Assert.Multiple(
             () => Assert.InRange(firstChunkLength, ChunkMinSize, ChunkMaxSize),
             () => Assert.Equal(ChunkMaxSize, source.Position)
+        );
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1)]
+    [InlineData(10, 0, 11)]
+    [InlineData(10, 4, 7)]
+    [InlineData(ChunkMaxSize, 0, ChunkMaxSize)]
+    [InlineData(3 * ChunkMaxSize, ChunkMaxSize, ChunkMaxSize)]
+    internal void InitialWindowSize_SeekableStream_IsWhatIsLeftPlusOneUpToTheLargestChunk(int length, int position, int expected)
+    {
+        using MemoryStream source = new(new byte[length]) { Position = position };
+
+        Assert.Equal(expected, FastCdcChunkingStrategy.InitialWindowSize(source));
+    }
+
+    [Fact]
+    internal void InitialWindowSize_StreamOfUnknownLength_IsTheLargestChunk()
+    {
+        using DripStream source = new(new byte[10], maxBytesPerRead: 3);
+
+        Assert.Equal(ChunkMaxSize, FastCdcChunkingStrategy.InitialWindowSize(source));
+    }
+
+    [Fact]
+    internal async Task Chunk_StreamLongerThanItsAnnouncedLength_SplitsExactlyAsAStreamOfTheTrueLength()
+    {
+        var input = RandomBytes((2 * ChunkMaxSize) + 12345, seed: 83);
+
+        var reference = await DrainAsync(input);
+        var understated = await DrainAsync(new UnderstatedLengthStream(input, announcedLength: 1000));
+
+        Assert.Multiple(
+            () => Assert.Equal(reference.Select(static chunk => chunk.Length), understated.Select(static chunk => chunk.Length)),
+            () => Assert.Equal(SHA256.HashData(input), HashOf(understated))
         );
     }
 
@@ -430,5 +472,17 @@ public sealed class FastCdcChunkingTests
         {
             throw new NotSupportedException();
         }
+    }
+
+    /// <summary>
+    /// A seekable stream over fixed bytes that announces a shorter length than it serves, as a file
+    /// that grows while it is read does, so the chunker starts with a small window and has to grow it.
+    /// </summary>
+    /// <param name="content">The bytes the stream serves.</param>
+    /// <param name="announcedLength">The length the stream reports.</param>
+    private sealed class UnderstatedLengthStream(byte[] content, long announcedLength) : MemoryStream(content, writable: false)
+    {
+        /// <inheritdoc/>
+        public override long Length => announcedLength;
     }
 }

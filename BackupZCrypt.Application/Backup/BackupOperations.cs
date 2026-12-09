@@ -35,12 +35,14 @@ internal sealed class BackupOperations(
     /// <summary>
     /// Runs one already-validated operation on the chunk-based backup service.
     /// </summary>
+    /// <param name="engine">The backup service, bound to the scope of the call.</param>
     /// <param name="sourcePath">The normalized absolute source path.</param>
     /// <param name="destinationPath">The normalized absolute destination path.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The outcome reported by the backup service.</returns>
     private delegate Task<Result<BackupResult>> EngineRun(
+        IChunkedBackupService engine,
         string sourcePath,
         string destinationPath,
         IProgress<BackupStatus> progress,
@@ -56,8 +58,8 @@ internal sealed class BackupOperations(
     {
         return RunAsync(
             request,
-            (sourcePath, destinationPath, sink, token) =>
-                chunkedBackupService.CreateAsync(
+            (engine, sourcePath, destinationPath, sink, token) =>
+                engine.CreateAsync(
                     sourcePath,
                     destinationPath,
                     request.Password,
@@ -84,8 +86,8 @@ internal sealed class BackupOperations(
     {
         return RunAsync(
             request,
-            (sourcePath, destinationPath, sink, token) =>
-                chunkedBackupService.UpdateAsync(
+            (engine, sourcePath, destinationPath, sink, token) =>
+                engine.UpdateAsync(
                     sourcePath,
                     destinationPath,
                     request.Password,
@@ -106,8 +108,8 @@ internal sealed class BackupOperations(
     {
         return RunAsync(
             request,
-            (sourcePath, destinationPath, sink, token) =>
-                chunkedBackupService.RestoreAsync(
+            (engine, sourcePath, destinationPath, sink, token) =>
+                engine.RestoreAsync(
                     sourcePath,
                     destinationPath,
                     request.Password,
@@ -225,6 +227,12 @@ internal sealed class BackupOperations(
     /// Validates the request and, if it passes, runs the create, update, or restore operation it
     /// describes.
     /// </summary>
+    /// <remarks>
+    /// Every step of the call shares one <see cref="OperationScope"/>: the source is walked once, by
+    /// validation, and the keys are derived once, by the preview, and the run reuses both. The scope
+    /// is disposed of when the call returns, so the keys are wiped before a warning is shown to the
+    /// user, and a call that follows the user's confirmation derives them again.
+    /// </remarks>
     /// <param name="request">The backup request describing the operation, paths, and options.</param>
     /// <param name="engineRun">The backup service operation that carries out the request.</param>
     /// <param name="progress">A sink that receives incremental status updates, or <see langword="null"/> to discard them.</param>
@@ -242,7 +250,10 @@ internal sealed class BackupOperations(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validationResult = await ValidateRequestAsync(request, cancellationToken);
+        using OperationScope scope = new();
+        var engine = chunkedBackupService.WithScope(scope);
+
+        var validationResult = await this.ValidateRequestAsync(request, scope, engine, cancellationToken);
         if (validationResult is not null)
         {
             return validationResult;
@@ -279,7 +290,8 @@ internal sealed class BackupOperations(
                 await fileOperationsService.CreateDirectoryAsync(destinationPath, cancellationToken);
             }
 
-            var engineResult = await RunUnderLockAsync(
+            var engineResult = await this.RunUnderLockAsync(
+                engine,
                 sourcePath,
                 destinationPath,
                 request,
@@ -316,6 +328,7 @@ internal sealed class BackupOperations(
     /// Takes the backup's lock for the operation and dispatches it. A create or update holds the
     /// lock exclusively for its whole run; a restore only checks that no create or update holds it.
     /// </summary>
+    /// <param name="engine">The backup service, bound to the scope of the call.</param>
     /// <param name="sourcePath">The normalized absolute source path.</param>
     /// <param name="destinationPath">The normalized absolute destination path.</param>
     /// <param name="request">The backup request describing the operation, paths, and options.</param>
@@ -327,6 +340,7 @@ internal sealed class BackupOperations(
     /// a link.
     /// </returns>
     private async Task<Result<BackupResult>> RunUnderLockAsync(
+        IChunkedBackupService engine,
         string sourcePath,
         string destinationPath,
         BackupRequest request,
@@ -339,7 +353,7 @@ internal sealed class BackupOperations(
         {
             return IsBackupLocked(sourcePath)
                 ? Result<BackupResult>.Failure(MessageCode.BackupInUse)
-                : await engineRun(sourcePath, destinationPath, progress, cancellationToken);
+                : await engineRun(engine, sourcePath, destinationPath, progress, cancellationToken);
         }
 
         IDisposable backupLock;
@@ -360,7 +374,7 @@ internal sealed class BackupOperations(
 
         using (backupLock)
         {
-            return await engineRun(sourcePath, destinationPath, progress, cancellationToken);
+            return await engineRun(engine, sourcePath, destinationPath, progress, cancellationToken);
         }
     }
 
@@ -448,6 +462,8 @@ internal sealed class BackupOperations(
     /// proceed past become an outcome awaiting their confirmation.
     /// </summary>
     /// <param name="request">The backup request to validate.</param>
+    /// <param name="scope">The scope of the call, which keeps the walk of the source validation made.</param>
+    /// <param name="engine">The backup service, bound to the scope of the call.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// A result carrying the validation errors or pending warnings that stop the operation, or
@@ -455,10 +471,18 @@ internal sealed class BackupOperations(
     /// </returns>
     private async Task<Result<BackupOutcome>?> ValidateRequestAsync(
         BackupRequest request,
+        OperationScope scope,
+        IChunkedBackupService engine,
         CancellationToken cancellationToken
     )
     {
         var errors = await backupRequestValidator.AnalyzeErrorsAsync(request, cancellationToken);
+        List<LocalizableMessage> warnings = errors.Count is 0 && !request.ProceedOnWarnings
+            ? [.. await backupRequestValidator.AnalyzeWarningsAsync(request, cancellationToken)]
+            : [];
+
+        this.KeepValidatedWalk(request, scope);
+
         if (errors.Count > 0)
         {
             return Result<BackupOutcome>.Failure([.. errors]);
@@ -469,12 +493,7 @@ internal sealed class BackupOperations(
             return null;
         }
 
-        List<LocalizableMessage> warnings =
-        [
-            .. await backupRequestValidator.AnalyzeWarningsAsync(request, cancellationToken),
-        ];
-
-        var preview = await PreviewAsync(request, cancellationToken);
+        var preview = await PreviewAsync(request, engine, cancellationToken);
         if (preview is { IsSuccess: false })
         {
             return Result<BackupOutcome>.Failure([.. preview.Errors]);
@@ -491,15 +510,34 @@ internal sealed class BackupOperations(
     }
 
     /// <summary>
+    /// Takes the walk of the source validation made for this call and keeps it in the call's scope,
+    /// so the preview and the run work from it; the validator forgets it, so no later call works from
+    /// a walk made before it began.
+    /// </summary>
+    /// <param name="request">The validated request.</param>
+    /// <param name="scope">The scope of the call.</param>
+    private void KeepValidatedWalk(BackupRequest request, OperationScope scope)
+    {
+        var (sourcePath, _) = NormalizePaths(request);
+
+        if (backupRequestValidator.TakeSourceSnapshot(request, sourcePath) is { } snapshot)
+        {
+            scope.KeepSourceSnapshot(sourcePath, snapshot);
+        }
+    }
+
+    /// <summary>
     /// Opens the backup an update or restore will use and compares it with what the operation is
     /// about to do. A wrong password or a missing manifest is reported here, before anything is
     /// created or written.
     /// </summary>
     /// <param name="request">The request to preview.</param>
+    /// <param name="engine">The backup service, bound to the scope of the call, so the run reuses the keys the preview derives.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The preview, or <see langword="null"/> for an operation that has none or when it could not run.</returns>
-    private async Task<Result<BackupPreview>?> PreviewAsync(
+    private static async Task<Result<BackupPreview>?> PreviewAsync(
         BackupRequest request,
+        IChunkedBackupService engine,
         CancellationToken cancellationToken
     )
     {
@@ -509,13 +547,13 @@ internal sealed class BackupOperations(
         {
             return request switch
             {
-                UpdateBackupRequest => await chunkedBackupService.PreviewUpdateAsync(
+                UpdateBackupRequest => await engine.PreviewUpdateAsync(
                     sourcePath,
                     destinationPath,
                     request.Password,
                     cancellationToken
                 ),
-                RestoreBackupRequest => await chunkedBackupService.PreviewRestoreAsync(
+                RestoreBackupRequest => await engine.PreviewRestoreAsync(
                     sourcePath,
                     request.Password,
                     cancellationToken

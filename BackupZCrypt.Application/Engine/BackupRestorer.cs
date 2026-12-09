@@ -10,8 +10,7 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// The read path of the backup engine: restores an archive into a folder and verifies it without
-/// writing anything, decrypting and reassembling chunks in parallel and checking every file against
-/// its manifest entry.
+/// writing anything, decrypting chunks in parallel and checking every chunk against the manifest.
 /// </summary>
 /// <param name="cipherFactory">The factory of the chunk cipher an archive is read with.</param>
 /// <param name="fileOperationsService">The service used to read chunks and write restored files.</param>
@@ -26,19 +25,28 @@ internal sealed class BackupRestorer(
 {
     /// <summary>
     /// Restores files from a chunked backup, decrypting and reassembling chunks in parallel and
-    /// verifying each restored file's size and hash against the manifest.
+    /// verifying every chunk's size and hash against the manifest before it is written.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The destination folder is created only once the manifest has been opened, so a wrong password
     /// leaves nothing behind. Each entry is checked against the running system before anything is
     /// written: a name the system cannot create, a name that clashes with another restored file on a
     /// system that ignores letter case, or a target inside the backup folder itself is reported for
     /// that file while every other file is still restored.
+    /// </para>
+    /// <para>
+    /// Up to <see cref="EngineLimits.MaximumConcurrentFiles"/> files are restored at once, so a folder
+    /// of small files keeps the disk busy while each one is created, written, and flushed, and the
+    /// chunks of every file are read and decrypted ahead of the one being written, within a budget
+    /// all files share, so even a single large file uses every processor.
+    /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="destinationPath">The directory into which files are reconstructed.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>
     /// <param name="progress">A sink that receives incremental status updates.</param>
+    /// <param name="scope">The scope whose derived keys the restore reuses, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A result describing the restore outcome; a wrong password surfaces as a failure result.</returns>
     internal async Task<Result<BackupResult>> RestoreAsync(
@@ -46,6 +54,7 @@ internal sealed class BackupRestorer(
         string destinationPath,
         string password,
         IProgress<BackupStatus> progress,
+        OperationScope? scope,
         CancellationToken cancellationToken
     )
     {
@@ -56,6 +65,7 @@ internal sealed class BackupRestorer(
                 password,
                 MessageCode.ManifestRequiredForDecryption,
                 MessageCode.InvalidPassword,
+                scope,
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -68,7 +78,8 @@ internal sealed class BackupRestorer(
         using (backup)
         {
             var manifest = backup.Manifest;
-            var reader = this.CreateChunkReader(backup, sourcePath);
+            using var reader = this.CreateChunkReader(backup, sourcePath);
+            var budget = EngineLimits.CreateChunkBudget();
 
             ManifestEntries.Validate(manifest.Files);
 
@@ -110,7 +121,7 @@ internal sealed class BackupRestorer(
                         plan,
                         new ParallelOptions
                         {
-                            MaxDegreeOfParallelism = EngineLimits.MaximumParallelFileOperations,
+                            MaxDegreeOfParallelism = EngineLimits.MaximumConcurrentFiles,
                             CancellationToken = linkedCts.Token,
                         },
                         async (item, token) =>
@@ -122,6 +133,7 @@ internal sealed class BackupRestorer(
                                         item.TargetPath,
                                         destinationPath,
                                         reader,
+                                        budget,
                                         tracker,
                                         token
                                     )
@@ -185,19 +197,27 @@ internal sealed class BackupRestorer(
 
     /// <summary>
     /// Verifies the integrity of a chunked backup without restoring any file. After the manifest is
-    /// decrypted (a wrong password surfaces as a failure), every file is processed in parallel: its
-    /// chunks are decrypted, authenticated, decompressed, and re-hashed against the manifest, with
-    /// the reconstructed bytes discarded to <see cref="Stream.Null"/>. Per-file failures (missing or
-    /// corrupted chunks, size or hash mismatches) are collected rather than aborting the run, so the
+    /// decrypted (a wrong password surfaces as a failure), every distinct chunk the manifest
+    /// references is read once, pack by pack, and decrypted, authenticated, decompressed, and
+    /// re-hashed against the manifest, with the plaintext wiped. A file whose chunks are missing,
+    /// corrupted, or do not match the manifest is reported rather than aborting the run, so the
     /// result reports every affected file.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// A chunk shared by several files is checked once, and each pack is opened once and read in
+    /// order, with packs checked in parallel within the chunk budget, which is the same check as
+    /// reading every file through, as <see cref="VerificationPlan"/> explains, at a fraction of the
+    /// reads.
+    /// </para>
+    /// <para>
     /// A pack holding a chunk whose stored bytes are unusable, such as content that fails
     /// authentication or a chunk past the end of a truncated pack, is renamed with the
     /// <see cref="BackupConstants.QuarantineExtension"/> extension once the run has finished. The next
     /// update then regenerates every chunk of that pack from the source, while restore and verify keep
     /// reading its undamaged chunks from the renamed file until that update no longer needs it and
     /// prunes it.
+    /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>
@@ -218,6 +238,7 @@ internal sealed class BackupRestorer(
                 password,
                 MessageCode.ManifestRequiredForVerify,
                 MessageCode.VerifyInvalidPassword,
+                null,
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -230,62 +251,48 @@ internal sealed class BackupRestorer(
         using (backup)
         {
             var manifest = backup.Manifest;
-            var reader = this.CreateChunkReader(backup, sourcePath);
 
             ManifestEntries.Validate(manifest.Files);
 
-            var totalFiles = manifest.Files.Count;
-            ProgressTracker tracker = new(
-                progress,
-                stopwatch,
-                totalFiles,
-                manifest.Files.Sum(static f => f.TotalSize)
-            );
+            var plan = VerificationPlan.For(manifest.Files);
+            ProgressTracker tracker = new(progress, stopwatch, manifest.Files.Count, plan.TotalBytes);
             tracker.ReportStart();
 
-            ConcurrentBag<LocalizableMessage> errors = [];
+            for (var empty = 0; empty < plan.EmptyFileCount; empty++)
+            {
+                tracker.CompleteFile();
+            }
+
             ConcurrentDictionary<(string PackFile, string ChunkHash), byte> damagedChunks = new();
+
+            using (var reader = this.CreateChunkReader(backup, sourcePath))
+            {
+                await VerifyChunksAsync(plan, reader, tracker, damagedChunks, cancellationToken).ConfigureAwait(false);
+            }
+
+            List<LocalizableMessage> errors = [];
             long verifiedBytes = 0;
             var processedFiles = 0;
 
-            await Parallel
-                .ForEachAsync(
-                    manifest.Files,
-                    new ParallelOptions
-                    {
-                        MaxDegreeOfParallelism = EngineLimits.MaximumParallelFileOperations,
-                        CancellationToken = cancellationToken,
-                    },
-                    async (fileEntry, token) =>
-                    {
-                        try
-                        {
-                            await reader.ReadFileAsync(
-                                    fileEntry,
-                                    Stream.Null,
-                                    tracker,
-                                    (packFile, chunkHash) => damagedChunks.TryAdd((packFile, chunkHash), 0),
-                                    token
-                                )
-                                .ConfigureAwait(false);
+            for (var index = 0; index < manifest.Files.Count; index++)
+            {
+                var fileEntry = manifest.Files[index];
 
-                            _ = Interlocked.Increment(ref processedFiles);
-                            _ = Interlocked.Add(ref verifiedBytes, fileEntry.TotalSize);
-                            tracker.CompleteFile();
-                        }
-                        catch (Exception ex) when (ex is not OperationCanceledException)
-                        {
-                            errors.Add(
-                                new LocalizableMessage(
-                                    MessageCode.IntegrityErrorFormat,
-                                    fileEntry.OriginalPath,
-                                    FailureReason.From(ex)
-                                )
-                            );
-                        }
-                    }
-                )
-                .ConfigureAwait(false);
+                if (plan.FirstFailureOf(index) is { } failure)
+                {
+                    errors.Add(
+                        new LocalizableMessage(
+                            MessageCode.IntegrityErrorFormat,
+                            fileEntry.OriginalPath,
+                            FailureReason.From(failure)
+                        )
+                    );
+                    continue;
+                }
+
+                processedFiles++;
+                verifiedBytes += fileEntry.TotalSize;
+            }
 
             var setAside = this.QuarantineChunks(damagedChunks.Keys);
             stopwatch.Stop();
@@ -295,7 +302,7 @@ internal sealed class BackupRestorer(
                     stopwatch.Elapsed,
                     verifiedBytes,
                     processedFiles,
-                    totalFiles,
+                    manifest.Files.Count,
                     errors: OrderMessages(errors),
                     warnings: setAside > 0
                         ? [new LocalizableMessage(MessageCode.DamagedChunksSetAsideFormat, setAside)]
@@ -304,6 +311,75 @@ internal sealed class BackupRestorer(
             );
         }
     }
+
+    /// <summary>
+    /// Reads and checks every chunk of a verification plan, pack by pack, recording each outcome.
+    /// </summary>
+    /// <remarks>
+    /// Up to <see cref="EngineLimits.MaximumConcurrentFiles"/> packs are read at once, each in offset
+    /// order, and every chunk takes room for its size in a chunk budget while it is read and checked,
+    /// so the memory held stays bounded however large the packs and chunks are.
+    /// </remarks>
+    /// <param name="plan">The chunks to check, grouped by pack.</param>
+    /// <param name="reader">The reader that opens the chunks.</param>
+    /// <param name="tracker">The progress tracker told about every chunk checked and file found intact.</param>
+    /// <param name="damagedChunks">The collector of chunks whose stored bytes are unusable, with their pack.</param>
+    /// <param name="cancellationToken">A token to cancel the verification.</param>
+    /// <returns>A task that completes once every chunk has been checked.</returns>
+    private static async Task VerifyChunksAsync(
+        VerificationPlan plan,
+        ChunkReader reader,
+        ProgressTracker tracker,
+        ConcurrentDictionary<(string PackFile, string ChunkHash), byte> damagedChunks,
+        CancellationToken cancellationToken
+    )
+    {
+        var budget = EngineLimits.CreateChunkBudget();
+
+        await Parallel
+            .ForEachAsync(
+                plan.Packs,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = EngineLimits.MaximumConcurrentFiles,
+                    CancellationToken = cancellationToken,
+                },
+                async (pack, token) =>
+                {
+                    foreach (var chunkIndex in pack)
+                    {
+                        var chunk = plan.Chunks[chunkIndex];
+                        Exception? failure = null;
+
+                        await budget.AcquireAsync(chunk.Size, token).ConfigureAwait(false);
+
+                        try
+                        {
+                            using var plaintext = await reader
+                                .OpenChunkAsync(
+                                    chunk,
+                                    (packFile, chunkHash) => damagedChunks.TryAdd((packFile, chunkHash), 0),
+                                    token
+                                )
+                                .ConfigureAwait(false);
+                        }
+                        catch (Exception exception) when (exception is not OperationCanceledException)
+                        {
+                            failure = exception;
+                        }
+                        finally
+                        {
+                            budget.Release(chunk.Size);
+                        }
+
+                        tracker.AddBytes(chunk.Size);
+                        plan.Record(chunkIndex, failure, tracker.CompleteFile);
+                    }
+                }
+            )
+            .ConfigureAwait(false);
+    }
+
 
     /// <summary>
     /// Decides where each recorded file is restored, reporting the files that cannot be restored on
@@ -517,6 +593,7 @@ internal sealed class BackupRestorer(
     /// <param name="destFilePath">The resolved path the file is written to.</param>
     /// <param name="destinationPath">The restore root the file is written beneath.</param>
     /// <param name="reader">The reader that opens the backup's chunks.</param>
+    /// <param name="budget">The budget the chunks of every restored file share.</param>
     /// <param name="tracker">The progress tracker that is told about every chunk written.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A task that completes when the file has been reconstructed and checked against the manifest.</returns>
@@ -525,6 +602,7 @@ internal sealed class BackupRestorer(
         string destFilePath,
         string destinationPath,
         ChunkReader reader,
+        MemoryBudget budget,
         ProgressTracker tracker,
         CancellationToken cancellationToken
     )
@@ -544,7 +622,7 @@ internal sealed class BackupRestorer(
             .WriteFileAtomicallyAsync(
                 destFilePath,
                 (destStream, token) =>
-                    reader.ReadFileAsync(fileEntry, destStream, tracker, null, token),
+                    reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token),
                 cancellationToken
             )
             .ConfigureAwait(false);

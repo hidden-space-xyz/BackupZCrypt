@@ -4,14 +4,14 @@
 
 `BackupZCrypt.sln` contains six .NET 10 projects:
 
-- `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher and key-derivation contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules).
-- `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Benchmark`, `Passwords`, `Settings`, the strategy registry, the compression and chunking ports, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`.
+- `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher, key-derivation, and compression contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules).
+- `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Benchmark`, `Passwords`, `Settings`, the strategy registry, the chunking port and the pooled buffer chunks are handed over in, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`.
 - `BackupZCrypt.Infrastructure` implements the ports, grouped like the ports it serves: `Algorithms`, `FileSystem`, `Passwords` (the Passium generator, strength estimator, and breach checker), and `Settings`.
 - `BackupZCrypt.Composition` holds dependency injection.
 - `BackupZCrypt.Desktop` is the Avalonia/MVVM client, with UI code split among `Views`, `ViewModels`, `Models`, `Controls`, `Behaviors`, `Converters`, `Animations`, `Styles` (the theme and its embedded IBM Plex Sans font), `Assets` (icon geometries), `Platform` (Avalonia adapters for the clipboard and folder-picker ports the ViewModels own), `Presentation` (localization and display formatting), and `Resources`.
 - `BackupZCrypt.Test` centralizes tests in `Unit` and `Integration`; shared fixtures belong in `Common`. Committed on-disk format archives live in `TestData/OnDiskFormatArchives`; `Tools` holds their shared definitions and the explicit-only generator that rewrites them.
 
-A contract lives in the innermost layer whose code consumes it: the cipher and key-derivation contracts the key schedule and manifest codec use stay in Domain, and every other port (compression, chunking, file system, settings, password strength estimation, breach checking and generation) lives in Application.
+A contract lives in the innermost layer whose code consumes it: the cipher, key-derivation, and compression contracts the key schedule and manifest codec use stay in Domain, and every other port (chunking, file system, settings, password strength estimation, breach checking and generation) lives in Application.
 
 Dependency rules, each pinned by a test under `Unit/Architecture`:
 

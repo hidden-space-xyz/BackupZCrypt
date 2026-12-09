@@ -160,6 +160,34 @@ internal sealed class FileOperationsService : IFileOperationsService
     }
 
     /// <summary>
+    /// Opens a file for asynchronous reads at any offset, sharing it with programs that read, write,
+    /// rename, or delete it, so a backup that is pruned while it is restored keeps reading the packs
+    /// it has open.
+    /// </summary>
+    /// <param name="filePath">The path of the file to open.</param>
+    /// <returns>The open file, which the caller owns and must dispose of.</returns>
+    public IRandomAccessFile OpenRandomAccess(string filePath)
+    {
+        var handle = File.OpenHandle(
+            filePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            FileOptions.Asynchronous | FileOptions.RandomAccess
+        );
+
+        try
+        {
+            return new RandomAccessFile(handle);
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Creates a new file and opens it for asynchronous, sequential write access. Existing entries
     /// are never followed or truncated, which lets callers publish through an atomic rename without
     /// exposing an overwrite-through-symlink window.

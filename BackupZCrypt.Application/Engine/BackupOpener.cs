@@ -19,16 +19,24 @@ internal sealed class BackupOpener(
     /// Opens an existing backup: reads its preamble, derives its keys, and decrypts its manifest.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The password is normalized exactly as it was when the backup was created, so the same
     /// characters open it whichever Unicode form the keyboard, input method, or operating system
-    /// produced. The key schedule derived here passes to the opened backup, which wipes it when
-    /// disposed of; on every other path, an exception included, it is wiped before the method
-    /// returns.
+    /// produced. The manifest is always read and decrypted afresh.
+    /// </para>
+    /// <para>
+    /// Without a scope, the key schedule derived here passes to the opened backup, which wipes it when
+    /// disposed of. With one, keys an earlier step of the same operation derived for this very header
+    /// and password are used instead of deriving them again, and keys derived here pass to the scope,
+    /// which wipes them when the operation ends. On every path that opens nothing, an exception
+    /// included, keys derived here are wiped before the method returns.
+    /// </para>
     /// </remarks>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="password">The password as the user typed it.</param>
     /// <param name="missingManifestCode">The message reported when the folder holds no manifest.</param>
     /// <param name="wrongPasswordCode">The message reported when the password does not open it.</param>
+    /// <param name="scope">The scope of the operation the backup is opened for, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The opened backup, or the error explaining why it could not be opened.</returns>
     internal async Task<(OpenedBackup? Backup, LocalizableMessage? Error)> OpenAsync(
@@ -36,6 +44,7 @@ internal sealed class BackupOpener(
         string password,
         MessageCode missingManifestCode,
         MessageCode wrongPasswordCode,
+        OperationScope? scope,
         CancellationToken cancellationToken
     )
     {
@@ -66,7 +75,10 @@ internal sealed class BackupOpener(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var keys = cipherFactory.DeriveKeys(
+        var keys = scope?.FindKeys(preamble, password);
+        var derived = keys is null;
+
+        keys ??= cipherFactory.DeriveKeys(
             password,
             preamble.MasterSalt,
             preamble.KeyDerivation,
@@ -81,18 +93,30 @@ internal sealed class BackupOpener(
         }
         catch
         {
-            keys.Dispose();
+            if (derived)
+            {
+                keys.Dispose();
+            }
+
             throw;
         }
 
-        if (manifest is not null)
+        if (manifest is null)
         {
-            return (new OpenedBackup(preamble, keys, manifest), null);
-        }
+            if (derived)
+            {
+                keys.Dispose();
+            }
 
-        using (keys)
-        {
             return (null, new LocalizableMessage(wrongPasswordCode));
         }
+
+        if (derived && scope is not null)
+        {
+            scope.KeepKeys(preamble, password, keys);
+            derived = false;
+        }
+
+        return (new OpenedBackup(preamble, keys, manifest, ownsKeys: derived), null);
     }
 }

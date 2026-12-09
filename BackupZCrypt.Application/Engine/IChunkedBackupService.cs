@@ -10,6 +10,15 @@ namespace BackupZCrypt.Application.Engine;
 internal interface IChunkedBackupService
 {
     /// <summary>
+    /// Returns the engine with every operation sharing what the given scope holds: the walk of the
+    /// source and the keys derived from the password, so a preview and the operation it previews walk
+    /// the source and derive the keys once.
+    /// </summary>
+    /// <param name="operationScope">The scope of the operation, owned and disposed of by the caller.</param>
+    /// <returns>The engine bound to <paramref name="operationScope"/>.</returns>
+    public IChunkedBackupService WithScope(OperationScope operationScope);
+
+    /// <summary>
     /// Creates a new chunked backup of the source at the destination.
     /// </summary>
     /// <param name="sourcePath">The directory to back up.</param>
@@ -64,8 +73,9 @@ internal interface IChunkedBackupService
 
     /// <summary>
     /// Verifies the integrity of a chunked backup without writing any files: it decrypts the
-    /// manifest, then decrypts, authenticates, and re-hashes every chunk of every file, reporting
-    /// any file whose chunks are missing, corrupted, or do not match the manifest.
+    /// manifest, then decrypts, authenticates, and re-hashes every distinct chunk the files list, once
+    /// each and pack by pack, reporting any file whose chunks are missing, corrupted, or do not match
+    /// the manifest.
     /// </summary>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>

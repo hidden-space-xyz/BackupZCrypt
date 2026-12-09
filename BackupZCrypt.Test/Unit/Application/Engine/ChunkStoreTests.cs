@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -35,6 +36,11 @@ public sealed class ChunkStoreTests : IDisposable
     /// The number of chunk slots the run may hold at once.
     /// </summary>
     private const int ChunkSlots = 4;
+
+    /// <summary>
+    /// The bytes of chunk plaintext the context in these tests lets be in flight at once.
+    /// </summary>
+    private const long ChunkBudget = 64 * 1024;
 
     /// <summary>
     /// The path the file is recorded under in the manifest.
@@ -91,10 +97,7 @@ public sealed class ChunkStoreTests : IDisposable
     internal async Task ChunkAndEncryptFile_ItsOwnStoreFails_EvictsTheStoreSoALaterFileStoresTheChunkAgain()
     {
         var fileOperations = CreateFileOperations();
-        var compression = Substitute.For<ICompressionStrategy>();
-        _ = compression
-            .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new IOException("injected seal failure"));
+        ScriptedCompression compression = new(() => throw new IOException("injected seal failure"));
         var target = this.CreateTarget(compression);
         using var context = CreateContext(fileOperations);
         ChunkStore store = new(fileOperations, ChunkingInto(CreateChunk(1)));
@@ -105,7 +108,7 @@ public sealed class ChunkStoreTests : IDisposable
             () => Assert.Equal("injected seal failure", exception.Message),
             () => Assert.Empty(target.StoredChunks),
             () => Assert.Empty(context.Packs.WrittenPacks),
-            () => Assert.Equal(ChunkSlots, context.ChunkSlots.CurrentCount)
+            () => AssertBudgetFree(context)
         );
     }
 
@@ -113,7 +116,7 @@ public sealed class ChunkStoreTests : IDisposable
     internal async Task ChunkAndEncryptFile_JoinsAnotherFilesFailedStore_LeavesThatStoreForItsOwnerToEvict()
     {
         var fileOperations = CreateFileOperations();
-        var compression = Substitute.For<ICompressionStrategy>();
+        ScriptedCompression compression = new(() => [1]);
         var chunk = CreateChunk(2);
         var chunkHash = Convert.ToBase64String(SHA256.HashData(chunk));
         Lazy<Task<ChunkManifestChunkRef>> othersStore = new(
@@ -130,7 +133,7 @@ public sealed class ChunkStoreTests : IDisposable
             () => Assert.Equal("another file's store failed", exception.Message),
             () => Assert.Same(othersStore, Assert.Single(target.StoredChunks).Value),
             () => Assert.Empty(context.Packs.WrittenPacks),
-            () => _ = compression.DidNotReceiveWithAnyArgs().CompressAsync(default!, TestContext.Current.CancellationToken)
+            () => Assert.Equal(0, compression.Calls)
         );
     }
 
@@ -141,15 +144,12 @@ public sealed class ChunkStoreTests : IDisposable
         TaskCompletionSource storeReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource readFailed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var fileOperations = CreateFileOperations();
-        var compression = Substitute.For<ICompressionStrategy>();
-        _ = compression
-            .CompressAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
-            .Returns(async _ =>
-            {
-                storeStarted.TrySetResult();
-                await storeReleased.Task;
-                return (Stream)new MemoryStream([1, 2, 3]);
-            });
+        ScriptedCompression compression = new(() =>
+        {
+            storeStarted.TrySetResult();
+            storeReleased.Task.Wait(TestContext.Current.CancellationToken);
+            return [1, 2, 3];
+        });
         var chunking = Substitute.For<IChunkingStrategy>();
         _ = chunking
             .ChunkAsync(Arg.Any<Stream>(), Arg.Any<CancellationToken>())
@@ -169,7 +169,7 @@ public sealed class ChunkStoreTests : IDisposable
             () => Assert.False(reportedBeforeTheStore, "The failure was reported while a chunk of the file was still being stored."),
             () => Assert.Equal("injected read failure", exception.Message),
             () => Assert.Single(target.StoredChunks),
-            () => Assert.Equal(ChunkSlots, context.ChunkSlots.CurrentCount)
+            () => AssertBudgetFree(context)
         );
     }
 
@@ -428,7 +428,7 @@ public sealed class ChunkStoreTests : IDisposable
             () => Assert.Equal(keptPack.Chunks[0], repacked[1].Chunks[0]),
             () => Assert.NotEqual(oldBytes, newBytes)
         );
-        Assert.Equal(contents[1], await OpenAsync(target, newBytes, moved));
+        Assert.Equal(contents[1], Open(target, newBytes, moved));
     }
 
     [Fact]
@@ -608,7 +608,10 @@ public sealed class ChunkStoreTests : IDisposable
     /// <returns>The context, which the caller disposes.</returns>
     private static ChunkWriteContext CreateContext(IFileOperationsService fileOperations, string? backupRoot = null)
     {
-        return new ChunkWriteContext(ChunkSlots, new PackWriter(fileOperations, ChunksDirOf(backupRoot)));
+        return new ChunkWriteContext(
+            new MemoryBudget(ChunkBudget, ChunkSlots),
+            new PackWriter(fileOperations, ChunksDirOf(backupRoot))
+        );
     }
 
     /// <summary>
@@ -630,12 +633,12 @@ public sealed class ChunkStoreTests : IDisposable
     /// </summary>
     /// <param name="chunks">The chunks to yield.</param>
     /// <returns>The sequence.</returns>
-    private static async IAsyncEnumerable<ReadOnlyMemory<byte>> Yield(byte[][] chunks)
+    private static async IAsyncEnumerable<IMemoryOwner<byte>> Yield(byte[][] chunks)
     {
         foreach (var chunk in chunks)
         {
             await Task.Yield();
-            yield return chunk;
+            yield return PooledBuffer.CopyOf(chunk);
         }
     }
 
@@ -647,14 +650,14 @@ public sealed class ChunkStoreTests : IDisposable
     /// <param name="readFailed">Completed right before the read fails.</param>
     /// <param name="cancellationToken">A token to cancel the enumeration.</param>
     /// <returns>The sequence that fails after its first chunk.</returns>
-    private static async IAsyncEnumerable<ReadOnlyMemory<byte>> FirstChunkThenFailure(
+    private static async IAsyncEnumerable<IMemoryOwner<byte>> FirstChunkThenFailure(
         byte[] chunk,
         Task storeStarted,
         TaskCompletionSource readFailed,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
-        yield return chunk;
+        yield return PooledBuffer.CopyOf(chunk);
         await storeStarted.WaitAsync(cancellationToken);
         readFailed.SetResult();
         throw new IOException("injected read failure");
@@ -760,13 +763,9 @@ public sealed class ChunkStoreTests : IDisposable
         foreach (var content in contents)
         {
             var hash = SHA256.HashData(content);
-            var (stored, compressed) = await target.Cipher.Sealer.SealAsync(
-                content,
-                hash,
-                CompressionPolicy.ForMode(target.Compression),
-                CancellationToken.None
-            );
-            var (pack, offset) = await packs.AppendAsync(stored, CancellationToken.None);
+            var (stored, compressed) = target.Cipher.Sealer.Seal(content, hash, CompressionPolicy.ForMode(target.Compression));
+            using var storedChunk = stored;
+            var (pack, offset) = await packs.AppendAsync(stored.Memory, CancellationToken.None);
             chunks.Add(new ChunkManifestChunkRef(Convert.ToBase64String(hash), content.Length, pack, offset, stored.Length, compressed));
         }
 
@@ -794,17 +793,57 @@ public sealed class ChunkStoreTests : IDisposable
     /// <param name="stored">The stored bytes.</param>
     /// <param name="chunk">The chunk's reference.</param>
     /// <returns>The plaintext.</returns>
-    private static async Task<byte[]> OpenAsync(ChunkTarget target, byte[] stored, ChunkManifestChunkRef chunk)
+    private static byte[] Open(ChunkTarget target, byte[] stored, ChunkManifestChunkRef chunk)
     {
-        await using MemoryStream destination = new();
-        await target.Cipher.Sealer.OpenAsync(
+        using var plaintext = target.Cipher.Sealer.Open(
             stored,
             Convert.FromBase64String(chunk.Hash),
             chunk.Size,
-            chunk.Compressed,
-            destination,
-            CancellationToken.None
+            chunk.Compressed
         );
-        return destination.ToArray();
+        return plaintext.Span.ToArray();
+    }
+
+    /// <summary>
+    /// Asserts that every chunk of a run has given its room in the budget back.
+    /// </summary>
+    /// <param name="context">The run's context.</param>
+    private static void AssertBudgetFree(ChunkWriteContext context)
+    {
+        Assert.Equal(ChunkSlots, context.Chunks.AvailableItems);
+        Assert.Equal(ChunkBudget, context.Chunks.AvailableBytes);
+    }
+
+    /// <summary>
+    /// A compressor whose output, or failure, a test scripts, counting how often it is called.
+    /// </summary>
+    /// <param name="compress">Returns the bytes a compression writes, or throws.</param>
+    private sealed class ScriptedCompression(Func<byte[]> compress) : ICompressionStrategy
+    {
+        /// <summary>
+        /// Gets the number of times <see cref="Compress"/> was called.
+        /// </summary>
+        public int Calls { get; private set; }
+
+        /// <inheritdoc/>
+        public int GetMaximumCompressedLength(int length)
+        {
+            return Math.Max(length, 64);
+        }
+
+        /// <inheritdoc/>
+        public int Compress(ReadOnlySpan<byte> source, Span<byte> destination)
+        {
+            this.Calls++;
+            var output = compress();
+            output.CopyTo(destination);
+            return output.Length;
+        }
+
+        /// <inheritdoc/>
+        public int Decompress(ReadOnlySpan<byte> source, Span<byte> destination)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

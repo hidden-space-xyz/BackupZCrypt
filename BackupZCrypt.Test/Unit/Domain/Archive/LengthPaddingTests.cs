@@ -3,11 +3,11 @@ using BackupZCrypt.Domain.Archive;
 namespace BackupZCrypt.Test.Unit.Domain.Archive;
 
 /// <summary>
-/// Unit tests for <see cref="PackPadding"/>, the Padmé rule that decides how large a pack file is
+/// Unit tests for <see cref="LengthPadding"/>, the Padmé rule that decides how large a pack file is
 /// written. The padded length is part of the on-disk format: it bounds what a pack's size reveals and
 /// must never take a pack past <see cref="BackupConstants.MaximumPackSize"/>.
 /// </summary>
-public sealed class PackPaddingTests
+public sealed class LengthPaddingTests
 {
     [Theory]
     [InlineData(1, 1)]
@@ -21,7 +21,7 @@ public sealed class PackPaddingTests
     [InlineData(16 * 1024 * 1024, 16 * 1024 * 1024)]
     internal void GetPaddedLength_RoundsUpToTheNextPadmeLength(int length, int expected)
     {
-        Assert.Equal(expected, PackPadding.GetPaddedLength(length));
+        Assert.Equal(expected, LengthPadding.GetPaddedLength(length));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public sealed class PackPaddingTests
     {
         for (var length = 1; length <= BackupConstants.MaximumPackSize; length += Step(length))
         {
-            var padded = PackPadding.GetPaddedLength(length);
+            var padded = LengthPadding.GetPaddedLength(length);
 
             Assert.InRange(padded, length, Math.Min(BackupConstants.MaximumPackSize, length + (length * 0.12)));
         }
@@ -40,7 +40,7 @@ public sealed class PackPaddingTests
     [InlineData(-1)]
     internal void GetPaddedLength_NonPositiveLength_Throws(int length)
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => PackPadding.GetPaddedLength(length));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => LengthPadding.GetPaddedLength(length));
     }
 
     /// <summary>

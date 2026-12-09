@@ -13,12 +13,26 @@ namespace BackupZCrypt.Application.Engine;
 /// <param name="writer">The part that creates and updates archives.</param>
 /// <param name="restorer">The part that restores and verifies archives.</param>
 /// <param name="previewer">The part that previews updates and restores.</param>
+/// <param name="scope">
+/// The scope every operation shares the walk of the source and the derived keys through, or
+/// <see langword="null"/> for an engine whose operations each walk the source and derive the keys
+/// themselves.
+/// </param>
 internal sealed class ChunkedBackupService(
     BackupWriter writer,
     BackupRestorer restorer,
-    BackupPreviewer previewer
+    BackupPreviewer previewer,
+    OperationScope? scope = null
 ) : IChunkedBackupService
 {
+    /// <inheritdoc/>
+    public IChunkedBackupService WithScope(OperationScope operationScope)
+    {
+        ArgumentNullException.ThrowIfNull(operationScope);
+
+        return new ChunkedBackupService(writer, restorer, previewer, operationScope);
+    }
+
     /// <inheritdoc/>
     public Task<Result<BackupResult>> CreateAsync(
         string sourcePath,
@@ -35,6 +49,7 @@ internal sealed class ChunkedBackupService(
             password,
             algorithms,
             progress,
+            scope,
             cancellationToken
         );
     }
@@ -48,7 +63,7 @@ internal sealed class ChunkedBackupService(
         CancellationToken cancellationToken
     )
     {
-        return writer.UpdateAsync(sourcePath, destinationPath, password, progress, cancellationToken);
+        return writer.UpdateAsync(sourcePath, destinationPath, password, progress, scope, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -60,7 +75,7 @@ internal sealed class ChunkedBackupService(
         CancellationToken cancellationToken
     )
     {
-        return restorer.RestoreAsync(sourcePath, destinationPath, password, progress, cancellationToken);
+        return restorer.RestoreAsync(sourcePath, destinationPath, password, progress, scope, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -82,7 +97,7 @@ internal sealed class ChunkedBackupService(
         CancellationToken cancellationToken
     )
     {
-        return previewer.PreviewUpdateAsync(sourcePath, backupPath, password, cancellationToken);
+        return previewer.PreviewUpdateAsync(sourcePath, backupPath, password, scope, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -92,6 +107,6 @@ internal sealed class ChunkedBackupService(
         CancellationToken cancellationToken
     )
     {
-        return previewer.PreviewRestoreAsync(backupPath, password, cancellationToken);
+        return previewer.PreviewRestoreAsync(backupPath, password, scope, cancellationToken);
     }
 }

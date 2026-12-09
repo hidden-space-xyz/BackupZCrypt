@@ -175,9 +175,9 @@ public sealed class ChunkedBackupSecurityTests
         Assert.Multiple(
             () => Assert.DoesNotContain(names, n => contentHashes.Any(h => n.Contains(h[..32], StringComparison.OrdinalIgnoreCase))),
             () => Assert.NotEqual(names[0], names[1]),
-            () => Assert.Equal(PackPadding.GetPaddedLength(storedLengths.Sum()), packLength),
+            () => Assert.Equal(LengthPadding.GetPaddedLength(storedLengths.Sum()), packLength),
             () => Assert.DoesNotContain(packLength, storedLengths),
-            () => Assert.Equal(packLength, PackPadding.GetPaddedLength(packLength))
+            () => Assert.Equal(packLength, LengthPadding.GetPaddedLength(packLength))
         );
     }
 
@@ -217,7 +217,7 @@ public sealed class ChunkedBackupSecurityTests
         var decryptedChunk = provider
             .GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
             .Resolve(EncryptionAlgorithm.Aegis256)
-            .DecryptChunk(
+            .DecryptToArray(
                 storedChunk.AsSpan(EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)),
                 chunkEncryptionKey,
                 storedChunk.AsSpan(0, EncryptionConstants.GetNonceSize(EncryptionAlgorithm.Aegis256)),

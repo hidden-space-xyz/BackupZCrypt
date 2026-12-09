@@ -74,13 +74,14 @@ internal sealed class RecordingKeyExpansionStrategy(
     /// <param name="key">The key.</param>
     /// <param name="nonce">The nonce.</param>
     /// <param name="associatedData">The associated data.</param>
-    /// <returns>Never returns.</returns>
+    /// <param name="destination">The plaintext buffer.</param>
     /// <exception cref="NotSupportedException">Always.</exception>
-    public byte[] DecryptChunk(
+    public void DecryptChunk(
         ReadOnlySpan<byte> ciphertext,
         IEncryptionKey key,
         ReadOnlySpan<byte> nonce,
-        ReadOnlySpan<byte> associatedData
+        ReadOnlySpan<byte> associatedData,
+        Span<byte> destination
     )
     {
         throw new NotSupportedException();

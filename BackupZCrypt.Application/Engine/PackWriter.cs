@@ -18,12 +18,14 @@ namespace BackupZCrypt.Application.Engine;
 /// </para>
 /// <para>
 /// One pack is written at a time, in the background, so sealing goes on while a pack is flushed to
-/// disk; a pack that fills before the previous one is written waits for it. A failed pack write holds
-/// chunks of many files, so it is reported as an <see cref="InvalidOperationException"/>, which the
-/// engine treats as fatal for the run rather than as a failure of whichever file came next, and every
-/// later call reports it again. Pack writes are never cancelled half-way: cancellation is observed
-/// between packs, and <see cref="SettleAsync"/> lets a run that stops wait for the write in flight
-/// before it deletes what it wrote.
+/// disk; a pack that fills before the previous one is written waits for it. Two pack buffers take
+/// turns: the open pack fills one while the other is written, and a closed pack is padded in place
+/// and written straight from its buffer, so no pack is ever copied or allocated again. A failed pack
+/// write holds chunks of many files, so it is reported as an <see cref="InvalidOperationException"/>,
+/// which the engine treats as fatal for the run rather than as a failure of whichever file came next,
+/// and every later call reports it again. Pack writes are never cancelled half-way: cancellation is
+/// observed between packs, and <see cref="SettleAsync"/> lets a run that stops wait for the write in
+/// flight before it deletes what it wrote.
 /// </para>
 /// </remarks>
 /// <param name="fileOperationsService">The service pack files are written with.</param>
@@ -44,6 +46,12 @@ internal sealed class PackWriter(IFileOperationsService fileOperationsService, s
     /// The contents of the open pack, allocated when the first chunk is appended.
     /// </summary>
     private byte[]? buffer;
+
+    /// <summary>
+    /// The buffer of the pack written last, which the next pack fills once that write has finished;
+    /// allocated when the second pack opens.
+    /// </summary>
+    private byte[]? spareBuffer;
 
     /// <summary>
     /// The number of bytes the open pack holds; zero when no pack is open.
@@ -95,7 +103,7 @@ internal sealed class PackWriter(IFileOperationsService fileOperationsService, s
 
             if (this.length is 0)
             {
-                this.buffer ??= new byte[BackupConstants.MaximumPackSize];
+                this.buffer ??= GC.AllocateUninitializedArray<byte>(BackupConstants.MaximumPackSize);
                 this.packName = BackupLayout.NewPackName();
             }
 
@@ -165,24 +173,35 @@ internal sealed class PackWriter(IFileOperationsService fileOperationsService, s
     }
 
     /// <summary>
-    /// Pads the open pack and starts writing it on a pool thread once the previous pack is on disk,
-    /// so the flush to disk never runs on the thread that holds the gate.
+    /// Pads the open pack in place and starts writing it from its buffer on a pool thread once the
+    /// previous pack is on disk, then hands the buffer that pack was written from to the next pack.
     /// </summary>
+    /// <remarks>
+    /// The flush to disk never runs on the thread that holds the gate. The buffer being written is not
+    /// touched again until its write has finished, which the next close waits for before it reuses it.
+    /// </remarks>
     /// <returns>A task that completes once the write has started.</returns>
     /// <exception cref="InvalidOperationException">The previous pack could not be written.</exception>
     private async Task ClosePackAsync()
     {
         await this.AwaitPendingWriteAsync().ConfigureAwait(false);
 
-        var packFile = new byte[PackPadding.GetPaddedLength(this.length)];
-        this.buffer.AsSpan(0, this.length).CopyTo(packFile);
-        RandomNumberGenerator.Fill(packFile.AsSpan(this.length));
+        var packFile = this.buffer!;
+        var paddedLength = LengthPadding.GetPaddedLength(this.length);
+        RandomNumberGenerator.Fill(packFile.AsSpan(this.length, paddedLength - this.length));
 
         var packPath = BackupLayout.PackFilePath(chunksDirectory, this.packName);
         this.writtenPacks.Add(packPath);
         this.length = 0;
+        this.buffer = this.spareBuffer;
+        this.spareBuffer = packFile;
         this.pendingWrite = Task.Run(
-            () => fileOperationsService.WriteAllBytesAtomicallyAsync(packPath, packFile, CancellationToken.None),
+            () =>
+                fileOperationsService.WriteAllBytesAtomicallyAsync(
+                    packPath,
+                    packFile.AsMemory(0, paddedLength),
+                    CancellationToken.None
+                ),
             CancellationToken.None
         );
     }

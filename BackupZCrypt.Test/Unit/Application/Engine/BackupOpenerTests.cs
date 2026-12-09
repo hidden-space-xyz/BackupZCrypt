@@ -138,9 +138,94 @@ public sealed class BackupOpenerTests
                 throw new CryptographicException("injected failure");
             });
 
-        _ = await Assert.ThrowsAsync<CryptographicException>(this.OpenAsync);
+        _ = await Assert.ThrowsAsync<CryptographicException>(() => this.OpenAsync());
 
         this.AssertKeysWiped();
+    }
+
+    [Fact]
+    internal async Task Open_TwiceWithinOneScope_DerivesTheKeysOnceAndLeavesThemToTheScope()
+    {
+        var manifest = this.ScriptDecryptableManifest();
+        OperationScope scope = new();
+
+        var (first, _) = await this.OpenAsync(scope);
+        var (second, _) = await this.OpenAsync(scope);
+        first!.Dispose();
+        second!.Dispose();
+        var wipedBeforeTheScopeEnds = this.encryption.Expansions.Any(static e => e.Key.IsDisposed);
+        scope.Dispose();
+
+        Assert.Multiple(
+            () => Assert.Same(manifest, second.Manifest),
+            () => Assert.Same(first.Keys, second.Keys),
+            () => Assert.False(first.OwnsKeys),
+            () => Assert.False(second.OwnsKeys),
+            () => Assert.Equal(2, this.encryption.Expansions.Count),
+            () => Assert.False(wipedBeforeTheScopeEnds, "A key the scope keeps was wiped by a backup that does not own it."),
+            () => Assert.All(this.encryption.Expansions, static e => Assert.True(e.Key.IsDisposed))
+        );
+    }
+
+    [Fact]
+    internal async Task Open_WrongPasswordWithinAScope_WipesTheKeysAndKeepsNone()
+    {
+        _ = this.manifestService
+            .DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>())
+            .Returns(call =>
+            {
+                this.manifestKey = call.ArgAt<IEncryptionKey>(1);
+                return null;
+            });
+        using OperationScope scope = new();
+
+        var (backup, error) = await this.OpenAsync(scope);
+
+        Assert.Multiple(
+            () => Assert.Null(backup),
+            () => Assert.Equal(WrongPasswordCode, error?.Code),
+            () => Assert.Null(scope.FindKeys(Preamble, Password)),
+            this.AssertKeysWiped
+        );
+    }
+
+    [Fact]
+    internal async Task Open_DecryptionThrowsWithKeysTheScopeKeeps_LeavesTheKeysToTheScope()
+    {
+        _ = this.ScriptDecryptableManifest();
+        using OperationScope scope = new();
+        var (opened, _) = await this.OpenAsync(scope);
+        opened!.Dispose();
+        _ = this.manifestService
+            .DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>())
+            .Returns(_ => throw new CryptographicException("injected failure"));
+
+        _ = await Assert.ThrowsAsync<CryptographicException>(() => this.OpenAsync(scope));
+
+        Assert.Multiple(
+            () => Assert.All(this.encryption.Expansions, static e => Assert.False(e.Key.IsDisposed)),
+            () => Assert.Same(opened.Keys, scope.FindKeys(Preamble, Password))
+        );
+    }
+
+    /// <summary>
+    /// Scripts the manifest service to decrypt a manifest under any key.
+    /// </summary>
+    /// <returns>The manifest it decrypts.</returns>
+    private ChunkManifestData ScriptDecryptableManifest()
+    {
+        ChunkManifestData manifest = new(
+            new ManifestHeader(
+                EncryptionAlgorithm.Aegis256,
+                KeyDerivationAlgorithm.Argon2id,
+                KeyDerivationPolicy.GetDefault(KeyDerivationAlgorithm.Argon2id),
+                CompressionMode.None
+            ),
+            Preamble.MasterSalt,
+            []
+        );
+        _ = this.manifestService.DecryptChunkManifest(Preamble, Arg.Any<IEncryptionKey>()).Returns(manifest);
+        return manifest;
     }
 
     /// <summary>
@@ -168,8 +253,9 @@ public sealed class BackupOpenerTests
     /// <summary>
     /// Opens the backup folder with the scripted manifest service.
     /// </summary>
+    /// <param name="scope">The scope of the operation, or <see langword="null"/>.</param>
     /// <returns>The opened backup, or the error explaining why it could not be opened.</returns>
-    private Task<(OpenedBackup? Backup, LocalizableMessage? Error)> OpenAsync()
+    private Task<(OpenedBackup? Backup, LocalizableMessage? Error)> OpenAsync(OperationScope? scope = null)
     {
         BackupOpener opener = new(
             this.manifestService,
@@ -185,6 +271,7 @@ public sealed class BackupOpenerTests
             Password,
             MessageCode.ManifestRequiredForDecryption,
             WrongPasswordCode,
+            scope,
             CancellationToken.None
         );
     }

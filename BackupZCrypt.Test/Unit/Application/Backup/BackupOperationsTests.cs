@@ -106,6 +106,16 @@ public sealed class BackupOperationsTests
     private readonly RecordingProgress<BackupStatus> progress = new();
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="BackupOperationsTests"/> class, binding the
+    /// substituted engine to itself for every scope, so the stubs a test sets on it answer the calls
+    /// the operations make through the scope of each call.
+    /// </summary>
+    public BackupOperationsTests()
+    {
+        _ = this.chunkedBackupService.WithScope(Arg.Any<OperationScope>()).Returns(this.chunkedBackupService);
+    }
+
+    /// <summary>
     /// Creates the operations wired to the substituted dependencies.
     /// </summary>
     /// <returns>The system under test.</returns>

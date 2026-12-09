@@ -15,9 +15,11 @@ namespace BackupZCrypt.Application.Manifest;
 /// </summary>
 /// <param name="fileOperationsService">The service used to read and write manifest files.</param>
 /// <param name="encryptionStrategies">The registered encryption strategies, looked up by algorithm.</param>
+/// <param name="compressionStrategy">The compressor the manifest document is compressed with.</param>
 internal sealed class ManifestService(
     IFileOperationsService fileOperationsService,
-    IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies
+    IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy> encryptionStrategies,
+    ICompressionStrategy compressionStrategy
 ) : IManifestService
 {
     /// <summary>
@@ -190,7 +192,7 @@ internal sealed class ManifestService(
             return null;
         }
 
-        return ManifestCodec.Decrypt(preamble, encryptionKey, encryption);
+        return ManifestCodec.Decrypt(preamble, encryptionKey, encryption, compressionStrategy);
     }
 
     /// <summary>
@@ -240,7 +242,8 @@ internal sealed class ManifestService(
             manifestFile = ManifestCodec.Encrypt(
                 manifestData,
                 encryptionKey,
-                encryptionStrategies.Resolve(algorithm)
+                encryptionStrategies.Resolve(algorithm),
+                compressionStrategy
             );
 
             var manifestPath = Path.Join(destinationRoot, BackupConstants.ManifestFileName);

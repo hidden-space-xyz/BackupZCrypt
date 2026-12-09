@@ -1,5 +1,5 @@
+using System.Buffers;
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 using BackupZCrypt.Application.Algorithms;
@@ -41,8 +41,8 @@ internal sealed class ChunkStore(
     /// <remarks>
     /// <para>
     /// The file is read in order, while its chunks are hashed, compressed, encrypted, and appended
-    /// concurrently, each holding one of the run's chunk slots until it is in a pack. A large file
-    /// therefore uses every processor instead of one, and the number of chunk buffers alive at once
+    /// concurrently, each holding room for its size in the run's chunk budget until it is in a pack.
+    /// A large file therefore uses every processor instead of one, and the chunk memory alive at once
     /// stays bounded however many files are processed in parallel.
     /// </para>
     /// <para>
@@ -57,7 +57,7 @@ internal sealed class ChunkStore(
     /// <param name="relativePath">The file's path relative to the backup root, as recorded in the manifest.</param>
     /// <param name="metadata">The file's metadata, read before its content and recorded in the entry.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and pack writer.</param>
+    /// <param name="context">The run's chunk budget and pack writer.</param>
     /// <param name="tracker">The progress tracker that is told about every chunk read.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The manifest entry describing the file and its ordered chunk references.</returns>
@@ -83,29 +83,31 @@ internal sealed class ChunkStore(
             );
 
             await foreach (
-                var chunkData in chunkingStrategy
+                var chunk in chunkingStrategy
                     .ChunkAsync(fileStream, cancellationToken)
                     .ConfigureAwait(false)
             )
             {
+                var chunkLength = chunk.Memory.Length;
+
                 try
                 {
-                    await context.ChunkSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    await context.Chunks.AcquireAsync(chunkLength, cancellationToken).ConfigureAwait(false);
                 }
                 catch
                 {
-                    ZeroChunk(chunkData, null);
+                    chunk.Dispose();
                     throw;
                 }
 
                 pending.Add(
                     Task.Run(
-                        () => StoreChunkAsync(chunkData, compression, target, context, cancellationToken),
+                        () => StoreChunkAsync(chunk, compression, target, context, cancellationToken),
                         CancellationToken.None
                     )
                 );
 
-                tracker.AddBytes(chunkData.Length);
+                tracker.AddBytes(chunkLength);
             }
 
             List<ChunkManifestChunkRef> chunkRefs = new(pending.Count);
@@ -132,27 +134,29 @@ internal sealed class ChunkStore(
 
     /// <summary>
     /// Hashes one chunk and stores it, or joins the store already under way for identical content,
-    /// then releases the chunk's slot and wipes its plaintext once the chunk is in a pack.
+    /// then gives back the chunk's room in the budget and wipes its plaintext once the chunk is in a
+    /// pack.
     /// </summary>
     /// <remarks>
     /// The chunk hash is computed here, on a pool thread, rather than by the reader, so a large file
     /// is read and chunked at the speed of the chunker alone while hashing, compression, and
     /// encryption of its chunks run in parallel.
     /// </remarks>
-    /// <param name="chunkData">The plaintext bytes of the chunk, owned by this call.</param>
+    /// <param name="chunk">The plaintext of the chunk, owned by this call, which disposes of it.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted, should it be stored.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
-    /// <param name="context">The run's chunk slots and pack writer.</param>
+    /// <param name="context">The run's chunk budget and pack writer.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The chunk's reference, with the location of its stored bytes.</returns>
     private static async Task<ChunkManifestChunkRef> StoreChunkAsync(
-        ReadOnlyMemory<byte> chunkData,
+        IMemoryOwner<byte> chunk,
         ChunkCompression compression,
         ChunkTarget target,
         ChunkWriteContext context,
         CancellationToken cancellationToken
     )
     {
+        var chunkData = chunk.Memory;
         byte[]? chunkHash = null;
 
         try
@@ -184,8 +188,13 @@ internal sealed class ChunkStore(
         }
         finally
         {
-            ZeroChunk(chunkData, chunkHash);
-            _ = context.ChunkSlots.Release();
+            if (chunkHash is not null)
+            {
+                CryptographicOperations.ZeroMemory(chunkHash);
+            }
+
+            chunk.Dispose();
+            context.Chunks.Release(chunkData.Length);
         }
     }
 
@@ -211,31 +220,12 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Wipes a chunk's plaintext and, when it was computed, its content hash.
-    /// </summary>
-    /// <param name="chunkData">The chunk's plaintext.</param>
-    /// <param name="chunkHash">The chunk's content hash, or <see langword="null"/>.</param>
-    private static void ZeroChunk(ReadOnlyMemory<byte> chunkData, byte[]? chunkHash)
-    {
-        if (chunkHash is not null)
-        {
-            CryptographicOperations.ZeroMemory(chunkHash);
-        }
-
-        if (MemoryMarshal.TryGetArray(chunkData, out var chunkSegment))
-        {
-            CryptographicOperations.ZeroMemory(
-                chunkSegment.Array!.AsSpan(chunkSegment.Offset, chunkSegment.Count)
-            );
-        }
-    }
-
-    /// <summary>
     /// Seals a chunk and appends the stored bytes to the run's open pack.
     /// </summary>
     /// <remarks>
-    /// The stored bytes are zeroed once they are copied into the pack; the plaintext and the chunk
-    /// hash are owned by the caller.
+    /// The chunk is sealed into a pooled buffer that is wiped once it is copied into the pack; the
+    /// plaintext and the chunk hash are owned by the caller and are only read before the first
+    /// asynchronous wait, while sealing.
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk.</param>
@@ -255,13 +245,11 @@ internal sealed class ChunkStore(
         CancellationToken cancellationToken
     )
     {
-        var (storedChunk, compressed) = await sealer
-            .SealAsync(chunkData, chunkHash, compression, cancellationToken)
-            .ConfigureAwait(false);
+        var (storedChunk, compressed) = sealer.Seal(chunkData.Span, chunkHash, compression);
 
-        try
+        using (storedChunk)
         {
-            var (pack, offset) = await packs.AppendAsync(storedChunk, cancellationToken).ConfigureAwait(false);
+            var (pack, offset) = await packs.AppendAsync(storedChunk.Memory, cancellationToken).ConfigureAwait(false);
 
             return new ChunkManifestChunkRef(
                 chunkHashB64,
@@ -271,10 +259,6 @@ internal sealed class ChunkStore(
                 storedChunk.Length,
                 compressed
             );
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(storedChunk);
         }
     }
 
@@ -480,54 +464,66 @@ internal sealed class ChunkStore(
         CancellationToken cancellationToken
     )
     {
-        List<(ChunkManifestChunkRef Chunk, byte[] StoredChunk)> resealed = new(pack.Chunks.Count);
+        List<(ChunkManifestChunkRef Chunk, PooledBuffer StoredChunk)> resealed = new(pack.Chunks.Count);
 
         try
         {
-            var packFile = await fileOperationsService
-                .ReadAllBytesBoundedAsync(
-                    BackupLayout.PackFilePath(target.ChunksDir, pack.Name),
-                    BackupConstants.MaximumPackSize,
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-
-            foreach (var chunk in pack.Chunks)
+            try
             {
-                if ((long)chunk.Offset + chunk.Length > packFile.Length)
-                {
-                    return false;
-                }
+                var packFile = await fileOperationsService
+                    .ReadAllBytesBoundedAsync(
+                        BackupLayout.PackFilePath(target.ChunksDir, pack.Name),
+                        BackupConstants.MaximumPackSize,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
 
-                var chunkHash = ManifestEntries.DecodeBase64FixedLength(
-                    chunk.Hash,
-                    SHA256.HashSizeInBytes,
-                    "Invalid chunk hash."
-                );
+                foreach (var chunk in pack.Chunks)
+                {
+                    if ((long)chunk.Offset + chunk.Length > packFile.Length)
+                    {
+                        return false;
+                    }
 
-                try
-                {
-                    resealed.Add((chunk, target.Cipher.Sealer.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(chunkHash);
+                    var chunkHash = ManifestEntries.DecodeBase64FixedLength(
+                        chunk.Hash,
+                        SHA256.HashSizeInBytes,
+                        "Invalid chunk hash."
+                    );
+
+                    try
+                    {
+                        resealed.Add((chunk, target.Cipher.Sealer.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(chunkHash);
+                    }
                 }
             }
-        }
-        catch (Exception exception)
-            when (exception is CryptographicException || FileFailures.IsConfinedToOneFile(exception))
-        {
-            return false;
-        }
+            catch (Exception exception)
+                when (exception is CryptographicException || FileFailures.IsConfinedToOneFile(exception))
+            {
+                return false;
+            }
 
-        foreach (var (chunk, storedChunk) in resealed)
-        {
-            var (packName, offset) = await packs.AppendAsync(storedChunk, cancellationToken).ConfigureAwait(false);
-            moved[chunk.Hash] = chunk with { Pack = packName, Offset = offset };
-        }
+            foreach (var (chunk, storedChunk) in resealed)
+            {
+                var (packName, offset) = await packs
+                    .AppendAsync(storedChunk.Memory, cancellationToken)
+                    .ConfigureAwait(false);
+                moved[chunk.Hash] = chunk with { Pack = packName, Offset = offset };
+            }
 
-        return true;
+            return true;
+        }
+        finally
+        {
+            foreach (var (_, storedChunk) in resealed)
+            {
+                storedChunk.Dispose();
+            }
+        }
     }
 
     /// <summary>
@@ -793,7 +789,7 @@ internal sealed class ChunkStore(
         public long DeadBytes =>
             Math.Max(
                 this.FileSize
-                    - PackPadding.GetPaddedLength((int)Math.Min(this.LiveBytes, BackupConstants.MaximumPackSize)),
+                    - LengthPadding.GetPaddedLength((int)Math.Min(this.LiveBytes, BackupConstants.MaximumPackSize)),
                 0
             );
     }

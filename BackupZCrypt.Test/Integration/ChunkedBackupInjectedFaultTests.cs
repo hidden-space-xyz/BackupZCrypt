@@ -240,13 +240,8 @@ public sealed class ChunkedBackupInjectedFaultTests
         _ = source.WriteText("a.txt", "a revision the update never gets to read");
         var archiveBefore = Snapshot(archive.Path);
 
-        var reads = 0;
-        InterceptedMetadataService metadata = new(
-            onRead: (_, found) =>
-                Interlocked.Increment(ref reads) > 1 ? throw new InvalidOperationException("injected engine fault") : found
-        );
         await using var provider = TestHost.CreateProvider(services =>
-            services.AddSingleton<IFileMetadataService>(metadata)
+            services.AddSingleton<IChunkingStrategy>(new FaultingChunkingStrategy(new InvalidOperationException("injected engine fault")))
         );
         var service = provider.GetRequiredService<IChunkedBackupService>();
 
@@ -332,7 +327,7 @@ public sealed class ChunkedBackupInjectedFaultTests
         var locked = source.Combine("locked");
         InterceptedScanService scan = new(found => found with
         {
-            Files = [.. found.Files.Where(f => !IsBelow(locked, f))],
+            Files = [.. found.Files.Where(f => !IsBelow(locked, f.FullPath))],
             EmptyDirectories = [.. found.EmptyDirectories.Where(d => !IsBelow(locked, d))],
             InaccessibleDirectories = [new InaccessibleDirectory(locked, new UnauthorizedAccessException("denied"))],
         });
@@ -734,7 +729,7 @@ public sealed class ChunkedBackupInjectedFaultTests
     }
 
     [Fact]
-    internal async Task PreviewUpdate_FileWhoseMetadataCannotBeRead_IsLeftOutOfTheBytesToProcess()
+    internal async Task PreviewUpdate_FilesWhoseMetadataCannotBeRead_AreMeasuredFromTheDirectoryListing()
     {
         using var source = new TempDir();
         using var archive = new TempDir();
@@ -748,11 +743,10 @@ public sealed class ChunkedBackupInjectedFaultTests
         }
 
         var readable = source.WriteText("readable.txt", "revised and measurable");
-        _ = source.WriteText("unreadable.txt", "revised but never measured");
+        var unreadable = source.WriteText("unreadable.txt", "revised and measured from the listing");
 
         InterceptedMetadataService metadata = new(
-            onRead: static (path, found) =>
-                Path.GetFileName(path) is "unreadable.txt" ? throw new UnauthorizedAccessException("denied") : found
+            onRead: static (_, _) => throw new UnauthorizedAccessException("denied")
         );
         await using var provider = TestHost.CreateProvider(services =>
             services.AddSingleton<IFileMetadataService>(metadata)
@@ -769,7 +763,7 @@ public sealed class ChunkedBackupInjectedFaultTests
         Assert.Multiple(
             () => Assert.True(preview.IsSuccess),
             () => Assert.Equal(2, preview.Value.MatchedFiles),
-            () => Assert.Equal(new FileInfo(readable).Length, preview.Value.BytesToProcess)
+            () => Assert.Equal(new FileInfo(readable).Length + new FileInfo(unreadable).Length, preview.Value.BytesToProcess)
         );
     }
 
@@ -787,11 +781,14 @@ public sealed class ChunkedBackupInjectedFaultTests
             await CreateBackupAsync(plain.GetRequiredService<IChunkedBackupService>(), source.Path, archive.Path);
         }
 
-        InterceptedMetadataService metadata = new(
-            onRead: static (_, found) => found with { Size = long.MaxValue - 2 }
+        InterceptedScanService scan = new(
+            static found => found with
+            {
+                Files = [.. found.Files.Select(static file => file with { Length = long.MaxValue - 2 })],
+            }
         );
         await using var provider = TestHost.CreateProvider(services =>
-            services.AddSingleton<IFileMetadataService>(metadata)
+            services.AddSingleton<IDirectoryScanService>(scan)
         );
         var service = provider.GetRequiredService<IChunkedBackupService>();
 
@@ -950,6 +947,31 @@ public sealed class ChunkedBackupInjectedFaultTests
         {
             onApply?.Invoke(filePath);
             this.inner.ApplyFileMetadata(filePath, lastWriteTimeUtc, isReadOnly, isHidden, unixMode);
+        }
+    }
+
+    /// <summary>
+    /// A chunker whose every enumeration fails with a given exception, standing in for a fault the
+    /// engine did not anticipate while reading a file.
+    /// </summary>
+    /// <param name="fault">The exception every enumeration throws.</param>
+    private sealed class FaultingChunkingStrategy(Exception fault) : IChunkingStrategy
+    {
+        /// <inheritdoc/>
+        public async IAsyncEnumerable<System.Buffers.IMemoryOwner<byte>> ChunkAsync(
+            Stream source,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default
+        )
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (fault is not null)
+            {
+                throw fault;
+            }
+
+            yield break;
         }
     }
 

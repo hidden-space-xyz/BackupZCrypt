@@ -11,13 +11,23 @@ namespace BackupZCrypt.Domain.Archive;
 /// header (the <c>BZC</c> signature, the format version, the cipher byte, the key derivation byte,
 /// the key derivation memory and iteration costs as two little-endian 32-bit integers, and the
 /// 16-byte master salt) that also serves as the AEAD associated data, followed by the nonce of the
-/// cipher the header names and the AEAD-encrypted JSON document.
+/// cipher the header names and the AEAD-encrypted payload.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The payload is the JSON document compressed into a single Zstandard frame, behind two
+/// little-endian 32-bit integers that give the length of the document and of the frame, and padded
+/// with zero bytes to the length <see cref="LengthPadding"/> gives. Compression shrinks the document
+/// several times, since its property names, pack names, and timestamps repeat throughout, and the
+/// padding, being encrypted with the document, keeps the size of the file from telling more than
+/// roughly how much it lists, whatever the document compressed to.
+/// </para>
+/// <para>
 /// This byte layout is the archive format, so it lives in one place, free of file-system access,
 /// and is pinned by the committed format fixtures. The format version speaks for the whole archive,
 /// the stored chunk layout included: a manifest that does not open with the signature and
 /// <see cref="FormatVersion"/> belongs to an archive this version does not read.
+/// </para>
 /// </remarks>
 public static class ManifestCodec
 {
@@ -40,6 +50,13 @@ public static class ManifestCodec
     /// salt.
     /// </summary>
     public const int PreambleHeaderSize = IdentificationSize + EncryptionConstants.SaltSize;
+
+    /// <summary>
+    /// The size in bytes of the lengths that open the decrypted payload: the length of the JSON
+    /// document and the length of the compressed frame that holds it, as little-endian 32-bit
+    /// integers.
+    /// </summary>
+    public const int PayloadHeaderSize = 2 * sizeof(int);
 
     /// <summary>
     /// The serializer settings of the manifest document. A member the document requires that is
@@ -119,7 +136,7 @@ public static class ManifestCodec
 
     /// <summary>
     /// Gets the length of the shortest manifest a cipher can produce: the preamble header followed by
-    /// the cipher's nonce and authentication tag.
+    /// the cipher's nonce, the lengths that open the payload, and the authentication tag.
     /// </summary>
     /// <param name="algorithm">The cipher the manifest is encrypted with.</param>
     /// <returns>The minimum manifest length in bytes.</returns>
@@ -128,6 +145,7 @@ public static class ManifestCodec
     {
         return PreambleHeaderSize
             + EncryptionConstants.GetNonceSize(algorithm)
+            + PayloadHeaderSize
             + EncryptionConstants.GetTagSize(algorithm);
     }
 
@@ -175,26 +193,35 @@ public static class ManifestCodec
     }
 
     /// <summary>
-    /// Decrypts a manifest payload and combines the document with the algorithms, key derivation cost
-    /// parameters, and master salt of the preamble, which the ciphertext authenticates as associated
-    /// data.
+    /// Decrypts a manifest payload, decompresses the document it holds, and combines the document
+    /// with the algorithms, key derivation cost parameters, and master salt of the preamble, which the
+    /// ciphertext authenticates as associated data.
     /// </summary>
+    /// <remarks>
+    /// The payload is authenticated before anything in it is read, and the document is decompressed
+    /// into exactly the length the payload declares for it, so a frame that would expand further is
+    /// refused rather than read to its end.
+    /// </remarks>
     /// <param name="preamble">The manifest preamble.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
     /// <param name="encryption">The strategy implementing <see cref="ManifestPreamble.Algorithm"/>.</param>
+    /// <param name="compression">The compressor the document was compressed with.</param>
     /// <returns>The decrypted manifest data, or <see langword="null"/> if decryption or validation failed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ChunkManifestData? Decrypt(
         ManifestPreamble preamble,
         IEncryptionKey encryptionKey,
-        IEncryptionAlgorithmStrategy encryption
+        IEncryptionAlgorithmStrategy encryption,
+        ICompressionStrategy compression
     )
     {
         ArgumentNullException.ThrowIfNull(preamble);
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(compression);
 
-        byte[]? plaintext = null;
+        byte[]? payload = null;
+        byte[]? documentBytes = null;
 
         try
         {
@@ -206,10 +233,12 @@ public static class ManifestCodec
                 return null;
             }
 
+            var tagSize = EncryptionConstants.GetTagSize(preamble.Algorithm);
+
             if (
                 preamble.MasterSalt.Length != EncryptionConstants.SaltSize
                 || preamble.Nonce.Length != EncryptionConstants.GetNonceSize(preamble.Algorithm)
-                || preamble.EncryptedPayload.Length is 0
+                || preamble.EncryptedPayload.Length < tagSize + PayloadHeaderSize
             )
             {
                 return null;
@@ -222,15 +251,24 @@ public static class ManifestCodec
                 preamble.MasterSalt
             );
 
-            plaintext = encryption.DecryptChunk(
+            payload = new byte[preamble.EncryptedPayload.Length - tagSize];
+            encryption.DecryptChunk(
                 preamble.EncryptedPayload,
                 encryptionKey,
                 preamble.Nonce,
-                associatedData
+                associatedData,
+                payload
             );
 
+            documentBytes = DecompressDocument(payload, compression);
+
+            if (documentBytes is null)
+            {
+                return null;
+            }
+
             var document = JsonSerializer.Deserialize<ChunkManifestDocument>(
-                plaintext,
+                documentBytes,
                 DocumentSerializerOptions
             );
 
@@ -244,21 +282,26 @@ public static class ManifestCodec
         }
         finally
         {
-            if (plaintext is not null)
+            if (payload is not null)
             {
-                CryptographicOperations.ZeroMemory(plaintext);
+                CryptographicOperations.ZeroMemory(payload);
+            }
+
+            if (documentBytes is not null)
+            {
+                CryptographicOperations.ZeroMemory(documentBytes);
             }
         }
     }
 
     /// <summary>
-    /// Serializes and encrypts a manifest, prefixing it with the preamble header and a freshly
-    /// generated nonce.
+    /// Serializes, compresses, pads, and encrypts a manifest, prefixing it with the preamble header
+    /// and a freshly generated nonce.
     /// </summary>
     /// <remarks>
-    /// The document is encrypted straight into the returned file, and its serialized form is zeroed
-    /// before returning; the returned file is owned by the caller, who should zero it once it has
-    /// been written.
+    /// The payload is encrypted straight into the returned file, and the serialized document and every
+    /// intermediate copy of it are zeroed before returning; the returned file is owned by the caller,
+    /// who should zero it once it has been written.
     /// </remarks>
     /// <param name="manifestData">
     /// The manifest contents to serialize and encrypt, whose header names the cipher and the key
@@ -266,6 +309,7 @@ public static class ManifestCodec
     /// </param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
     /// <param name="encryption">The strategy implementing the cipher the manifest header names.</param>
+    /// <param name="compression">The compressor the document is compressed with.</param>
     /// <returns>The complete manifest file.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The master salt is not exactly 16 bytes long.</exception>
@@ -276,15 +320,18 @@ public static class ManifestCodec
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         IEncryptionKey encryptionKey,
-        IEncryptionAlgorithmStrategy encryption
+        IEncryptionAlgorithmStrategy encryption,
+        ICompressionStrategy compression
     )
     {
         ArgumentNullException.ThrowIfNull(manifestData);
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(compression);
 
         var algorithm = manifestData.Header.EncryptionAlgorithm;
         byte[]? manifestBytes = null;
+        byte[]? payload = null;
 
         try
         {
@@ -309,17 +356,19 @@ public static class ManifestCodec
                 manifestData.MasterSalt
             );
 
+            payload = BuildPayload(manifestBytes, compression);
+
             var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
             var payloadOffset = PreambleHeaderSize + nonceSize;
             var manifestFile = new byte[
-                checked(payloadOffset + manifestBytes.Length + EncryptionConstants.GetTagSize(algorithm))
+                checked(payloadOffset + payload.Length + EncryptionConstants.GetTagSize(algorithm))
             ];
             var nonce = manifestFile.AsSpan(PreambleHeaderSize, nonceSize);
 
             preambleHeader.CopyTo(manifestFile, 0);
             RandomNumberGenerator.Fill(nonce);
             encryption.EncryptChunk(
-                manifestBytes,
+                payload,
                 encryptionKey,
                 nonce,
                 preambleHeader,
@@ -334,7 +383,85 @@ public static class ManifestCodec
             {
                 CryptographicOperations.ZeroMemory(manifestBytes);
             }
+
+            if (payload is not null)
+            {
+                CryptographicOperations.ZeroMemory(payload);
+            }
         }
+    }
+
+    /// <summary>
+    /// Builds the payload a manifest encrypts: the lengths of the document and of its compressed
+    /// frame, the frame, and zero bytes up to the padded length.
+    /// </summary>
+    /// <param name="document">The serialized document.</param>
+    /// <param name="compression">The compressor the document is compressed with.</param>
+    /// <returns>The payload, which the caller owns and must zero.</returns>
+    private static byte[] BuildPayload(byte[] document, ICompressionStrategy compression)
+    {
+        var frame = new byte[compression.GetMaximumCompressedLength(document.Length)];
+
+        try
+        {
+            var frameLength = compression.Compress(document, frame);
+            var payload = new byte[LengthPadding.GetPaddedLength(checked(PayloadHeaderSize + frameLength))];
+
+            BinaryPrimitives.WriteInt32LittleEndian(payload, document.Length);
+            BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(sizeof(int)), frameLength);
+            frame.AsSpan(0, frameLength).CopyTo(payload.AsSpan(PayloadHeaderSize));
+
+            return payload;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(frame);
+        }
+    }
+
+    /// <summary>
+    /// Reads the lengths at the start of a decrypted payload and decompresses the document into
+    /// exactly the length declared for it.
+    /// </summary>
+    /// <param name="payload">The decrypted payload.</param>
+    /// <param name="compression">The compressor the document was compressed with.</param>
+    /// <returns>
+    /// The serialized document, which the caller owns and must zero, or <see langword="null"/> when
+    /// the lengths are impossible or the frame does not decompress to the declared length.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The frame is not valid compressed data or expands past the declared length.</exception>
+    private static byte[]? DecompressDocument(ReadOnlySpan<byte> payload, ICompressionStrategy compression)
+    {
+        var documentLength = BinaryPrimitives.ReadInt32LittleEndian(payload);
+        var frameLength = BinaryPrimitives.ReadInt32LittleEndian(payload[sizeof(int)..]);
+
+        if (
+            documentLength <= 0
+            || documentLength > Array.MaxLength
+            || frameLength <= 0
+            || frameLength > payload.Length - PayloadHeaderSize
+        )
+        {
+            return null;
+        }
+
+        var document = new byte[documentLength];
+
+        try
+        {
+            if (compression.Decompress(payload.Slice(PayloadHeaderSize, frameLength), document) == documentLength)
+            {
+                return document;
+            }
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(document);
+            throw;
+        }
+
+        CryptographicOperations.ZeroMemory(document);
+        return null;
     }
 
     /// <summary>
