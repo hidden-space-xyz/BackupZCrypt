@@ -166,13 +166,13 @@ public sealed class OnDiskFormatTests
                     "The manifest is too short to hold a preamble, a nonce, a payload, and a tag."
                 ),
             () => Assert.Equal("BZC"u8.ToArray(), raw[..3]),
-            () => Assert.Equal(4, raw[3]),
+            () => Assert.Equal(1, raw[3]),
             () => Assert.Equal((byte)fixture.Encryption, raw[4]),
             () => Assert.Equal((byte)fixture.KeyDerivation, raw[5]),
             () => Assert.Equal(Convert.FromHexString("00000400"), raw[6..10]),
             () => Assert.Equal(Convert.FromHexString("04000000"), raw[10..14]),
             () => Assert.Equal(Convert.FromHexString("01000000"), raw[14..18]),
-            () => Assert.Equal(4, ManifestCodec.FormatVersion),
+            () => Assert.Equal(1, ManifestCodec.FormatVersion),
             () => Assert.Equal(18, ManifestCodec.IdentificationSize),
             () => Assert.Equal(34, ManifestCodec.PreambleHeaderSize)
         );
@@ -212,7 +212,10 @@ public sealed class OnDiskFormatTests
         string[] expectedCompressed = fixture.Compression switch
         {
             CompressionMode.Full => [.. OnDiskFormatFixtures.SourceTree.Select(static file => file.RelativePath)],
-            CompressionMode.Selective => ["repetitive.log"],
+            CompressionMode.Selective =>
+                [.. OnDiskFormatFixtures.SourceTree
+                    .Select(static file => file.RelativePath)
+                    .Where(static path => path != "photo.jpg")],
             _ => [],
         };
 
@@ -264,23 +267,23 @@ public sealed class OnDiskFormatTests
     [Theory]
     [InlineData(
         EncryptionAlgorithm.Aegis256,
-        "BackupZCrypt/v3/aegis-256/chunk-encryption",
+        "BackupZCrypt/v1/aegis-256/chunk-encryption",
         OnDiskFormatFixtures.GoldenAegis256ChunkEncryptionKeyHex
     )]
     [InlineData(
         EncryptionAlgorithm.Aegis256,
-        "BackupZCrypt/v3/aegis-256/manifest-encryption",
-        "dac1f0ed16bd2e57535394e2dd12f465a59326c78f7930e78c6bbdb156657455"
+        "BackupZCrypt/v1/aegis-256/manifest-encryption",
+        "e8b5e24b04887bbf75bd0d41a87545f37f94672fc2e735a45d8b80aa2806321a"
     )]
     [InlineData(
         EncryptionAlgorithm.XChaCha20Poly1305,
-        "BackupZCrypt/v3/xchacha20-poly1305/chunk-encryption",
+        "BackupZCrypt/v1/xchacha20-poly1305/chunk-encryption",
         OnDiskFormatFixtures.GoldenXChaCha20Poly1305ChunkEncryptionKeyHex
     )]
     [InlineData(
         EncryptionAlgorithm.XChaCha20Poly1305,
-        "BackupZCrypt/v3/xchacha20-poly1305/manifest-encryption",
-        "47e78f684f22ad5d7af2fc05d18b8fc3ec76652fd2996b0997ada5a7e7e5cc27"
+        "BackupZCrypt/v1/xchacha20-poly1305/manifest-encryption",
+        "9f230191f8b9fa973f609cf83772abb969afbb131a5b20c114e1c83d83fdbb82"
     )]
     internal void ExpandSubKey_FromThePinnedArgon2idMasterKey_ReturnsThePinnedSubKey(
         EncryptionAlgorithm algorithm,

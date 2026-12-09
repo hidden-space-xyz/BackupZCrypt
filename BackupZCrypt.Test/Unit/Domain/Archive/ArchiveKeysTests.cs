@@ -40,7 +40,7 @@ public sealed class ArchiveKeysTests
         var masterKey = RecordingKeyDerivationStrategy.KeyFor("password", EncryptionConstants.KeySize / 8);
         Assert.Multiple(
             () => Assert.Equal(
-                [$"BackupZCrypt/v3/{cipherLabel}/chunk-encryption", $"BackupZCrypt/v3/{cipherLabel}/manifest-encryption"],
+                [$"BackupZCrypt/v1/{cipherLabel}/chunk-encryption", $"BackupZCrypt/v1/{cipherLabel}/manifest-encryption"],
                 encryption.Expansions.Select(static e => e.Context)
             ),
             () => Assert.All(encryption.Expansions, e => Assert.Equal(masterKey, e.MasterKey)),

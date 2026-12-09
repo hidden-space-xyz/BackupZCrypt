@@ -36,10 +36,10 @@ public static class OnDiskFormatFixtures
     /// </summary>
     public static readonly (EncryptionAlgorithm Cipher, string Label)[] SubKeyLabels =
     [
-        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v3/aegis-256/chunk-encryption"),
-        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v3/aegis-256/manifest-encryption"),
-        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v3/xchacha20-poly1305/chunk-encryption"),
-        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v3/xchacha20-poly1305/manifest-encryption"),
+        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v1/aegis-256/chunk-encryption"),
+        (EncryptionAlgorithm.Aegis256, "BackupZCrypt/v1/aegis-256/manifest-encryption"),
+        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v1/xchacha20-poly1305/chunk-encryption"),
+        (EncryptionAlgorithm.XChaCha20Poly1305, "BackupZCrypt/v1/xchacha20-poly1305/manifest-encryption"),
     ];
 
     /// <summary>
@@ -75,12 +75,9 @@ public static class OnDiskFormatFixtures
     /// <remarks>
     /// It deliberately contains a nested directory (so entry-path portability is covered) and two
     /// files with identical content (so chunk deduplication is exercised). The full fixture stores
-    /// every chunk as a Zstandard frame. The selective fixture was written when selective compression
-    /// also stored as they were the chunks Zstandard barely shrank, so only the log is compressed in
-    /// it: the other text files are too small to shrink, and the photo is skipped because of its
-    /// extension. That fixture therefore holds compressed and uncompressed chunks side by side and
-    /// keeps archives written under that earlier policy readable; generated again today, it would
-    /// compress every file but the photo.
+    /// every chunk as a Zstandard frame. The selective fixture compresses every file but the photo,
+    /// which is stored as it is because its extension names a format that is already compressed, so
+    /// it holds compressed and uncompressed chunks side by side.
     /// </remarks>
     public static readonly (string RelativePath, string Content)[] SourceTree =
     [
@@ -111,7 +108,7 @@ public static class OnDiskFormatFixtures
     /// which the golden AEGIS-256 stored chunk is sealed under.
     /// </summary>
     public const string GoldenAegis256ChunkEncryptionKeyHex =
-        "c7bd445434f15a220fed85c96d954ab2d46f6af19468ab777e130edf853d9823";
+        "406763c2f1e9d7a17771607a9a4e4bf49cdad5195e209b1a43714e9e93830f3c";
 
     /// <summary>
     /// The XChaCha20-Poly1305 chunk encryption sub-key expanded from
@@ -119,7 +116,7 @@ public static class OnDiskFormatFixtures
     /// sealed under.
     /// </summary>
     public const string GoldenXChaCha20Poly1305ChunkEncryptionKeyHex =
-        "2cce94566e186aef7aad452de16b2bbe5f6a9c83e363cddb0ddf4458d891a0ff";
+        "a121eae908227a8e0002d92bd39fbe7cf2b8e1fe4320cffc39e63710f8565a22";
 
     /// <summary>
     /// The golden chunk as AEGIS-256 stores it: the cipher's <see cref="GoldenChunkNonce"/> followed by
@@ -128,7 +125,7 @@ public static class OnDiskFormatFixtures
     /// nonce sits, how long the nonce and the tag are, and what the associated data is.
     /// </summary>
     public const string GoldenAegis256StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf3983761230e2495ef8d0e64c4697162591d0d4cf71caa9e1d77f7e9fcce5db0e10e523176b5628d7092301f6a495134948956fa06ef438b9ec";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf30deadc1f7951d5ab6603c022aa122eab058ddb082b855af11708a2277562ed20860ae1e52c5dae3e26585fa500fccbf4a34be218a7f853cc9";
 
     /// <summary>
     /// The golden chunk as XChaCha20-Poly1305 stores it under
@@ -136,7 +133,7 @@ public static class OnDiskFormatFixtures
     /// <see cref="GoldenAegis256StoredChunkHex"/>.
     /// </summary>
     public const string GoldenXChaCha20Poly1305StoredChunkHex =
-        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7f410b8590867bb47b2e0882317a85c5f163ba0eddb1f38546a72a254d39b2b139751551307f9b7bb4f";
+        "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7d0b760d2f3eed9998c489a8552e3648c1210a278ff32509855c64061a1d397204b9ac808dbd2e24686";
 
     /// <summary>
     /// Gets the golden chunk encryption sub-key of a cipher.

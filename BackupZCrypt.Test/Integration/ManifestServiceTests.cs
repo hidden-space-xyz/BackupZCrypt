@@ -736,9 +736,9 @@ public sealed class ManifestServiceTests
     }
 
     [Theory]
-    [InlineData("BZX", 4)]
-    [InlineData("BZC", 3)]
-    [InlineData("BZC", 5)]
+    [InlineData("BZX", 1)]
+    [InlineData("BZC", 0)]
+    [InlineData("BZC", 2)]
     internal async Task ReadChunkManifestPreambleAsync_ManifestOfAnotherFormat_ReturnsNull(string signature, int version)
     {
         await using var provider = TestHost.CreateProvider();

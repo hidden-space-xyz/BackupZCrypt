@@ -29,7 +29,7 @@ public sealed class ArchiveKeys : IDisposable
     /// schedule, so no other application or later key schedule that expands the same master key
     /// arrives at the same sub-key.
     /// </summary>
-    private const string SubKeyLabelPrefix = "BackupZCrypt/v3/";
+    private const string SubKeyLabelPrefix = "BackupZCrypt/v1/";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ArchiveKeys"/> class, taking ownership of every key.
@@ -113,7 +113,7 @@ public sealed class ArchiveKeys : IDisposable
     /// <remarks>
     /// Only the expand step is applied because the master key is already a full-length output of a
     /// password-based KDF. The context label names the application, the version of the key schedule,
-    /// the cipher, and the purpose, as in <c>BackupZCrypt/v3/aegis-256/chunk-encryption</c>, which
+    /// the cipher, and the purpose, as in <c>BackupZCrypt/v1/aegis-256/chunk-encryption</c>, which
     /// keeps each sub-key bound to one purpose of one cipher and independent of the others. A sub-key
     /// already expanded is disposed of if a later one fails, so no key survives an error.
     /// </remarks>

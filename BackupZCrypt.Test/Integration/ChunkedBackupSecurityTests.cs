@@ -81,7 +81,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         var rootsDir = Path.Join(restoreArea.Path, "roots");
@@ -200,8 +200,8 @@ public sealed class ChunkedBackupSecurityTests
             Password
         );
 
-        var chunkEncryptionKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/chunk-encryption"u8);
-        var manifestKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8);
+        var chunkEncryptionKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/chunk-encryption"u8);
+        var manifestKeyBytes = ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8);
         using var chunkEncryptionKey = TestKeys.Import(preamble.Algorithm, chunkEncryptionKeyBytes);
         using var manifestKey = TestKeys.Import(preamble.Algorithm, manifestKeyBytes);
         using var masterKeyAsKey = TestKeys.Import(preamble.Algorithm, masterKey);
@@ -363,7 +363,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8));
         var entry = Assert.Single(manifest.Files);
         var chunk = Assert.Single(entry.Chunks);
 
@@ -529,7 +529,7 @@ public sealed class ChunkedBackupSecurityTests
             destination.Path,
             Password
         );
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8));
         var entry = manifest.Files[0];
 
         Assert.Equal(5000L, entry.TotalSize);
@@ -657,7 +657,7 @@ public sealed class ChunkedBackupSecurityTests
             .Resolve(preamble.KeyDerivation)
             .DeriveKey(password, preamble.MasterSalt, preamble.KeyDerivationParameters, masterKey);
 
-        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v3/aegis-256/manifest-encryption"u8));
+        using var manifestKey = TestKeys.Import(preamble.Algorithm, ExpandSubKey(masterKey, "BackupZCrypt/v1/aegis-256/manifest-encryption"u8));
         var manifest =
             manifestService.DecryptChunkManifest(preamble, manifestKey)
             ?? throw new InvalidOperationException("The manifest under test did not decrypt with the derived key.");
