@@ -163,10 +163,10 @@
     <value>Help</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>Quick guide and description of the encryption, key derivation, and compression options.</value>
+    <value>User manual and description of the encryption, key derivation, compression, and breached password options.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
-    <value>Quick guide</value>
+    <value>User manual</value>
   </data>
   <data name="HelpCreateTitle" xml:space="preserve">
     <value>Create a backup</value>
@@ -192,12 +192,6 @@
   <data name="HelpVerifyText" xml:space="preserve">
     <value>Select the backup folder and enter the backup password. Every chunk is checked and the result states whether the backup is complete and intact; no file is restored. Damaged chunks are set aside so that the next update rebuilds them from the source folder.</value>
   </data>
-  <data name="HelpPasswordTitle" xml:space="preserve">
-    <value>Password</value>
-  </data>
-  <data name="HelpPasswordText" xml:space="preserve">
-    <value>The password is the only way to decrypt a backup: if it is lost, the data cannot be recovered. Keep it in a password manager. The meter shows the estimated strength of the password. When a backup is created, Have I Been Pwned is queried to find out whether the password appears in known data breaches, unless the check is turned off in Settings; only the first five characters of the SHA-1 hash of the password are sent.</value>
-  </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configure new backups</value>
   </data>
@@ -209,12 +203,6 @@
   </data>
   <data name="SectionSecurity" xml:space="preserve">
     <value>Security</value>
-  </data>
-  <data name="SectionNewBackups" xml:space="preserve">
-    <value>New backups</value>
-  </data>
-  <data name="NewBackupsNote" xml:space="preserve">
-    <value>The encryption, key derivation, and compression selected here apply to the backups created from now on. Each existing backup keeps the algorithms it was created with, which are detected automatically when it is updated, restored, or verified.</value>
   </data>
   <data name="SourceLabel" xml:space="preserve">
     <value>Source folder</value>
@@ -627,8 +615,11 @@
   <data name="BreachCheckSection" xml:space="preserve">
     <value>Breached passwords</value>
   </data>
+  <data name="BreachCheckSummary" xml:space="preserve">
+    <value>Prevents backups from being created with a password that appears in known data breaches, which are the first passwords an attack tries. Needs an internet connection; turned off, nothing is sent outside the computer.</value>
+  </data>
   <data name="BreachCheckDescription" xml:space="preserve">
-    <value>With the check, Have I Been Pwned is queried before a backup is created to find out whether its password appears in known data breaches, and a breached password is not accepted. Only the first five characters of the SHA-1 hash of the password are sent, never the password itself. If the service does not respond, for example without an internet connection, a prompt asks whether to continue without the check. Without the check, no external service is contacted, which suits computers without an internet connection.</value>
+    <value>Before a backup is created, Have I Been Pwned is queried to find out whether its password appears in known data breaches. The query uses k-anonymity: only the first five characters of the SHA-1 hash of the password are sent, the service returns the hashes that start the same way, and the comparison is made on this computer, so neither the password nor its full hash leaves it. A breached password is not accepted. If the service does not respond, because there is no internet connection or it is unavailable, a prompt asks whether to create the backup without the check. Turning the check off avoids any external query, which suits computers without an internet connection. Updating, restoring, and verifying a backup do not query the service.</value>
   </data>
   <data name="BreachCheckLabel" xml:space="preserve">
     <value>Check the password of new backups against Have I Been Pwned</value>

@@ -202,6 +202,37 @@ public sealed class PageViewsTests
     }
 
     [Fact]
+    internal Task BreachCheck_IsSummarizedInSettingsAndDescribedInFullInHelp()
+    {
+        return HeadlessUi.RunAsync(async () =>
+        {
+            using var services = DesktopShell.CreateServices();
+            var settings = services.GetRequiredService<SettingsViewModel>();
+            await settings.OnNavigatedToAsync();
+            var settingsWindow = HeadlessUi.Show(new SettingsView { DataContext = settings });
+            var helpWindow = HeadlessUi.Show(new AboutView { DataContext = services.GetRequiredService<AboutViewModel>() });
+
+            try
+            {
+                var inSettings = TextsShownIn(settingsWindow);
+                var inHelp = TextsShownIn(helpWindow);
+
+                Assert.Multiple(
+                    () => Assert.Contains(Strings.BreachCheckSummary, inSettings),
+                    () => Assert.DoesNotContain(Strings.BreachCheckDescription, inSettings),
+                    () => Assert.Contains(Strings.BreachCheckSection, inHelp),
+                    () => Assert.Contains(Strings.BreachCheckDescription, inHelp)
+                );
+            }
+            finally
+            {
+                settingsWindow.Close();
+                helpWindow.Close();
+            }
+        });
+    }
+
+    [Fact]
     internal Task CreateBackupView_PasswordField_OffersRevealGenerateAndCopyOnly()
     {
         return HeadlessUi.RunAsync(async () =>

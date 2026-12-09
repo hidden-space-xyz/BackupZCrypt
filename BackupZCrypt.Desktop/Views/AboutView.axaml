@@ -90,16 +90,6 @@
               <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.HelpSettingsTitle}" />
               <TextBlock Grid.Column="1" Grid.Row="1" Classes="body" Text="{x:Static res:Strings.HelpSettingsText}" />
             </Grid>
-
-            <Border Classes="notice warning" Padding="14,12">
-              <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Key}" />
-                <StackPanel Grid.Column="1" Spacing="3">
-                  <TextBlock FontWeight="SemiBold" Text="{x:Static res:Strings.HelpPasswordTitle}" />
-                  <TextBlock Text="{x:Static res:Strings.HelpPasswordText}" />
-                </StackPanel>
-              </Grid>
-            </Border>
           </StackPanel>
         </Grid>
       </Border>
@@ -137,6 +127,13 @@
                           ItemsSource="{Binding CompressionAlgorithms}"
                           ItemTemplate="{StaticResource AlgorithmTemplate}" />
           </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Classes="section">
+        <Grid ColumnDefinitions="176,*">
+          <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
+          <TextBlock Grid.Column="1" Classes="body" Text="{x:Static res:Strings.BreachCheckDescription}" />
         </Grid>
       </Border>
     </StackPanel>

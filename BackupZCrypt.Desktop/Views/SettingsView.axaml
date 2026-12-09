@@ -18,13 +18,6 @@
 
         <Border Classes="section">
           <Grid ColumnDefinitions="176,*">
-            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.SectionNewBackups}" />
-            <TextBlock Grid.Column="1" Classes="body" Text="{x:Static res:Strings.NewBackupsNote}" />
-          </Grid>
-        </Border>
-
-        <Border Classes="section">
-          <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionIntro}" />
@@ -177,7 +170,7 @@
           <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
             <StackPanel Grid.Column="1" Spacing="14">
-              <TextBlock Classes="body" Text="{x:Static res:Strings.BreachCheckDescription}" />
+              <TextBlock Classes="body" Text="{x:Static res:Strings.BreachCheckSummary}" />
               <CheckBox AutomationProperties.Name="{x:Static res:Strings.BreachCheckLabel}"
                         IsChecked="{Binding CheckPasswordBreach}">
                 <TextBlock Classes="label"

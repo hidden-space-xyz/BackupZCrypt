@@ -163,10 +163,10 @@
     <value>Ayuda</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>Guía rápida y descripción de las opciones de cifrado, derivación de clave y compresión.</value>
+    <value>Manual de uso y descripción de las opciones de cifrado, derivación de clave, compresión y contraseñas filtradas.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
-    <value>Guía rápida</value>
+    <value>Manual de uso</value>
   </data>
   <data name="HelpCreateTitle" xml:space="preserve">
     <value>Crear una copia</value>
@@ -192,12 +192,6 @@
   <data name="HelpVerifyText" xml:space="preserve">
     <value>Selecciona la carpeta de la copia e introduce la contraseña de la copia. Se comprueba cada bloque y el resultado indica si la copia está completa e intacta; no se restaura ningún archivo. Los bloques dañados se apartan para que la siguiente actualización los reconstruya a partir de la carpeta de origen.</value>
   </data>
-  <data name="HelpPasswordTitle" xml:space="preserve">
-    <value>Contraseña</value>
-  </data>
-  <data name="HelpPasswordText" xml:space="preserve">
-    <value>La contraseña es la única forma de descifrar una copia: si se pierde, los datos no se pueden recuperar. Guárdala en un gestor de contraseñas. El medidor indica la fortaleza estimada de la contraseña. Al crear una copia se comprueba en Have I Been Pwned si la contraseña aparece en filtraciones de datos conocidas, salvo que la comprobación se desactive en Ajustes; solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña.</value>
-  </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
     <value>Configurar las copias nuevas</value>
   </data>
@@ -209,12 +203,6 @@
   </data>
   <data name="SectionSecurity" xml:space="preserve">
     <value>Seguridad</value>
-  </data>
-  <data name="SectionNewBackups" xml:space="preserve">
-    <value>Copias nuevas</value>
-  </data>
-  <data name="NewBackupsNote" xml:space="preserve">
-    <value>El cifrado, la derivación de clave y la compresión seleccionados aquí se aplican a las copias que se creen a partir de ahora. Cada copia existente conserva los algoritmos con los que se creó, que se detectan automáticamente al actualizarla, restaurarla o verificarla.</value>
   </data>
   <data name="SourceLabel" xml:space="preserve">
     <value>Carpeta de origen</value>
@@ -627,8 +615,11 @@
   <data name="BreachCheckSection" xml:space="preserve">
     <value>Contraseñas filtradas</value>
   </data>
+  <data name="BreachCheckSummary" xml:space="preserve">
+    <value>Impide crear copias con una contraseña que aparece en filtraciones de datos conocidas, que son las primeras que se prueban en un ataque. Necesita conexión a internet; desactivada, no se envía nada fuera del equipo.</value>
+  </data>
   <data name="BreachCheckDescription" xml:space="preserve">
-    <value>Con la comprobación, antes de crear una copia se consulta en Have I Been Pwned si su contraseña aparece en filtraciones de datos conocidas, y una contraseña filtrada no se acepta. Solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña, nunca la contraseña. Si el servicio no responde, por ejemplo por falta de conexión a internet, se pregunta si continuar sin la comprobación. Sin la comprobación no se consulta ningún servicio externo, lo que es adecuado en equipos sin conexión a internet.</value>
+    <value>Antes de crear una copia se consulta en Have I Been Pwned si su contraseña aparece en filtraciones de datos conocidas. La consulta usa k-anonimato: solo se envían los cinco primeros caracteres del hash SHA-1 de la contraseña, el servicio devuelve los hashes que empiezan igual y la comparación se hace en este equipo, de modo que ni la contraseña ni su hash completo salen de él. Una contraseña filtrada no se acepta. Si el servicio no responde, por falta de conexión a internet o porque no está disponible, se pregunta si crear la copia sin la comprobación. Desactivarla evita cualquier consulta externa, lo que es adecuado en equipos sin conexión a internet. Actualizar, restaurar y verificar una copia no consultan el servicio.</value>
   </data>
   <data name="BreachCheckLabel" xml:space="preserve">
     <value>Comprobar la contraseña de las copias nuevas en Have I Been Pwned</value>

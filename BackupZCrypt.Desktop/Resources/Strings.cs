@@ -99,7 +99,7 @@ internal static class Strings
     public static string AboutSubtitle => Get();
 
     /// <summary>
-    /// Gets the quick-guide section heading on the help page.
+    /// Gets the user-manual section heading on the help page.
     /// </summary>
     public static string HelpGuideSection => Get();
 
@@ -144,16 +144,6 @@ internal static class Strings
     public static string HelpVerifyText => Get();
 
     /// <summary>
-    /// Gets the password help title.
-    /// </summary>
-    public static string HelpPasswordTitle => Get();
-
-    /// <summary>
-    /// Gets the password help text.
-    /// </summary>
-    public static string HelpPasswordText => Get();
-
-    /// <summary>
     /// Gets the title of the help entry about choosing the algorithms of new backups.
     /// </summary>
     public static string HelpSettingsTitle => Get();
@@ -172,17 +162,6 @@ internal static class Strings
     /// Gets the security section heading.
     /// </summary>
     public static string SectionSecurity => Get();
-
-    /// <summary>
-    /// Gets the heading of the settings section that says which backups the algorithm choices apply to.
-    /// </summary>
-    public static string SectionNewBackups => Get();
-
-    /// <summary>
-    /// Gets the note explaining that the algorithm choices apply only to new backups, because each
-    /// existing backup keeps the algorithms it was created with.
-    /// </summary>
-    public static string NewBackupsNote => Get();
 
     /// <summary>
     /// Gets the source field label.
@@ -408,7 +387,13 @@ internal static class Strings
     public static string BreachCheckSection => Get();
 
     /// <summary>
-    /// Gets the explanation of what the password breach check does and when to turn it off.
+    /// Gets the short summary of the password breach check shown on the settings page.
+    /// </summary>
+    public static string BreachCheckSummary => Get();
+
+    /// <summary>
+    /// Gets the detailed description of the password breach check shown on the help page: what is sent,
+    /// what happens when the service does not respond, and when to turn the check off.
     /// </summary>
     public static string BreachCheckDescription => Get();
 

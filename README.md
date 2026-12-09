@@ -71,7 +71,7 @@ a key that only your password can produce.**
 </p>
 <p align="center">
   <img width="49%" alt="Settings page with the encryption and key derivation options" src="docs/screenshots/settings.png" />
-  <img width="49%" alt="Help page with the quick guide" src="docs/screenshots/help.png" />
+  <img width="49%" alt="Help page with the user manual" src="docs/screenshots/help.png" />
 </p>
 
 ## 🚀 Usage

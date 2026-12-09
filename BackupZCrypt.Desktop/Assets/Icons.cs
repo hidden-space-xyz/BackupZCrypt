@@ -138,16 +138,6 @@ internal static class Icons
         "M7.4,12.2 L8.8,10.8 L10.8,12.8 L15.2,8.4 L16.6,9.8 L10.8,15.6 Z");
 
     /// <summary>
-    /// Gets the key-derivation icon: a single contour tracing a radius-4.5 bow and a 2.2px shaft that ends in two
-    /// rounded teeth, with a radius-1.8 hole cut out of the bow.
-    /// </summary>
-    public static StreamGeometry Key { get; } = StreamGeometry.Parse(
-        "M11.9,10.9 H20 A1,1 0 0 1 21,11.9 V15.2 A0.8,0.8 0 0 1 20.2,16 H19.6 A0.8,0.8 0 0 1 18.8,15.2 V13.1 " +
-        "H17.6 V14.8 A0.8,0.8 0 0 1 16.8,15.6 H16.2 A0.8,0.8 0 0 1 15.4,14.8 V13.1 H11.9 " +
-        "A4.5,4.5 0 1 1 11.9,10.9 Z " +
-        "M9.3,12 A1.8,1.8 0 1 1 5.7,12 A1.8,1.8 0 1 1 9.3,12 Z");
-
-    /// <summary>
     /// Gets the files icon: a page with rounded corners and a 45-degree cut top-right corner, with two
     /// rounded-capsule text lines of unequal length cut out of it.
     /// </summary>
