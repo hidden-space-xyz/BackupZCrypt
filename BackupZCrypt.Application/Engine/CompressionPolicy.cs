@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 
 using BackupZCrypt.Domain.Algorithms;
+using BackupZCrypt.Domain.Archive;
 
 namespace BackupZCrypt.Application.Engine;
 
@@ -26,26 +27,31 @@ internal static class CompressionPolicy
     /// The extensions of formats whose content is already compressed or encrypted, which
     /// <see cref="CompressionMode.Selective"/> stores without trying to compress.
     /// </summary>
+    /// <remarks>
+    /// The list keeps to formats that are compressed always or almost always and are common in the
+    /// folders people back up: photos and the raw formats of Canon and Nikon cameras, video, music,
+    /// compressed archives, installers and software packages, Office, OpenDocument and iWork
+    /// documents, e-books and comics, web fonts, and encrypted files, the packs and manifest of another
+    /// backup among them. A format that is often stored uncompressed is compressed instead, such as
+    /// PDF, TIFF, WAV, ISO disk images, executables, and the DNG, ARW and RAF raw formats; so is
+    /// <c>.ts</c>, which names both MPEG transport streams and TypeScript sources.
+    /// </remarks>
     private static readonly FrozenSet<string> PrecompressedExtensions = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
         [
-            ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".apng", ".gif", ".webp", ".heic", ".heif",
-            ".avif", ".jxl", ".jp2", ".j2k",
-            ".mp4", ".m4v", ".mkv", ".webm", ".mov", ".avi", ".wmv", ".asf", ".flv", ".f4v", ".mpg",
-            ".mpeg", ".m2ts", ".mts", ".3gp", ".3g2", ".ogv", ".vob", ".rm", ".rmvb",
-            ".mp3", ".aac", ".m4a", ".m4b", ".ogg", ".oga", ".opus", ".flac", ".wma", ".ape", ".wv",
-            ".mka", ".amr",
-            ".zip", ".zipx", ".7z", ".rar", ".gz", ".tgz", ".bz2", ".tbz", ".tbz2", ".xz", ".txz",
-            ".lz", ".lzma", ".tlz", ".lz4", ".zst", ".tzst", ".br", ".cab", ".arj", ".lzh", ".z",
-            ".jar", ".war", ".ear", ".apk", ".aab", ".ipa", ".xpi", ".crx", ".nupkg", ".snupkg",
-            ".whl", ".deb", ".rpm", ".appx", ".appxbundle", ".msix", ".msixbundle", ".vsix", ".dmg",
-            ".wim", ".esd", ".snap", ".squashfs", ".appimage",
-            ".docx", ".docm", ".dotx", ".dotm", ".xlsx", ".xlsm", ".xlsb", ".xltx", ".xltm",
-            ".pptx", ".pptm", ".potx", ".potm", ".ppsx", ".ppsm", ".odt", ".ods", ".odp", ".odg",
-            ".odf", ".ott", ".ots", ".otp", ".epub", ".xps", ".oxps", ".vsdx", ".3mf", ".kmz",
-            ".cbz", ".cbr", ".pages", ".numbers",
+            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp", ".heic", ".heif", ".avif", ".jxl",
+            ".cr2", ".cr3", ".nef",
+            ".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".flv", ".mpg", ".mpeg", ".vob",
+            ".mts", ".m2ts", ".3gp",
+            ".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".opus", ".wma", ".flac", ".ape",
+            ".zip", ".zipx", ".7z", ".rar", ".cab", ".gz", ".tgz", ".bz2", ".tbz2", ".xz", ".txz",
+            ".zst", ".lz4", ".br",
+            ".msi", ".msix", ".msixbundle", ".dmg", ".pkg", ".deb", ".rpm", ".appimage", ".apk",
+            ".ipa", ".jar", ".nupkg", ".whl",
+            ".docx", ".docm", ".xlsx", ".xlsm", ".xlsb", ".pptx", ".pptm", ".ppsx", ".vsdx",
+            ".odt", ".ods", ".odp", ".pages", ".numbers", ".key", ".epub", ".cbz", ".cbr",
             ".woff", ".woff2",
-            ".gpg", ".pgp", ".age", ".kdbx", ".bzc",
+            ".gpg", ".pgp", ".age", ".kdbx", ".hc", BackupConstants.AppFileExtension,
         ]
     );
 
