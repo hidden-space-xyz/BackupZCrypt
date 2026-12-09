@@ -105,7 +105,11 @@ public sealed class SettingsViewModelTests
             () => Assert.Equal(catalog.EncryptionAlgorithms.Count, sut.EncryptionOptions.Count),
             () => Assert.Equal(catalog.KeyDerivationAlgorithms.Count, sut.KeyDerivationOptions.Count),
             () => Assert.Equal(catalog.CompressionModes.Count, sut.CompressionOptions.Count),
-            () => Assert.Equal(CompressionMode.None, sut.CompressionOptions[0].Id),
+            () =>
+                Assert.Equal(
+                    [CompressionMode.Selective, CompressionMode.None, CompressionMode.Full],
+                    sut.CompressionOptions.Select(static option => option.Id)
+                ),
             () => Assert.DoesNotContain(names, string.IsNullOrWhiteSpace),
             () => Assert.DoesNotContain(descriptions, string.IsNullOrWhiteSpace),
             () => Assert.Distinct(names),

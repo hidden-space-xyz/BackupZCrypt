@@ -418,7 +418,7 @@
     <value>Compresses all your data, even data that barely shrinks, which takes longer for little extra savings.</value>
   </data>
   <data name="SelectiveCompressionName" xml:space="preserve">
-    <value>Selective</value>
+    <value>Automatic</value>
   </data>
   <data name="SelectiveCompressionSummary" xml:space="preserve">
     <value>Recommended (default). Compresses only what really shrinks.</value>

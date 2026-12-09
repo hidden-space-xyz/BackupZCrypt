@@ -21,7 +21,7 @@ namespace BackupZCrypt.Test.Unit.Application.Algorithms;
 public sealed class AlgorithmCatalogTests
 {
     [Fact]
-    internal void RegisteredCatalog_OffersEveryAlgorithmInIdentifierOrder()
+    internal void RegisteredCatalog_OffersEveryAlgorithmInIdentifierOrderAndEveryCompressionModeOnce()
     {
         using var provider = TestHost.CreateProvider();
 
@@ -30,12 +30,12 @@ public sealed class AlgorithmCatalogTests
         Assert.Multiple(
             () => Assert.Equal(Enum.GetValues<EncryptionAlgorithm>(), catalog.EncryptionAlgorithms),
             () => Assert.Equal(Enum.GetValues<KeyDerivationAlgorithm>(), catalog.KeyDerivationAlgorithms),
-            () => Assert.Equal(Enum.GetValues<CompressionMode>(), catalog.CompressionModes)
+            () => Assert.Equal(Enum.GetValues<CompressionMode>(), catalog.CompressionModes.Order())
         );
     }
 
     [Fact]
-    internal void Catalog_OffersWhatTheRegistriesHoldAndEveryCompressionModeLedByNone()
+    internal void Catalog_OffersWhatTheRegistriesHoldAndTheCompressionModesAutomaticNoneAndFullInThatOrder()
     {
         AlgorithmCatalog catalog = new(
             Registry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>(EncryptionAlgorithm.XChaCha20Poly1305),
@@ -47,7 +47,7 @@ public sealed class AlgorithmCatalogTests
             () => Assert.Equal([KeyDerivationAlgorithm.Argon2id], catalog.KeyDerivationAlgorithms),
             () =>
                 Assert.Equal(
-                    [CompressionMode.None, CompressionMode.Full, CompressionMode.Selective],
+                    [CompressionMode.Selective, CompressionMode.None, CompressionMode.Full],
                     catalog.CompressionModes
                 )
         );

@@ -624,17 +624,18 @@ internal static class Strings
     public static string FullCompressionDescription => Get();
 
     /// <summary>
-    /// Gets the display name for the "selective compression" option, which compresses only what shrinks.
+    /// Gets the display name for the "automatic compression" option, the selective mode, which
+    /// compresses only what shrinks.
     /// </summary>
     public static string SelectiveCompressionName => Get();
 
     /// <summary>
-    /// Gets the short summary for the "selective compression" option.
+    /// Gets the short summary for the "automatic compression" option.
     /// </summary>
     public static string SelectiveCompressionSummary => Get();
 
     /// <summary>
-    /// Gets the description for the "selective compression" option.
+    /// Gets the description for the "automatic compression" option.
     /// </summary>
     public static string SelectiveCompressionDescription => Get();
 

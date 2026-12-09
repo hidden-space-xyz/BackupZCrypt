@@ -418,7 +418,7 @@
     <value>Comprime todos los datos, incluso los que apenas se reducen, lo que lleva más tiempo a cambio de muy poco ahorro adicional.</value>
   </data>
   <data name="SelectiveCompressionName" xml:space="preserve">
-    <value>Selectiva</value>
+    <value>Automática</value>
   </data>
   <data name="SelectiveCompressionSummary" xml:space="preserve">
     <value>Recomendada (predeterminada). Comprime solo lo que de verdad se reduce.</value>

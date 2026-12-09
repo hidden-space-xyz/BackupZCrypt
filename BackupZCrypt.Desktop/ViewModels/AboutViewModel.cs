@@ -67,8 +67,8 @@ internal sealed class AboutViewModel : ViewModelBase
     public ObservableCollection<AlgorithmInfo> KeyDerivationAlgorithms { get; }
 
     /// <summary>
-    /// Gets the available compression modes with their descriptions, led by the "no compression" option
-    /// so the list matches the choices offered on the settings page.
+    /// Gets the available compression modes with their descriptions, led by the "automatic" option, so
+    /// the list matches the choices offered on the settings page.
     /// </summary>
     public ObservableCollection<AlgorithmInfo> CompressionAlgorithms { get; }
 

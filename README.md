@@ -51,7 +51,7 @@ a key that only your password can produce.**
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC) and stored in padded packs of up to 16 MiB
 - **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
 - **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
-- **🗜️ Selective Zstandard Compression** — By default, only the data that really benefits from it is compressed; compression can also be applied to everything or turned off
+- **🗜️ Automatic Zstandard Compression** — By default, only the data that really benefits from it is compressed; compression can also be turned off or applied to everything
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
 - **🔍 Breach Check** — One click tells you whether your password appears in known data breaches, using Have I Been Pwned's k-anonymity range API: only the first 5 characters of its SHA-1 hash leave your computer
