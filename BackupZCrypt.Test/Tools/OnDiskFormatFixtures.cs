@@ -74,11 +74,13 @@ public static class OnDiskFormatFixtures
     /// </summary>
     /// <remarks>
     /// It deliberately contains a nested directory (so entry-path portability is covered) and two
-    /// files with identical content (so chunk deduplication is exercised). Most files are too small
-    /// for Zstandard to shrink, so the selective fixture stores them as they are while the full one
-    /// stores every chunk as a Zstandard frame. The log and the photo shrink well, but only the log is
-    /// compressed in the selective fixture, which stores the photo as it is because of its extension;
-    /// that fixture therefore holds compressed and uncompressed chunks side by side.
+    /// files with identical content (so chunk deduplication is exercised). The full fixture stores
+    /// every chunk as a Zstandard frame. The selective fixture was written when selective compression
+    /// also stored as they were the chunks Zstandard barely shrank, so only the log is compressed in
+    /// it: the other text files are too small to shrink, and the photo is skipped because of its
+    /// extension. That fixture therefore holds compressed and uncompressed chunks side by side and
+    /// keeps archives written under that earlier policy readable; generated again today, it would
+    /// compress every file but the photo.
     /// </remarks>
     public static readonly (string RelativePath, string Content)[] SourceTree =
     [

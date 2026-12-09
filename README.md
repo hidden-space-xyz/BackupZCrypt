@@ -51,7 +51,7 @@ a key that only your password can produce.**
 - **🧩 Content-Defined Chunking** — Files are split into variable-size chunks using a gear-hash algorithm (FastCDC) and stored in padded packs of up to 16 MiB
 - **🔄 Two Encryption Algorithms** — AEGIS-256 and XChaCha20-Poly1305, both authenticated encryption (AEAD) ciphers from libsodium
 - **🔑 Memory-Hard Key Derivation** — Argon2id, the password hashing function RFC 9106 recommends
-- **🗜️ Automatic Zstandard Compression** — By default, only the data that really benefits from it is compressed; compression can also be turned off or applied to everything
+- **🗜️ Automatic Zstandard Compression** — By default, every file is compressed except those whose extension names a format that is already compressed, such as photos, video, music or archives; compression can also be turned off or applied to everything
 - **🎲 Password Generator** — One click produces a 50-character password from a cryptographic random source with [Passium](https://github.com/hidden-space-xyz/Passium)
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
 - **🔍 Breach Check** — One click tells you whether your password appears in known data breaches, using Have I Been Pwned's k-anonymity range API: only the first 5 characters of its SHA-1 hash leave your computer
@@ -70,7 +70,7 @@ a key that only your password can produce.**
   <img width="49%" alt="A backup in progress, with the chunk progress meter" src="docs/screenshots/backup-progress.png" />
 </p>
 <p align="center">
-  <img width="49%" alt="Settings page with the encryption and key derivation defaults" src="docs/screenshots/settings.png" />
+  <img width="49%" alt="Settings page with the encryption and key derivation options" src="docs/screenshots/settings.png" />
   <img width="49%" alt="Help page with the quick guide" src="docs/screenshots/help.png" />
 </p>
 
@@ -79,8 +79,8 @@ a key that only your password can produce.**
 - **🔐 Create Backup** — Select a source folder, an empty destination folder (or one holding a previous backup, which is replaced only once the new one is complete) and a password to produce an encrypted backup. Only the previous backup's own files are ever removed from the destination
 - **🔄 Update Backup** — Re-scan the source: files whose size and modification time are unchanged are kept without being read, and only changed chunks are re-encrypted. Files deleted from the source are removed from the backup, and you are told which ones before anything changes
 - **📦 Restore Backup** — Point to an existing backup, enter its password and recover your files anywhere, with their modification times, read-only and hidden attributes on Windows or permission bits on Linux and macOS, and empty folders
-- **🛡️ Verify Integrity** — Point to a backup and enter its password to confirm every chunk is intact and restorable, without restoring anything. Damaged chunks are set aside so the next update rebuilds them from the source
-- **⚙️ Settings** — Choose your preferred encryption, key derivation and compression defaults, plus the interface language
+- **🛡️ Verify Backup** — Point to a backup and enter its password to confirm every chunk is intact and restorable, without restoring anything. Damaged chunks are set aside so the next update rebuilds them from the source
+- **⚙️ Settings** — Choose the encryption, key derivation and compression of new backups, plus the interface language
 
 > [!NOTE]
 > Settings are stored as plain JSON under `%LocalAppData%\BackupZCrypt` on Windows and the equivalent local

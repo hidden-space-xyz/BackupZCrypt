@@ -12,7 +12,7 @@ public sealed class CompressionPolicyTests
     [Theory]
     [InlineData(CompressionMode.None, ChunkCompression.Never)]
     [InlineData(CompressionMode.Full, ChunkCompression.Always)]
-    [InlineData(CompressionMode.Selective, ChunkCompression.WhenWorthwhile)]
+    [InlineData(CompressionMode.Selective, ChunkCompression.Always)]
     [InlineData((CompressionMode)99, ChunkCompression.Never)]
     internal void ForMode_MapsEveryModeToHowItsChunksAreSealed(CompressionMode mode, ChunkCompression expected)
     {
@@ -20,10 +20,10 @@ public sealed class CompressionPolicyTests
     }
 
     [Theory]
-    [InlineData(CompressionMode.Selective, "docs/notes.txt", ChunkCompression.WhenWorthwhile)]
-    [InlineData(CompressionMode.Selective, "data/database.sqlite", ChunkCompression.WhenWorthwhile)]
-    [InlineData(CompressionMode.Selective, "Makefile", ChunkCompression.WhenWorthwhile)]
-    [InlineData(CompressionMode.Selective, "photos.zip/readme.md", ChunkCompression.WhenWorthwhile)]
+    [InlineData(CompressionMode.Selective, "docs/notes.txt", ChunkCompression.Always)]
+    [InlineData(CompressionMode.Selective, "data/database.sqlite", ChunkCompression.Always)]
+    [InlineData(CompressionMode.Selective, "Makefile", ChunkCompression.Always)]
+    [InlineData(CompressionMode.Selective, "photos.zip/readme.md", ChunkCompression.Always)]
     [InlineData(CompressionMode.Selective, "photos/holiday.jpg", ChunkCompression.Never)]
     [InlineData(CompressionMode.Selective, "photos/HOLIDAY.JPEG", ChunkCompression.Never)]
     [InlineData(CompressionMode.Selective, "music/song.flac", ChunkCompression.Never)]
@@ -33,28 +33,12 @@ public sealed class CompressionPolicyTests
     [InlineData(CompressionMode.Full, "photos/holiday.jpg", ChunkCompression.Always)]
     [InlineData(CompressionMode.Full, "docs/notes.txt", ChunkCompression.Always)]
     [InlineData(CompressionMode.None, "docs/notes.txt", ChunkCompression.Never)]
-    internal void ForFile_SelectiveSkipsFormatsThatAreAlreadyCompressed(
+    internal void ForFile_SelectiveCompressesEveryFileButThoseWhoseExtensionNamesACompressedFormat(
         CompressionMode mode,
         string relativePath,
         ChunkCompression expected
     )
     {
         Assert.Equal(expected, CompressionPolicy.ForFile(mode, relativePath));
-    }
-
-    [Theory]
-    [InlineData(1600, 1500, true)]
-    [InlineData(1600, 1501, false)]
-    [InlineData(1600, 1600, false)]
-    [InlineData(1600, 1700, false)]
-    [InlineData(10, 9, true)]
-    [InlineData(10, 10, false)]
-    internal void IsWorthKeeping_KeepsOnlyAFormASixteenthSmallerOrMore(
-        int plaintextLength,
-        int compressedLength,
-        bool expected
-    )
-    {
-        Assert.Equal(expected, CompressionPolicy.IsWorthKeeping(plaintextLength, compressedLength));
     }
 }

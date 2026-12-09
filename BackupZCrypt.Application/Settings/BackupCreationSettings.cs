@@ -18,7 +18,8 @@ public sealed record class BackupCreationSettings(
     /// <summary>
     /// Initializes a new instance of the <see cref="BackupCreationSettings"/> class with the built-in
     /// defaults: the cipher recommended for this computer's processor, Argon2id, and selective
-    /// compression, which saves space on the data that compresses well for little extra time.
+    /// compression, which skips only the files whose extension names a format that is already
+    /// compressed.
     /// </summary>
     /// <remarks>
     /// A settings file is deserialized through this constructor, so a choice the file leaves out

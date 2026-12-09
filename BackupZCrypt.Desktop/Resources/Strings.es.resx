@@ -139,31 +139,31 @@
     <value>Crear copia de seguridad</value>
   </data>
   <data name="CreateSubtitle" xml:space="preserve">
-    <value>Cifra tus archivos en una copia por bloques. Solo tú, con tu contraseña, podrás leerlos.</value>
+    <value>Crea una copia cifrada de una carpeta. Los archivos solo se pueden recuperar con la contraseña.</value>
   </data>
   <data name="UpdateTitle" xml:space="preserve">
     <value>Actualizar copia de seguridad</value>
   </data>
   <data name="UpdateSubtitle" xml:space="preserve">
-    <value>Actualiza una copia existente con los últimos cambios. Solo se vuelven a cifrar los bloques modificados.</value>
+    <value>Aplica a una copia existente los cambios de la carpeta de origen. Solo se cifran los datos que han cambiado.</value>
   </data>
   <data name="RestoreTitle" xml:space="preserve">
     <value>Restaurar copia de seguridad</value>
   </data>
   <data name="RestoreSubtitle" xml:space="preserve">
-    <value>Descifra una copia y restaura los archivos originales en cualquier carpeta.</value>
+    <value>Descifra una copia y recupera sus archivos en la carpeta de destino.</value>
   </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Ajustes</value>
   </data>
   <data name="SettingsSubtitle" xml:space="preserve">
-    <value>Valores predeterminados para nuevas copias e idioma de la aplicación.</value>
+    <value>Cifrado, derivación de clave y compresión de las copias nuevas, e idioma de la aplicación.</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Ayuda</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>Guía rápida para usar BackupZCrypt y referencia de los algoritmos disponibles.</value>
+    <value>Guía rápida y descripción de las opciones de cifrado, derivación de clave y compresión.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
     <value>Guía rápida</value>
@@ -172,37 +172,37 @@
     <value>Crear una copia</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Elige la carpeta de origen y una carpeta de destino vacía (o una con una copia anterior, que solo se sustituye cuando la nueva está completa). Escribe una contraseña fuerte —o pulsa Generar— y confírmala. Después pulsa «Iniciar copia».</value>
+    <value>Selecciona la carpeta de origen y una carpeta de destino vacía. Introduce una contraseña y confírmala; «Generar contraseña» crea una aleatoria de 50 caracteres. Si la carpeta de destino ya contiene una copia, solo se sustituye cuando la nueva se ha escrito por completo.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Actualizar una copia</value>
   </data>
   <data name="HelpUpdateText" xml:space="preserve">
-    <value>Selecciona la carpeta de origen actual y la copia existente. Los archivos cuyo tamaño y fecha no han cambiado se conservan sin volver a leerlos y solo se vuelven a cifrar los bloques modificados, así que es mucho más rápido que rehacer la copia. Los archivos borrados del origen también se eliminan de la copia; se te indica cuáles antes de cambiar nada.</value>
+    <value>Selecciona la carpeta de origen con los archivos actuales y la carpeta de la copia, e introduce la contraseña de la copia. Los archivos cuyo tamaño y fecha de modificación no han cambiado no se vuelven a leer, y del resto solo se cifran los bloques nuevos. Los archivos eliminados de la carpeta de origen se eliminan también de la copia; una advertencia los indica antes de aplicar ningún cambio.</value>
   </data>
   <data name="HelpRestoreTitle" xml:space="preserve">
     <value>Restaurar una copia</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Elige la carpeta de la copia (la que contiene manifest.bzc) y la carpeta donde quieres recuperar los archivos. Se te pedirá la contraseña de la copia.</value>
+    <value>Selecciona la carpeta de la copia, que es la que contiene manifest.bzc, y la carpeta de destino, e introduce la contraseña de la copia. Los archivos se restauran con su estructura de carpetas, sus fechas de modificación y sus atributos. Los archivos de la carpeta de destino que tengan el mismo nombre se sobrescriben; antes se muestra una advertencia.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verificar una copia</value>
   </data>
   <data name="HelpVerifyText" xml:space="preserve">
-    <value>Elige la carpeta de la copia (la que contiene manifest.bzc) e introduce su contraseña. BackupZCrypt comprueba cada bloque y te dice si la copia está intacta, sin restaurar nada. Los bloques dañados se apartan para que Actualizar pueda reconstruirlos desde el origen.</value>
+    <value>Selecciona la carpeta de la copia e introduce la contraseña de la copia. Se comprueba cada bloque y el resultado indica si la copia está completa e intacta; no se restaura ningún archivo. Los bloques dañados se apartan para que la siguiente actualización los reconstruya a partir de la carpeta de origen.</value>
   </data>
   <data name="HelpPasswordTitle" xml:space="preserve">
-    <value>Contraseña y seguridad</value>
+    <value>Contraseña</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>La contraseña es la única forma de descifrar una copia: si la pierdes, los datos no se podrán recuperar. Guárdala en un gestor de contraseñas. El medidor de fortaleza y la comprobación de filtraciones te ayudan a elegir una contraseña robusta.</value>
+    <value>La contraseña es la única forma de descifrar una copia: si se pierde, los datos no se pueden recuperar. Guárdala en un gestor de contraseñas. El medidor indica la fortaleza estimada de la contraseña. La comprobación de filtraciones consulta Have I Been Pwned y solo envía los cinco primeros caracteres del hash SHA-1 de la contraseña.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
-    <value>Cambiar los ajustes</value>
+    <value>Configurar las copias nuevas</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>Abre «Ajustes» en la barra lateral para elegir el cifrado, la derivación de clave y la compresión de las copias nuevas, además del idioma. Si tienes dudas, deja los valores predeterminados. La prueba de rendimiento estima cuánto tardaría una copia en tu equipo con las opciones elegidas. Las copias existentes conservan siempre sus propios algoritmos.</value>
+    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión de las copias nuevas, además del idioma de la aplicación. Las secciones siguientes describen cada opción y los casos para los que es adecuada. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las copias existentes conservan los algoritmos con los que se crearon.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Ubicaciones</value>
@@ -210,35 +210,35 @@
   <data name="SectionSecurity" xml:space="preserve">
     <value>Seguridad</value>
   </data>
-  <data name="SectionDefaults" xml:space="preserve">
-    <value>Valores predeterminados</value>
+  <data name="SectionNewBackups" xml:space="preserve">
+    <value>Copias nuevas</value>
   </data>
-  <data name="DefaultsNote" xml:space="preserve">
-    <value>Se aplican a las copias nuevas. Cada copia existente conserva los algoritmos con los que se creó, y BackupZCrypt los detecta automáticamente al actualizarla, restaurarla o verificarla.</value>
+  <data name="NewBackupsNote" xml:space="preserve">
+    <value>El cifrado, la derivación de clave y la compresión seleccionados aquí se aplican a las copias que se creen a partir de ahora. Cada copia existente conserva los algoritmos con los que se creó, que se detectan automáticamente al actualizarla, restaurarla o verificarla.</value>
   </data>
   <data name="SourceLabel" xml:space="preserve">
-    <value>Origen</value>
+    <value>Carpeta de origen</value>
   </data>
   <data name="SourceHint" xml:space="preserve">
-    <value>Carpeta a respaldar…</value>
+    <value>Carpeta con los archivos que se van a copiar</value>
   </data>
   <data name="UpdateSourceHint" xml:space="preserve">
-    <value>Carpeta con los archivos actuales…</value>
+    <value>Carpeta con la versión actual de los archivos</value>
   </data>
   <data name="DestinationLabel" xml:space="preserve">
-    <value>Destino</value>
+    <value>Carpeta de destino</value>
   </data>
   <data name="DestinationHint" xml:space="preserve">
-    <value>Carpeta vacía donde se escribirá la copia…</value>
+    <value>Carpeta vacía o con una copia anterior</value>
   </data>
   <data name="BackupLabel" xml:space="preserve">
-    <value>Copia de seguridad</value>
+    <value>Carpeta de la copia</value>
   </data>
   <data name="BackupHint" xml:space="preserve">
-    <value>Carpeta que contiene la copia (manifest.bzc)…</value>
+    <value>Carpeta que contiene manifest.bzc</value>
   </data>
   <data name="RestoreDestinationHint" xml:space="preserve">
-    <value>Carpeta donde se restaurarán los archivos…</value>
+    <value>Carpeta donde se van a restaurar los archivos</value>
   </data>
   <data name="EncryptionLabel" xml:space="preserve">
     <value>Cifrado</value>
@@ -250,46 +250,46 @@
     <value>Compresión</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protege el contenido de tus archivos. Las dos opciones usan claves de 256 bits y cifrado autenticado, que además detecta cualquier manipulación, y ninguna tiene ataques prácticos conocidos. La elección influye sobre todo en la velocidad.</value>
+    <value>Protege el contenido y los nombres de los archivos. Las dos opciones usan claves de 256 bits y cifrado autenticado, que además detecta cualquier modificación de los datos, y ninguna tiene ataques prácticos conocidos. Se diferencian en la velocidad, que depende del procesador.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Convierte tu contraseña en la clave de cifrado. Es lenta a propósito, para que cada intento de adivinarla le resulte costoso a un atacante, pero solo se ejecuta una vez por operación y añade unos segundos como mucho. Aun así, lo que más te protege es una contraseña larga y única.</value>
+    <value>Obtiene la clave de cifrado a partir de la contraseña. El cálculo es deliberadamente costoso, de modo que cada intento de adivinar la contraseña requiere tiempo y memoria; se ejecuta una vez por operación y añade unos segundos como máximo. No compensa una contraseña corta o reutilizada.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Reduce el tamaño de los datos con Zstandard antes de cifrarlos, para que tus copias ocupen menos.</value>
+    <value>Reduce el tamaño de los datos con Zstandard antes de cifrarlos. La opción determina el equilibrio entre el espacio que ocupa una copia y el tiempo necesario para crearla y restaurarla. Los datos repetidos se guardan una sola vez con cualquiera de las opciones.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>Ninguna</value>
   </data>
   <data name="NoneCompressionSummary" xml:space="preserve">
-    <value>La más rápida, pero no ahorra espacio.</value>
+    <value>Sin compresión: es la opción más rápida y no ahorra espacio. Adecuada cuando el contenido ya está comprimido, como fotos, vídeo o música.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Los datos se cifran tal cual, sin comprimir. Es la opción más rápida, pero la copia ocupa lo mismo que tus archivos.</value>
+    <value>Los datos se cifran sin comprimir. Es la opción que menos tiempo de procesador requiere al crear y al restaurar una copia, que ocupa aproximadamente lo mismo que los archivos de origen.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Contraseña</value>
   </data>
   <data name="PasswordHint" xml:space="preserve">
-    <value>Introduce una contraseña fuerte…</value>
+    <value>Entre 8 y 256 caracteres</value>
   </data>
   <data name="BackupPasswordHint" xml:space="preserve">
-    <value>Introduce la contraseña de la copia…</value>
+    <value>Contraseña con la que se creó la copia</value>
   </data>
   <data name="ConfirmPasswordLabel" xml:space="preserve">
     <value>Confirmar contraseña</value>
   </data>
   <data name="ConfirmPasswordHint" xml:space="preserve">
-    <value>Repite la contraseña…</value>
+    <value>La misma contraseña</value>
   </data>
   <data name="RevealPasswordTooltip" xml:space="preserve">
     <value>Mostrar contraseña</value>
   </data>
   <data name="GenerateButton" xml:space="preserve">
-    <value>Generar</value>
+    <value>Generar contraseña</value>
   </data>
   <data name="StartBackup" xml:space="preserve">
-    <value>Iniciar copia</value>
+    <value>Crear copia</value>
   </data>
   <data name="StartUpdate" xml:space="preserve">
     <value>Actualizar copia</value>
@@ -310,13 +310,13 @@
     <value>{0:N0} de {1:N0} archivos</value>
   </data>
   <data name="ElapsedFormat" xml:space="preserve">
-    <value>Transcurrido: {0}</value>
+    <value>Tiempo transcurrido: {0}</value>
   </data>
   <data name="DetectMissing" xml:space="preserve">
-    <value>No se encontró ninguna copia en esta carpeta.</value>
+    <value>Esta carpeta no contiene ninguna copia.</value>
   </data>
   <data name="DetectFound" xml:space="preserve">
-    <value>Copia cifrada encontrada. Introduce su contraseña para continuar.</value>
+    <value>Esta carpeta contiene una copia. Introduce su contraseña para continuar.</value>
   </data>
   <data name="WarningsTitle" xml:space="preserve">
     <value>Advertencias</value>
@@ -325,22 +325,22 @@
     <value>Continuar</value>
   </data>
   <data name="DismissButton" xml:space="preserve">
-    <value>Descartar</value>
+    <value>Cancelar</value>
   </data>
   <data name="ResultSuccessTitle" xml:space="preserve">
     <value>Operación completada</value>
   </data>
   <data name="ResultPartialTitle" xml:space="preserve">
-    <value>Completada con errores</value>
+    <value>Operación completada con errores</value>
   </data>
   <data name="ResultErrorTitle" xml:space="preserve">
-    <value>La operación falló</value>
+    <value>No se pudo completar la operación</value>
   </data>
   <data name="ResultCancelled" xml:space="preserve">
     <value>Operación cancelada</value>
   </data>
   <data name="ResultFilesFormat" xml:space="preserve">
-    <value>{0:N0} de {1:N0} archivos procesados</value>
+    <value>Archivos procesados: {0:N0} de {1:N0}</value>
   </data>
   <data name="ResultDurationFormat" xml:space="preserve">
     <value>Duración: {0}</value>
@@ -370,7 +370,7 @@
     <value>Versión {0}</value>
   </data>
   <data name="PickFolderTitle" xml:space="preserve">
-    <value>Selecciona una carpeta</value>
+    <value>Seleccionar carpeta</value>
   </data>
   <data name="WindowMinimize" xml:space="preserve">
     <value>Minimizar</value>
@@ -385,88 +385,88 @@
     <value>AEGIS-256</value>
   </data>
   <data name="Aegis256Description" xml:space="preserve">
-    <value>Un cifrado moderno construido sobre la función de ronda de AES. Casi todos los procesadores actuales tienen instrucciones específicas para AES, que lo convierten en la opción más rápida, y sus nonces y etiquetas de autenticación de 256 bits le dan un margen de seguridad más amplio que AES-GCM. Es el predeterminado en los procesadores con esas instrucciones; sin ellas es lento y no está protegido frente a ataques de temporización, así que en ellos el predeterminado es XChaCha20-Poly1305.</value>
+    <value>Cifrado autenticado basado en la función de ronda de AES. Con las instrucciones AES que incorporan casi todos los procesadores actuales, es el más rápido de los dos cifrados. Sin ellas se ejecuta por software: es más lento y no está protegido frente a ataques de canal lateral por temporización.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
-    <value>Recomendado en procesadores con instrucciones AES, y el predeterminado en ellos. El más rápido en casi cualquier equipo.</value>
+    <value>El cifrado más rápido en procesadores con instrucciones AES. Adecuado cuando todos los equipos en los que se usa la copia las tienen.</value>
   </data>
   <data name="XChaCha20Poly1305DisplayName" xml:space="preserve">
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>La variante de nonce extendido de ChaCha20-Poly1305, el cifrado usado en TLS 1.3 y WireGuard. Está diseñado para ser rápido sin ayuda del hardware, por lo que es la mejor opción, y la predeterminada, en procesadores antiguos o de bajo consumo que no tienen instrucciones AES. En el resto de equipos, AEGIS-256 suele ser más rápido.</value>
+    <value>Variante de ChaCha20-Poly1305, el cifrado estandarizado en el RFC 8439 y usado en TLS 1.3 y WireGuard. Se ejecuta en tiempo constante sin depender de instrucciones especiales del procesador, por lo que es rápido y está protegido frente a ataques de temporización en cualquier equipo. En procesadores con instrucciones AES es más lento que AEGIS-256.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
-    <value>Moderno y rápido, incluso sin aceleración AES. El predeterminado en procesadores sin ella.</value>
+    <value>Rápido en cualquier procesador, tenga o no instrucciones AES. Adecuado para equipos antiguos o de bajo consumo, o cuando no se sabe en qué equipos se usará la copia.</value>
   </data>
   <data name="Argon2idDisplayName" xml:space="preserve">
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>La variante recomendada de Argon2, ganador de la Password Hashing Competition, y el método que aconsejan hoy OWASP y el RFC 9106. Cada intento de contraseña necesita 256 MB de memoria, lo que encarece mucho los ataques masivos con tarjetas gráficas o hardware especializado. Es la opción adecuada para casi todo el mundo.</value>
+    <value>Variante de Argon2, el algoritmo ganador de la Password Hashing Competition, especificada en el RFC 9106. Las copias nuevas la usan con 256 MB de memoria y 4 pasadas, y cada intento de adivinar la contraseña tiene ese mismo coste, lo que limita los ataques a gran escala con tarjetas gráficas o hardware especializado. El equipo necesita 256 MB de memoria libre para abrir una copia. Es la única función de derivación de clave disponible en esta versión.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
-    <value>Recomendado (predeterminado). La mejor protección frente a ataques.</value>
+    <value>Exige 256 MB de memoria por cada intento de adivinar la contraseña, lo que encarece los ataques con tarjetas gráficas y hardware especializado.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Completa</value>
   </data>
   <data name="FullCompressionSummary" xml:space="preserve">
-    <value>Lo comprime todo, incluso lo que no se reduce.</value>
+    <value>Comprime todos los datos: es la opción más lenta y la que menos espacio ocupa. Adecuada cuando la prioridad es el espacio en el destino.</value>
   </data>
   <data name="FullCompressionDescription" xml:space="preserve">
-    <value>Comprime todos los datos, incluso los que apenas se reducen, lo que lleva más tiempo a cambio de muy poco ahorro adicional.</value>
+    <value>Comprime todos los datos, incluidos los archivos de formatos ya comprimidos. La copia ocupa algo menos que con la opción Automática y tarda más en crearse y en restaurarse.</value>
   </data>
   <data name="SelectiveCompressionName" xml:space="preserve">
     <value>Automática</value>
   </data>
   <data name="SelectiveCompressionSummary" xml:space="preserve">
-    <value>Recomendada (predeterminada). Comprime solo lo que de verdad se reduce.</value>
+    <value>Comprime todos los datos salvo los archivos de formatos ya comprimidos. Adecuada para contenido variado, como documentos junto con fotos, vídeo o música.</value>
   </data>
   <data name="SelectiveCompressionDescription" xml:space="preserve">
-    <value>Comprime solo los datos que de verdad se benefician de ello y guarda el resto tal cual. La copia tarda solo un poco más que sin compresión y ocupa menos.</value>
+    <value>La decisión depende de la extensión del archivo: los de formatos ya comprimidos (imagen, vídeo, audio, archivos comprimidos y documentos de Office) se guardan sin comprimir y el resto se comprime. La copia ocupa casi lo mismo que con la opción Completa y tarda menos en crearse y en restaurarse.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
-    <value>Selecciona una carpeta de origen.</value>
+    <value>Selecciona la carpeta de origen.</value>
   </data>
   <data name="SourcePathNotExist" xml:space="preserve">
     <value>La carpeta de origen no existe.</value>
   </data>
   <data name="SourcePathNotExistFormat" xml:space="preserve">
-    <value>La carpeta de origen seleccionada no existe: {0}</value>
+    <value>La carpeta de origen no existe: {0}</value>
   </data>
   <data name="SourceMustBeDirectory" xml:space="preserve">
-    <value>El origen debe ser una carpeta, no un único archivo. Elige una carpeta.</value>
+    <value>El origen debe ser una carpeta, no un archivo.</value>
   </data>
   <data name="SourceDirectoryEmpty" xml:space="preserve">
-    <value>La carpeta seleccionada no contiene archivos que copiar.</value>
+    <value>La carpeta de origen no contiene ningún archivo.</value>
   </data>
   <data name="SourceAccessDenied" xml:space="preserve">
-    <value>Se denegó el acceso a la carpeta de origen. Revisa sus permisos.</value>
+    <value>No se puede acceder a la carpeta de origen. Comprueba sus permisos.</value>
   </data>
   <data name="SourceAccessErrorFormat" xml:space="preserve">
     <value>No se pudo leer la carpeta de origen: {0}</value>
   </data>
   <data name="DestinationPathEmpty" xml:space="preserve">
-    <value>Selecciona una carpeta de destino.</value>
+    <value>Selecciona la carpeta de destino.</value>
   </data>
   <data name="DestinationDriveNotAccessibleFormat" xml:space="preserve">
-    <value>La unidad de destino «{0}» no existe o no está accesible.</value>
+    <value>La unidad de destino «{0}» no existe o no se puede acceder a ella.</value>
   </data>
   <data name="DestinationInvalidFormat" xml:space="preserve">
     <value>No se puede usar la carpeta de destino: {0}</value>
   </data>
   <data name="SourceDestinationSameDirectory" xml:space="preserve">
-    <value>Las carpetas de origen y destino no pueden ser la misma. Elige otro destino.</value>
+    <value>La carpeta de origen y la de destino no pueden ser la misma.</value>
   </data>
   <data name="DestinationInsideSource" xml:space="preserve">
-    <value>La carpeta de destino no puede estar dentro de la de origen, porque la copia se incluiría a sí misma.</value>
+    <value>La carpeta de destino no puede estar dentro de la de origen: la copia se incluiría a sí misma.</value>
   </data>
   <data name="SourceInsideDestination" xml:space="preserve">
-    <value>La carpeta de origen no puede estar dentro de la de destino. Elige otra ruta.</value>
+    <value>La carpeta de origen no puede estar dentro de la de destino.</value>
   </data>
   <data name="InvalidPathFormat" xml:space="preserve">
-    <value>Ruta no válida {0}: {1}</value>
+    <value>La ruta {0} no es válida: {1}</value>
   </data>
   <data name="PasswordRequired" xml:space="preserve">
     <value>Introduce la contraseña.</value>
@@ -475,28 +475,28 @@
     <value>La contraseña debe tener al menos 8 caracteres.</value>
   </data>
   <data name="PasswordTooLong" xml:space="preserve">
-    <value>La contraseña es demasiado larga (máximo 256 caracteres).</value>
+    <value>La contraseña debe tener como máximo 256 caracteres.</value>
   </data>
   <data name="PasswordLeadingTrailingSpaces" xml:space="preserve">
-    <value>La contraseña no debe empezar ni terminar con un espacio.</value>
+    <value>La contraseña no puede empezar ni terminar con un espacio.</value>
   </data>
   <data name="ConfirmPasswordRequired" xml:space="preserve">
     <value>Confirma la contraseña.</value>
   </data>
   <data name="PasswordMismatch" xml:space="preserve">
-    <value>La contraseña y su confirmación no coinciden.</value>
+    <value>Las contraseñas no coinciden.</value>
   </data>
   <data name="LowDiskSpaceFormat" xml:space="preserve">
-    <value>Poco espacio en disco: hay {0} disponibles y se necesitan unos {1}.</value>
+    <value>Es posible que la unidad de destino no tenga espacio suficiente: hay {0} disponibles y se necesitan aproximadamente {1}.</value>
   </data>
   <data name="DestinationExistingFilesFormat" xml:space="preserve">
-    <value>El destino ya contiene {0:N0} archivo(s). Los archivos con el mismo nombre se sobrescribirán.</value>
+    <value>La carpeta de destino ya contiene archivos ({0:N0}). Los que tengan el mismo nombre que un archivo de la copia se sobrescribirán.</value>
   </data>
   <data name="WeakPasswordWarning" xml:space="preserve">
-    <value>La contraseña es más débil de lo recomendable. Plantéate usar una más larga o variada.</value>
+    <value>La contraseña es débil. Una más larga o con mayor variedad de caracteres ofrece mejor protección.</value>
   </data>
   <data name="NoFilesInSourceDirectory" xml:space="preserve">
-    <value>No se encontraron archivos que copiar en la carpeta de origen.</value>
+    <value>La carpeta de origen no contiene ningún archivo.</value>
   </data>
   <data name="FileBackupErrorFormat" xml:space="preserve">
     <value>No se pudo copiar {0}: {1}</value>
@@ -517,10 +517,10 @@
     <value>No se pudo restaurar {0}: {1}</value>
   </data>
   <data name="ManifestRequiredForUpdate" xml:space="preserve">
-    <value>No se encontró el manifiesto de la copia (manifest.bzc) en la carpeta de la copia, así que no hay nada que actualizar.</value>
+    <value>La carpeta de la copia no contiene el manifiesto (manifest.bzc), por lo que no hay nada que actualizar.</value>
   </data>
   <data name="ManifestRequiredForDecryption" xml:space="preserve">
-    <value>No se encontró el manifiesto de la copia (manifest.bzc) en la carpeta de la copia, así que no hay nada que restaurar.</value>
+    <value>La carpeta de la copia no contiene el manifiesto (manifest.bzc), por lo que no hay nada que restaurar.</value>
   </data>
   <data name="BackupDestinationMustExist" xml:space="preserve">
     <value>La carpeta de la copia no existe.</value>
@@ -535,31 +535,31 @@
     <value>Prueba de rendimiento</value>
   </data>
   <data name="BenchmarkDescription" xml:space="preserve">
-    <value>Estima cuánto tardaría en hacer una copia de seguridad de una cantidad de datos con las opciones seleccionadas, medido en tu hardware.</value>
+    <value>Estima cuánto tardaría una copia de la cantidad de datos indicada con las opciones seleccionadas en esta página, a partir de una medición en este equipo. No es necesario guardar las opciones para compararlas.</value>
   </data>
   <data name="BenchmarkDataAmountLabel" xml:space="preserve">
     <value>Cantidad de datos</value>
   </data>
   <data name="BenchmarkDataAmountHint" xml:space="preserve">
-    <value>p. ej. 100 o 1,5</value>
+    <value>Por ejemplo, 100 o 1,5</value>
   </data>
   <data name="BenchmarkRunButton" xml:space="preserve">
     <value>Estimar</value>
   </data>
   <data name="BenchmarkRunningText" xml:space="preserve">
-    <value>Midiendo tu hardware…</value>
+    <value>Midiendo el rendimiento de este equipo…</value>
   </data>
   <data name="BenchmarkResultDurationFormat" xml:space="preserve">
-    <value>Tiempo estimado para {0}: ~{1}</value>
+    <value>Tiempo estimado para {0}: {1}</value>
   </data>
   <data name="BenchmarkResultThroughputFormat" xml:space="preserve">
-    <value>Velocidad de procesamiento: ~{0}/s</value>
+    <value>Velocidad de procesamiento: {0}/s</value>
   </data>
   <data name="BenchmarkDisclaimer" xml:space="preserve">
-    <value>Estimación aproximada del tiempo de procesamiento en tu CPU, para muchos archivos y para un único archivo grande. El tiempo real también depende de la velocidad del disco y se reduce por la deduplicación de datos repetidos.</value>
+    <value>La estimación supone muchos archivos procesados en paralelo y solo incluye el tiempo de procesador. El tiempo real depende además de la velocidad de las unidades y es menor cuando hay datos repetidos, que se guardan una sola vez.</value>
   </data>
   <data name="BenchmarkInvalidAmount" xml:space="preserve">
-    <value>Introduce una cantidad de datos válida mayor que cero.</value>
+    <value>Introduce una cantidad de datos mayor que cero.</value>
   </data>
   <data name="BenchmarkFailed" xml:space="preserve">
     <value>No se pudo completar la prueba de rendimiento. Inténtalo de nuevo.</value>
@@ -568,34 +568,34 @@
     <value>Verificar</value>
   </data>
   <data name="VerifyTitle" xml:space="preserve">
-    <value>Verificar integridad</value>
+    <value>Verificar copia de seguridad</value>
   </data>
   <data name="VerifySubtitle" xml:space="preserve">
-    <value>Comprueba que una copia está completa e intacta, sin restaurarla.</value>
+    <value>Comprueba que una copia está completa e intacta, sin restaurar sus archivos.</value>
   </data>
   <data name="StartVerify" xml:space="preserve">
-    <value>Verificar integridad</value>
+    <value>Verificar copia</value>
   </data>
   <data name="IntegrityErrorFormat" xml:space="preserve">
-    <value>Fallo de integridad en {0}: {1}</value>
+    <value>Error de integridad en {0}: {1}</value>
   </data>
   <data name="VerifyInvalidPassword" xml:space="preserve">
     <value>No se pudo abrir la copia: la contraseña es incorrecta o el manifiesto está dañado.</value>
   </data>
   <data name="VerifySuccessTitle" xml:space="preserve">
-    <value>La copia está intacta</value>
+    <value>La copia está completa e intacta</value>
   </data>
   <data name="VerifyPartialTitle" xml:space="preserve">
-    <value>Fallo de integridad</value>
+    <value>Se encontraron errores de integridad</value>
   </data>
   <data name="VerifyFailureTitle" xml:space="preserve">
-    <value>Verificación fallida</value>
+    <value>No se pudo verificar la copia</value>
   </data>
   <data name="ResultUpdateDetailsFormat" xml:space="preserve">
-    <value>{0:N0} sin cambios · {1:N0} eliminados de la copia</value>
+    <value>Sin cambios: {0:N0} · Eliminados de la copia: {1:N0}</value>
   </data>
   <data name="ResultNoChanges" xml:space="preserve">
-    <value>Ningún archivo había cambiado: la copia ya estaba al día.</value>
+    <value>Sin cambios: la copia ya estaba actualizada.</value>
   </data>
   <data name="ListSeparator" xml:space="preserve">
     <value>, </value>
@@ -604,64 +604,64 @@
     <value>…</value>
   </data>
   <data name="DetectPathNotFound" xml:space="preserve">
-    <value>Esta carpeta no existe.</value>
+    <value>La carpeta no existe.</value>
   </data>
   <data name="DetectNotADirectory" xml:space="preserve">
-    <value>Selecciona la carpeta de la copia, no un archivo de su interior.</value>
+    <value>La ruta corresponde a un archivo. Selecciona la carpeta de la copia.</value>
   </data>
   <data name="DetectDamaged" xml:space="preserve">
-    <value>Se encontró una copia, pero su manifiesto está dañado o incompleto.</value>
+    <value>Esta carpeta contiene una copia, pero su manifiesto (manifest.bzc) está dañado o incompleto.</value>
   </data>
   <data name="DetectUnsupported" xml:space="preserve">
-    <value>Esta copia está escrita en un formato o con un algoritmo que esta versión no admite.</value>
+    <value>Esta copia usa un formato o un algoritmo que esta versión de BackupZCrypt no admite.</value>
   </data>
   <data name="PasswordHintTooShort" xml:space="preserve">
-    <value>Usa al menos 8 caracteres.</value>
+    <value>Debe tener al menos 8 caracteres.</value>
   </data>
   <data name="PasswordHintTooLong" xml:space="preserve">
-    <value>Usa como máximo 256 caracteres.</value>
+    <value>Debe tener como máximo 256 caracteres.</value>
   </data>
   <data name="PasswordHintSpaces" xml:space="preserve">
-    <value>La contraseña no debe empezar ni terminar con un espacio.</value>
+    <value>No puede empezar ni terminar con un espacio.</value>
   </data>
   <data name="CopyPasswordTooltip" xml:space="preserve">
-    <value>Copiar (el portapapeles se vacía a los 30 segundos)</value>
+    <value>Copiar contraseña (se borra del portapapeles a los 30 segundos)</value>
   </data>
   <data name="CheckBreachTooltip" xml:space="preserve">
-    <value>Comprobar en filtraciones de datos conocidas</value>
+    <value>Comprobar la contraseña en filtraciones de datos conocidas</value>
   </data>
   <data name="PasswordBreachChecking" xml:space="preserve">
-    <value>Comprobando en filtraciones de datos conocidas…</value>
+    <value>Comprobando filtraciones de datos conocidas…</value>
   </data>
   <data name="PasswordBreached" xml:space="preserve">
-    <value>Esta contraseña figura en filtraciones de datos conocidas. Elige una contraseña diferente.</value>
+    <value>Esta contraseña aparece en filtraciones de datos conocidas. Usa una contraseña distinta.</value>
   </data>
   <data name="PasswordNotBreached" xml:space="preserve">
-    <value>Esta contraseña no figura en ninguna filtración de datos conocida.</value>
+    <value>Esta contraseña no aparece en ninguna filtración de datos conocida.</value>
   </data>
   <data name="PasswordBreachUnavailable" xml:space="preserve">
-    <value>No se ha podido completar la comprobación de filtraciones. Revisa la conexión a internet y vuelve a intentarlo.</value>
+    <value>No se pudo completar la comprobación de filtraciones. Comprueba la conexión a internet e inténtalo de nuevo.</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
     <value>No se pudieron guardar los ajustes. Comprueba que se puede escribir en el archivo de ajustes.</value>
   </data>
   <data name="SettingsUnsavedChanges" xml:space="preserve">
-    <value>Tienes cambios sin guardar.</value>
+    <value>Hay cambios sin guardar.</value>
   </data>
   <data name="BenchmarkLargeFileFormat" xml:space="preserve">
-    <value>Como un único archivo grande: ~{0} (~{1}/s)</value>
+    <value>Si los datos son un único archivo grande: {0} ({1}/s)</value>
   </data>
   <data name="DestinationNotEmpty" xml:space="preserve">
-    <value>La carpeta de destino ya contiene archivos que no forman parte de una copia. Elige una carpeta vacía o una que tenga una copia anterior para sustituirla. No se ha borrado nada.</value>
+    <value>La carpeta de destino contiene archivos que no pertenecen a una copia. Selecciona una carpeta vacía o una que contenga una copia anterior, que se sustituirá. No se modificó nada.</value>
   </data>
   <data name="DestinationContainsBackup" xml:space="preserve">
-    <value>El destino ya contiene una copia. Se sustituirá cuando la nueva copia se haya escrito por completo; hasta entonces se conserva intacta.</value>
+    <value>La carpeta de destino ya contiene una copia. Se sustituirá cuando la nueva se haya escrito por completo; hasta entonces se conserva intacta.</value>
   </data>
   <data name="DestinationIsFile" xml:space="preserve">
-    <value>El destino es un archivo, no una carpeta.</value>
+    <value>El destino debe ser una carpeta, no un archivo.</value>
   </data>
   <data name="PathMustBeAbsoluteFormat" xml:space="preserve">
-    <value>Introduce una ruta completa, con la unidad o la carpeta raíz: {0}</value>
+    <value>La ruta debe ser completa e incluir la unidad o la carpeta raíz: {0}</value>
   </data>
   <data name="PathInvalidCharactersFormat" xml:space="preserve">
     <value>La ruta contiene caracteres no permitidos: {0}</value>
@@ -670,49 +670,49 @@
     <value>El manifiesto de la copia (manifest.bzc) está dañado o incompleto.</value>
   </data>
   <data name="ManifestUnsupported" xml:space="preserve">
-    <value>Esta copia está escrita en un formato o con un algoritmo que esta versión de BackupZCrypt no admite.</value>
+    <value>Esta copia usa un formato o un algoritmo que esta versión de BackupZCrypt no admite.</value>
   </data>
   <data name="BackupInUse" xml:space="preserve">
-    <value>Otra operación está modificando la copia. Vuelve a intentarlo cuando termine.</value>
+    <value>Otra operación está usando la copia. Inténtalo de nuevo cuando termine.</value>
   </data>
   <data name="SourceLinksSkippedFormat" xml:space="preserve">
-    <value>{0:N0} enlace(s) (enlaces simbólicos o uniones) no se seguirán ni se copiarán: {1}</value>
+    <value>Los enlaces simbólicos y las uniones no se siguen ni se copian ({0:N0}): {1}</value>
   </data>
   <data name="SourceOnlyLinks" xml:space="preserve">
-    <value>La carpeta de origen solo contiene enlaces (enlaces simbólicos o uniones), que no se copian.</value>
+    <value>La carpeta de origen solo contiene enlaces simbólicos o uniones, que no se copian.</value>
   </data>
   <data name="InaccessibleFolderFormat" xml:space="preserve">
     <value>No se pudo leer la carpeta {0}: {1}</value>
   </data>
   <data name="SourceInaccessibleFoldersFormat" xml:space="preserve">
-    <value>{0:N0} carpeta(s) no se pueden leer y se omitirán: {1}</value>
+    <value>Carpetas que no se pueden leer y se omitirán ({0:N0}): {1}</value>
   </data>
   <data name="NameCollisionFormat" xml:space="preserve">
-    <value>Se omitió {0}: una vez normalizado el Unicode, su nombre coincide con el de {1}.</value>
+    <value>Se omitió {0}: tras la normalización Unicode, su nombre coincide con el de {1}.</value>
   </data>
   <data name="SourceNameCollisionsFormat" xml:space="preserve">
-    <value>{0:N0} archivo(s) tienen el mismo nombre que otro una vez normalizado el Unicode y se omitirán: {1}</value>
+    <value>Archivos que se omitirán porque, tras la normalización Unicode, su nombre coincide con el de otro archivo ({0:N0}): {1}</value>
   </data>
   <data name="UpdateRemovesFilesFormat" xml:space="preserve">
-    <value>{0:N0} archivo(s) de la copia ya no están en el origen y se eliminarán de la copia: {1}</value>
+    <value>Archivos que ya no están en la carpeta de origen y se eliminarán de la copia ({0:N0}): {1}</value>
   </data>
   <data name="UpdateSourceMismatchFormat" xml:space="preserve">
-    <value>Ningún archivo de la copia ({0:N0}) existe en la carpeta de origen seleccionada. Comprueba que es la carpeta correcta: si continúas, se sustituirá todo el contenido de la copia.</value>
+    <value>Ningún archivo de la copia ({0:N0}) existe en la carpeta de origen seleccionada. Comprueba que es la carpeta correcta: al continuar se sustituirá todo el contenido de la copia.</value>
   </data>
   <data name="RestoreNameNotSupportedFormat" xml:space="preserve">
-    <value>{0} no se puede restaurar en este sistema porque su nombre no es válido aquí.</value>
+    <value>No se restauró {0}: su nombre no es válido en este sistema.</value>
   </data>
   <data name="RestoreNameConflictFormat" xml:space="preserve">
-    <value>No se restauró {0}: en este sistema tiene el mismo nombre que {1}.</value>
+    <value>No se restauró {0}: en este sistema su nombre coincide con el de {1}.</value>
   </data>
   <data name="RestoreTargetInsideBackupFormat" xml:space="preserve">
-    <value>No se restauró {0} porque se escribiría dentro de la carpeta de la copia.</value>
+    <value>No se restauró {0}: se habría escrito dentro de la carpeta de la copia.</value>
   </data>
   <data name="DamagedChunksSetAsideFormat" xml:space="preserve">
-    <value>Se apartaron {0:N0} bloque(s) dañado(s). Ejecuta Actualizar desde la carpeta de origen original para reparar los archivos afectados.</value>
+    <value>Bloques dañados apartados: {0:N0}. Para reparar los archivos afectados, actualiza la copia desde la carpeta de origen original.</value>
   </data>
   <data name="FatFileSystemWarning" xml:space="preserve">
-    <value>La unidad de destino usa FAT32, que limita cuántos archivos caben en una carpeta; una copia tan grande puede fallar a mitad. Usa una unidad NTFS o exFAT.</value>
+    <value>La unidad de destino usa FAT32, que limita el número de archivos por carpeta. Una copia de este tamaño puede fallar antes de terminar; una unidad NTFS o exFAT no tiene ese límite.</value>
   </data>
   <data name="ReasonAccessDenied" xml:space="preserve">
     <value>acceso denegado</value>
@@ -730,7 +730,7 @@
     <value>el disco está lleno</value>
   </data>
   <data name="ReasonDataCorrupted" xml:space="preserve">
-    <value>los datos guardados están dañados o se modificaron</value>
+    <value>los datos almacenados están dañados o se han modificado</value>
   </data>
   <data name="ReasonChunkMissing" xml:space="preserve">
     <value>falta un bloque de la copia</value>
@@ -739,21 +739,21 @@
     <value>error de entrada/salida ({0})</value>
   </data>
   <data name="ManifestRequiredForVerify" xml:space="preserve">
-    <value>No se encontró el manifiesto de la copia (manifest.bzc) en esta carpeta, así que no hay nada que verificar.</value>
+    <value>La carpeta de la copia no contiene el manifiesto (manifest.bzc), por lo que no hay nada que verificar.</value>
   </data>
   <data name="ReasonNameNotSupported" xml:space="preserve">
     <value>su nombre no se puede guardar en una copia</value>
   </data>
   <data name="SourceUnsupportedNamesFormat" xml:space="preserve">
-    <value>{0:N0} archivo(s) tienen nombres que no se pueden guardar en una copia y se omitirán: {1}</value>
+    <value>Archivos que se omitirán porque su nombre no se puede guardar en una copia ({0:N0}): {1}</value>
   </data>
   <data name="DestinationAccessDenied" xml:space="preserve">
-    <value>No se puede escribir en la carpeta de destino. Revisa sus permisos.</value>
+    <value>No se puede escribir en la carpeta de destino. Comprueba sus permisos.</value>
   </data>
   <data name="AlgorithmNotSupported" xml:space="preserve">
-    <value>Esta versión no admite la opción de cifrado, derivación de clave o compresión seleccionada. Elige otra en Ajustes.</value>
+    <value>Esta versión no admite la opción de cifrado, derivación de clave o compresión seleccionada. Selecciona otra en Ajustes.</value>
   </data>
   <data name="BackupLockIsLink" xml:space="preserve">
-    <value>El archivo de bloqueo (backup.lock) de la carpeta de la copia es un enlace (enlace simbólico o unión), así que no se ha abierto y no se ha modificado nada. Borra el enlace y vuelve a intentarlo.</value>
+    <value>El archivo de bloqueo (backup.lock) de la carpeta de la copia es un enlace simbólico o una unión, por lo que no se abrió ni se modificó nada. Elimina el enlace e inténtalo de nuevo.</value>
   </data>
 </root>

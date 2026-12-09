@@ -154,12 +154,12 @@ internal static class Strings
     public static string HelpPasswordText => Get();
 
     /// <summary>
-    /// Gets the defaults help title.
+    /// Gets the title of the help entry about choosing the algorithms of new backups.
     /// </summary>
     public static string HelpSettingsTitle => Get();
 
     /// <summary>
-    /// Gets the defaults help text.
+    /// Gets the text of the help entry about choosing the algorithms of new backups.
     /// </summary>
     public static string HelpSettingsText => Get();
 
@@ -174,15 +174,15 @@ internal static class Strings
     public static string SectionSecurity => Get();
 
     /// <summary>
-    /// Gets the defaults section heading.
+    /// Gets the heading of the settings section that says which backups the algorithm choices apply to.
     /// </summary>
-    public static string SectionDefaults => Get();
+    public static string SectionNewBackups => Get();
 
     /// <summary>
-    /// Gets the note explaining that the defaults apply only to new backups, because each existing backup
-    /// keeps the algorithms it was created with.
+    /// Gets the note explaining that the algorithm choices apply only to new backups, because each
+    /// existing backup keeps the algorithms it was created with.
     /// </summary>
-    public static string DefaultsNote => Get();
+    public static string NewBackupsNote => Get();
 
     /// <summary>
     /// Gets the source field label.
@@ -240,8 +240,8 @@ internal static class Strings
     public static string CompressionLabel => Get();
 
     /// <summary>
-    /// Gets the explanation of what the encryption choice affects, shown above the encryption options on the
-    /// settings and help pages.
+    /// Gets the explanation of what encryption protects and how its options differ, shown above the
+    /// encryption options on the settings and help pages.
     /// </summary>
     public static string EncryptionIntro => Get();
 
@@ -252,8 +252,8 @@ internal static class Strings
     public static string KeyDerivationIntro => Get();
 
     /// <summary>
-    /// Gets the explanation of when compression saves space, shown above the compression options on the
-    /// settings and help pages.
+    /// Gets the explanation of what compression does and what its options trade off, shown above the
+    /// compression options on the settings and help pages.
     /// </summary>
     public static string CompressionIntro => Get();
 
@@ -438,7 +438,7 @@ internal static class Strings
     public static string ContinueAnyway => Get();
 
     /// <summary>
-    /// Gets the dismiss button text.
+    /// Gets the text of the button that closes the warnings without running the operation.
     /// </summary>
     public static string DismissButton => Get();
 
@@ -625,7 +625,7 @@ internal static class Strings
 
     /// <summary>
     /// Gets the display name for the "automatic compression" option, the selective mode, which
-    /// compresses only what shrinks.
+    /// compresses every file except those whose extension names a format that is already compressed.
     /// </summary>
     public static string SelectiveCompressionName => Get();
 

@@ -1,8 +1,7 @@
 namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
-/// How the chunks of one file are sealed: as their plaintext, always compressed, or compressed only
-/// when that pays off.
+/// How the chunks of one file are sealed: as their plaintext or compressed.
 /// </summary>
 internal enum ChunkCompression
 {
@@ -15,11 +14,4 @@ internal enum ChunkCompression
     /// Every chunk is compressed and sealed compressed.
     /// </summary>
     Always,
-
-    /// <summary>
-    /// Every chunk is compressed, but sealed compressed only when
-    /// <see cref="CompressionPolicy.IsWorthKeeping"/> says the saving is worth it, and as its
-    /// plaintext otherwise.
-    /// </summary>
-    WhenWorthwhile,
 }

@@ -136,34 +136,34 @@
     <value>Help</value>
   </data>
   <data name="CreateTitle" xml:space="preserve">
-    <value>Create Backup</value>
+    <value>Create backup</value>
   </data>
   <data name="CreateSubtitle" xml:space="preserve">
-    <value>Encrypt your files into a chunk-based backup. Only you, with your password, can read them.</value>
+    <value>Create an encrypted backup of a folder. The files can only be recovered with the password.</value>
   </data>
   <data name="UpdateTitle" xml:space="preserve">
-    <value>Update Backup</value>
+    <value>Update backup</value>
   </data>
   <data name="UpdateSubtitle" xml:space="preserve">
-    <value>Refresh an existing backup with the latest changes. Only modified chunks are re-encrypted.</value>
+    <value>Apply the changes in the source folder to an existing backup. Only data that has changed is encrypted.</value>
   </data>
   <data name="RestoreTitle" xml:space="preserve">
-    <value>Restore Backup</value>
+    <value>Restore backup</value>
   </data>
   <data name="RestoreSubtitle" xml:space="preserve">
-    <value>Decrypt a backup and restore the original files to any folder.</value>
+    <value>Decrypt a backup and recover its files to the destination folder.</value>
   </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="SettingsSubtitle" xml:space="preserve">
-    <value>Defaults for new backups and application language.</value>
+    <value>Encryption, key derivation, and compression for new backups, and the application language.</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Help</value>
   </data>
   <data name="AboutSubtitle" xml:space="preserve">
-    <value>Quick guide to using BackupZCrypt and a reference for the available algorithms.</value>
+    <value>Quick guide and description of the encryption, key derivation, and compression options.</value>
   </data>
   <data name="HelpGuideSection" xml:space="preserve">
     <value>Quick guide</value>
@@ -172,37 +172,37 @@
     <value>Create a backup</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Pick the source folder and an empty destination folder (or one holding a previous backup, which is replaced only once the new one is complete). Type a strong password — or press Generate — and confirm it. Then press “Start backup”.</value>
+    <value>Select the source folder and an empty destination folder. Enter a password and confirm it; “Generate password” creates a random one of 50 characters. If the destination folder already holds a backup, it is replaced only once the new one has been written completely.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Update a backup</value>
   </data>
   <data name="HelpUpdateText" xml:space="preserve">
-    <value>Select the current source folder and the existing backup. Files whose size and date have not changed are kept without being read again, and only changed chunks are re-encrypted, so it is much faster than rebuilding the backup. Files deleted from the source are also removed from the backup; you are told which ones before anything changes.</value>
+    <value>Select the source folder with the current files and the backup folder, then enter the backup password. Files whose size and modification date have not changed are not read again, and only the new chunks of the other files are encrypted. Files deleted from the source folder are also removed from the backup; a warning lists them before anything is changed.</value>
   </data>
   <data name="HelpRestoreTitle" xml:space="preserve">
     <value>Restore a backup</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Pick the backup folder (the one containing manifest.bzc) and the folder where you want the files restored. You will be asked for the backup password.</value>
+    <value>Select the backup folder, which is the one that contains manifest.bzc, and the destination folder, then enter the backup password. Files are restored with their folder structure, modification dates, and attributes. Files in the destination folder that have the same name are overwritten; a warning is shown first.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verify a backup</value>
   </data>
   <data name="HelpVerifyText" xml:space="preserve">
-    <value>Pick the backup folder (the one containing manifest.bzc) and enter its password. BackupZCrypt checks every chunk and tells you whether the backup is intact — without restoring anything. Damaged chunks are set aside so that Update can rebuild them from the source.</value>
+    <value>Select the backup folder and enter the backup password. Every chunk is checked and the result states whether the backup is complete and intact; no file is restored. Damaged chunks are set aside so that the next update rebuilds them from the source folder.</value>
   </data>
   <data name="HelpPasswordTitle" xml:space="preserve">
-    <value>Password &amp; security</value>
+    <value>Password</value>
   </data>
   <data name="HelpPasswordText" xml:space="preserve">
-    <value>The password is the only way to decrypt a backup: if you lose it, the data cannot be recovered. Keep it in a password manager. The strength meter and the data breach check help you choose a robust one.</value>
+    <value>The password is the only way to decrypt a backup: if it is lost, the data cannot be recovered. Keep it in a password manager. The meter shows the estimated strength of the password. The breach check queries Have I Been Pwned and sends only the first five characters of the SHA-1 hash of the password.</value>
   </data>
   <data name="HelpSettingsTitle" xml:space="preserve">
-    <value>Change the settings</value>
+    <value>Configure new backups</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>Open “Settings” in the sidebar to choose the encryption, key derivation, and compression for new backups, as well as the language. If in doubt, keep the defaults. The benchmark estimates how long a backup would take on your computer with the options you choose. Existing backups always keep their own algorithms.</value>
+    <value>Settings is where the encryption, key derivation, and compression of new backups are selected, along with the application language. The sections below describe each option and the cases it is suited to. The benchmark estimates how long a backup would take on this computer with the selected options. Existing backups keep the algorithms they were created with.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Locations</value>
@@ -210,35 +210,35 @@
   <data name="SectionSecurity" xml:space="preserve">
     <value>Security</value>
   </data>
-  <data name="SectionDefaults" xml:space="preserve">
-    <value>Defaults</value>
+  <data name="SectionNewBackups" xml:space="preserve">
+    <value>New backups</value>
   </data>
-  <data name="DefaultsNote" xml:space="preserve">
-    <value>They apply to new backups. Each existing backup keeps the algorithms it was created with, and BackupZCrypt detects them automatically when you update, restore, or verify it.</value>
+  <data name="NewBackupsNote" xml:space="preserve">
+    <value>The encryption, key derivation, and compression selected here apply to the backups created from now on. Each existing backup keeps the algorithms it was created with, which are detected automatically when it is updated, restored, or verified.</value>
   </data>
   <data name="SourceLabel" xml:space="preserve">
-    <value>Source</value>
+    <value>Source folder</value>
   </data>
   <data name="SourceHint" xml:space="preserve">
-    <value>Folder to back up…</value>
+    <value>Folder with the files to back up</value>
   </data>
   <data name="UpdateSourceHint" xml:space="preserve">
-    <value>Folder with the current files…</value>
+    <value>Folder with the current version of the files</value>
   </data>
   <data name="DestinationLabel" xml:space="preserve">
-    <value>Destination</value>
+    <value>Destination folder</value>
   </data>
   <data name="DestinationHint" xml:space="preserve">
-    <value>Empty folder where the backup will be written…</value>
+    <value>Empty folder, or one that holds a previous backup</value>
   </data>
   <data name="BackupLabel" xml:space="preserve">
-    <value>Backup</value>
+    <value>Backup folder</value>
   </data>
   <data name="BackupHint" xml:space="preserve">
-    <value>Folder containing the backup (manifest.bzc)…</value>
+    <value>Folder that contains manifest.bzc</value>
   </data>
   <data name="RestoreDestinationHint" xml:space="preserve">
-    <value>Folder where files will be restored…</value>
+    <value>Folder where the files will be restored</value>
   </data>
   <data name="EncryptionLabel" xml:space="preserve">
     <value>Encryption</value>
@@ -250,46 +250,46 @@
     <value>Compression</value>
   </data>
   <data name="EncryptionIntro" xml:space="preserve">
-    <value>Protects the contents of your files. Both options use 256-bit keys and authenticated encryption, which also detects any tampering, and neither has a known practical attack. The choice mainly affects speed.</value>
+    <value>Protects the contents and the names of the files. Both options use 256-bit keys and authenticated encryption, which also detects any modification of the data, and neither has a known practical attack. They differ in speed, which depends on the processor.</value>
   </data>
   <data name="KeyDerivationIntro" xml:space="preserve">
-    <value>Turns your password into the encryption key. It is slow on purpose, so that every guess is costly for an attacker, but it runs only once per operation and adds a few seconds at most. Even so, what protects you most is a long, unique password.</value>
+    <value>Derives the encryption key from the password. The calculation is deliberately costly, so that every attempt to guess the password takes time and memory; it runs once per operation and adds a few seconds at most. It does not make up for a short or reused password.</value>
   </data>
   <data name="CompressionIntro" xml:space="preserve">
-    <value>Shrinks your data with Zstandard before it is encrypted, so your backups take up less space.</value>
+    <value>Reduces the size of the data with Zstandard before it is encrypted. The option sets the balance between the space a backup takes up and the time needed to create and restore it. Repeated data is stored only once with any of the options.</value>
   </data>
   <data name="NoneCompressionName" xml:space="preserve">
     <value>None</value>
   </data>
   <data name="NoneCompressionSummary" xml:space="preserve">
-    <value>The fastest, but saves no space.</value>
+    <value>No compression: the fastest option, with no space saved. Suited to content that is already compressed, such as photos, video, or music.</value>
   </data>
   <data name="NoneCompressionDescription" xml:space="preserve">
-    <value>Data is encrypted as is. It is the fastest option, but a backup takes up as much space as your files.</value>
+    <value>Data is encrypted without being compressed. It is the option that needs the least processor time to create and to restore a backup, which takes up about as much space as the source files.</value>
   </data>
   <data name="PasswordLabel" xml:space="preserve">
     <value>Password</value>
   </data>
   <data name="PasswordHint" xml:space="preserve">
-    <value>Enter a strong password…</value>
+    <value>8 to 256 characters</value>
   </data>
   <data name="BackupPasswordHint" xml:space="preserve">
-    <value>Enter the backup password…</value>
+    <value>Password the backup was created with</value>
   </data>
   <data name="ConfirmPasswordLabel" xml:space="preserve">
     <value>Confirm password</value>
   </data>
   <data name="ConfirmPasswordHint" xml:space="preserve">
-    <value>Repeat the password…</value>
+    <value>The same password</value>
   </data>
   <data name="RevealPasswordTooltip" xml:space="preserve">
     <value>Show password</value>
   </data>
   <data name="GenerateButton" xml:space="preserve">
-    <value>Generate</value>
+    <value>Generate password</value>
   </data>
   <data name="StartBackup" xml:space="preserve">
-    <value>Start backup</value>
+    <value>Create backup</value>
   </data>
   <data name="StartUpdate" xml:space="preserve">
     <value>Update backup</value>
@@ -310,13 +310,13 @@
     <value>{0:N0} of {1:N0} files</value>
   </data>
   <data name="ElapsedFormat" xml:space="preserve">
-    <value>Elapsed: {0}</value>
+    <value>Elapsed time: {0}</value>
   </data>
   <data name="DetectMissing" xml:space="preserve">
-    <value>No backup was found in this folder.</value>
+    <value>This folder does not contain a backup.</value>
   </data>
   <data name="DetectFound" xml:space="preserve">
-    <value>Encrypted backup found. Enter its password to continue.</value>
+    <value>This folder contains a backup. Enter its password to continue.</value>
   </data>
   <data name="WarningsTitle" xml:space="preserve">
     <value>Warnings</value>
@@ -325,22 +325,22 @@
     <value>Continue</value>
   </data>
   <data name="DismissButton" xml:space="preserve">
-    <value>Dismiss</value>
+    <value>Cancel</value>
   </data>
   <data name="ResultSuccessTitle" xml:space="preserve">
     <value>Operation completed</value>
   </data>
   <data name="ResultPartialTitle" xml:space="preserve">
-    <value>Completed with errors</value>
+    <value>Operation completed with errors</value>
   </data>
   <data name="ResultErrorTitle" xml:space="preserve">
-    <value>Operation failed</value>
+    <value>The operation could not be completed</value>
   </data>
   <data name="ResultCancelled" xml:space="preserve">
-    <value>Operation cancelled</value>
+    <value>Operation canceled</value>
   </data>
   <data name="ResultFilesFormat" xml:space="preserve">
-    <value>{0:N0} of {1:N0} files processed</value>
+    <value>Files processed: {0:N0} of {1:N0}</value>
   </data>
   <data name="ResultDurationFormat" xml:space="preserve">
     <value>Duration: {0}</value>
@@ -352,10 +352,10 @@
     <value>Language</value>
   </data>
   <data name="LanguageSystemDefault" xml:space="preserve">
-    <value>System default</value>
+    <value>System language</value>
   </data>
   <data name="LanguageRestartNote" xml:space="preserve">
-    <value>Language changes apply after restarting the application.</value>
+    <value>The language change takes effect when the application is restarted.</value>
   </data>
   <data name="SaveButton" xml:space="preserve">
     <value>Save</value>
@@ -370,7 +370,7 @@
     <value>Version {0}</value>
   </data>
   <data name="PickFolderTitle" xml:space="preserve">
-    <value>Select a folder</value>
+    <value>Select folder</value>
   </data>
   <data name="WindowMinimize" xml:space="preserve">
     <value>Minimize</value>
@@ -385,88 +385,88 @@
     <value>AEGIS-256</value>
   </data>
   <data name="Aegis256Description" xml:space="preserve">
-    <value>A modern cipher built on the AES round function. Almost every current processor has dedicated AES instructions, which make it the fastest option, and its 256-bit nonces and authentication tags give it a wider security margin than AES-GCM. It is the default on processors with those instructions; without them it is slow and not protected against timing attacks, so XChaCha20-Poly1305 is the default there.</value>
+    <value>Authenticated cipher built on the AES round function. With the AES instructions that almost every current processor includes, it is the faster of the two ciphers. Without them it runs in software: it is slower and is not protected against timing side-channel attacks.</value>
   </data>
   <data name="Aegis256Summary" xml:space="preserve">
-    <value>Recommended on processors with AES instructions, and the default on them. The fastest on almost any computer.</value>
+    <value>The faster cipher on processors with AES instructions. Suited to backups that are only used on computers that have them.</value>
   </data>
   <data name="XChaCha20Poly1305DisplayName" xml:space="preserve">
     <value>XChaCha20-Poly1305</value>
   </data>
   <data name="XChaCha20Poly1305Description" xml:space="preserve">
-    <value>The extended-nonce variant of ChaCha20-Poly1305, the cipher used in TLS 1.3 and WireGuard. It is designed to be fast without help from the hardware, which makes it the best choice, and the default, on older or low-power processors that lack AES instructions. On other computers, AEGIS-256 is usually faster.</value>
+    <value>Variant of ChaCha20-Poly1305, the cipher standardized in RFC 8439 and used in TLS 1.3 and WireGuard. It runs in constant time without relying on special processor instructions, so it is fast and protected against timing attacks on any computer. On processors with AES instructions it is slower than AEGIS-256.</value>
   </data>
   <data name="XChaCha20Poly1305Summary" xml:space="preserve">
-    <value>Modern and fast, even without AES acceleration. The default on processors without it.</value>
+    <value>Fast on any processor, with or without AES instructions. Suited to older or low-power computers, or when it is not known which computers the backup will be used on.</value>
   </data>
   <data name="Argon2idDisplayName" xml:space="preserve">
     <value>Argon2id</value>
   </data>
   <data name="Argon2idDescription" xml:space="preserve">
-    <value>The recommended variant of Argon2, winner of the Password Hashing Competition, and the method that OWASP and RFC 9106 advise today. Each password attempt needs 256 MB of memory, which makes large-scale attacks with graphics cards or specialized hardware very expensive. It is the right choice for almost everyone.</value>
+    <value>Variant of Argon2, the winning algorithm of the Password Hashing Competition, specified in RFC 9106. New backups use it with 256 MB of memory and 4 passes, and every attempt to guess the password has that same cost, which limits large-scale attacks with graphics cards or specialized hardware. A computer needs 256 MB of free memory to open a backup. It is the only key derivation function available in this version.</value>
   </data>
   <data name="Argon2idSummary" xml:space="preserve">
-    <value>Recommended (default). The best protection against attacks.</value>
+    <value>Requires 256 MB of memory for every attempt to guess the password, which makes attacks with graphics cards and specialized hardware costly.</value>
   </data>
   <data name="FullCompressionName" xml:space="preserve">
     <value>Full</value>
   </data>
   <data name="FullCompressionSummary" xml:space="preserve">
-    <value>Compresses everything, even what will not shrink.</value>
+    <value>Compresses all data: the slowest option and the smallest backup. Suited to cases where space on the destination is the priority.</value>
   </data>
   <data name="FullCompressionDescription" xml:space="preserve">
-    <value>Compresses all your data, even data that barely shrinks, which takes longer for little extra savings.</value>
+    <value>Compresses all data, including files in formats that are already compressed. The backup is slightly smaller than with Automatic and takes longer to create and to restore.</value>
   </data>
   <data name="SelectiveCompressionName" xml:space="preserve">
     <value>Automatic</value>
   </data>
   <data name="SelectiveCompressionSummary" xml:space="preserve">
-    <value>Recommended (default). Compresses only what really shrinks.</value>
+    <value>Compresses all data except files in formats that are already compressed. Suited to mixed content, such as documents alongside photos, video, or music.</value>
   </data>
   <data name="SelectiveCompressionDescription" xml:space="preserve">
-    <value>Compresses only the data that really benefits from it and stores the rest as it is. A backup takes only slightly longer than without compression and takes up less space.</value>
+    <value>The file extension decides: files in formats that are already compressed (images, video, audio, archives, and Office documents) are stored without compression, and all other files are compressed. The backup is almost as small as with Full and takes less time to create and to restore.</value>
   </data>
   <data name="SourcePathEmpty" xml:space="preserve">
-    <value>Select a source folder.</value>
+    <value>Select the source folder.</value>
   </data>
   <data name="SourcePathNotExist" xml:space="preserve">
     <value>The source folder does not exist.</value>
   </data>
   <data name="SourcePathNotExistFormat" xml:space="preserve">
-    <value>The selected source folder does not exist: {0}</value>
+    <value>The source folder does not exist: {0}</value>
   </data>
   <data name="SourceMustBeDirectory" xml:space="preserve">
-    <value>The source must be a folder, not a single file. Please choose a folder.</value>
+    <value>The source must be a folder, not a file.</value>
   </data>
   <data name="SourceDirectoryEmpty" xml:space="preserve">
-    <value>The selected folder contains no files to back up.</value>
+    <value>The source folder does not contain any files.</value>
   </data>
   <data name="SourceAccessDenied" xml:space="preserve">
-    <value>Access to the source folder was denied. Check its permissions.</value>
+    <value>The source folder cannot be accessed. Check its permissions.</value>
   </data>
   <data name="SourceAccessErrorFormat" xml:space="preserve">
     <value>Could not read the source folder: {0}</value>
   </data>
   <data name="DestinationPathEmpty" xml:space="preserve">
-    <value>Select a destination folder.</value>
+    <value>Select the destination folder.</value>
   </data>
   <data name="DestinationDriveNotAccessibleFormat" xml:space="preserve">
-    <value>The destination drive '{0}' does not exist or is not accessible.</value>
+    <value>The destination drive “{0}” does not exist or cannot be accessed.</value>
   </data>
   <data name="DestinationInvalidFormat" xml:space="preserve">
     <value>The destination folder cannot be used: {0}</value>
   </data>
   <data name="SourceDestinationSameDirectory" xml:space="preserve">
-    <value>The source and destination folders cannot be the same. Choose a different destination.</value>
+    <value>The source folder and the destination folder cannot be the same.</value>
   </data>
   <data name="DestinationInsideSource" xml:space="preserve">
-    <value>The destination folder cannot be inside the source folder, or the backup would include itself.</value>
+    <value>The destination folder cannot be inside the source folder: the backup would include itself.</value>
   </data>
   <data name="SourceInsideDestination" xml:space="preserve">
-    <value>The source folder cannot be inside the destination folder. Choose a different path.</value>
+    <value>The source folder cannot be inside the destination folder.</value>
   </data>
   <data name="InvalidPathFormat" xml:space="preserve">
-    <value>Invalid path {0}: {1}</value>
+    <value>The path {0} is not valid: {1}</value>
   </data>
   <data name="PasswordRequired" xml:space="preserve">
     <value>Enter the password.</value>
@@ -475,28 +475,28 @@
     <value>The password must be at least 8 characters long.</value>
   </data>
   <data name="PasswordTooLong" xml:space="preserve">
-    <value>The password is too long (maximum 256 characters).</value>
+    <value>The password must be at most 256 characters long.</value>
   </data>
   <data name="PasswordLeadingTrailingSpaces" xml:space="preserve">
-    <value>The password must not start or end with a space.</value>
+    <value>The password cannot start or end with a space.</value>
   </data>
   <data name="ConfirmPasswordRequired" xml:space="preserve">
     <value>Confirm the password.</value>
   </data>
   <data name="PasswordMismatch" xml:space="preserve">
-    <value>The password and its confirmation do not match.</value>
+    <value>The passwords do not match.</value>
   </data>
   <data name="LowDiskSpaceFormat" xml:space="preserve">
-    <value>Low disk space: {0} available, about {1} needed.</value>
+    <value>The destination drive may not have enough free space: {0} available, about {1} needed.</value>
   </data>
   <data name="DestinationExistingFilesFormat" xml:space="preserve">
-    <value>The destination already contains {0:N0} file(s). Files with the same name will be overwritten.</value>
+    <value>The destination folder already contains files ({0:N0}). Those with the same name as a file in the backup will be overwritten.</value>
   </data>
   <data name="WeakPasswordWarning" xml:space="preserve">
-    <value>The password is weaker than recommended. Consider a longer or more varied one.</value>
+    <value>The password is weak. A longer one, or one with a wider variety of characters, gives better protection.</value>
   </data>
   <data name="NoFilesInSourceDirectory" xml:space="preserve">
-    <value>No files to back up were found in the source folder.</value>
+    <value>The source folder does not contain any files.</value>
   </data>
   <data name="FileBackupErrorFormat" xml:space="preserve">
     <value>Could not back up {0}: {1}</value>
@@ -508,25 +508,25 @@
     <value>Could not write the manifest: {0}</value>
   </data>
   <data name="ManifestInvalidMasterSalt" xml:space="preserve">
-    <value>Failed to write the manifest: the master salt is not the required length.</value>
+    <value>Could not write the manifest: the master salt does not have the required length.</value>
   </data>
   <data name="ManifestUnsupportedAlgorithm" xml:space="preserve">
-    <value>Failed to write the manifest: it names an algorithm this version does not support.</value>
+    <value>Could not write the manifest: it names an algorithm that this version does not support.</value>
   </data>
   <data name="DecryptionErrorFormat" xml:space="preserve">
     <value>Could not restore {0}: {1}</value>
   </data>
   <data name="ManifestRequiredForUpdate" xml:space="preserve">
-    <value>No backup manifest (manifest.bzc) was found in the backup folder, so there is nothing to update.</value>
+    <value>The backup folder does not contain a manifest (manifest.bzc), so there is nothing to update.</value>
   </data>
   <data name="ManifestRequiredForDecryption" xml:space="preserve">
-    <value>No backup manifest (manifest.bzc) was found in the backup folder, so there is nothing to restore.</value>
+    <value>The backup folder does not contain a manifest (manifest.bzc), so there is nothing to restore.</value>
   </data>
   <data name="BackupDestinationMustExist" xml:space="preserve">
     <value>The backup folder does not exist.</value>
   </data>
   <data name="InvalidPassword" xml:space="preserve">
-    <value>The password is incorrect, or the backup manifest is damaged.</value>
+    <value>The password is incorrect or the backup manifest is damaged.</value>
   </data>
   <data name="UnexpectedErrorFormat" xml:space="preserve">
     <value>An unexpected error occurred: {0}</value>
@@ -535,67 +535,67 @@
     <value>Benchmark</value>
   </data>
   <data name="BenchmarkDescription" xml:space="preserve">
-    <value>Estimate how long backing up a given amount of data would take with the selected options, measured on your hardware.</value>
+    <value>Estimates how long a backup of the given amount of data would take with the options selected on this page, based on a measurement on this computer. The options do not need to be saved to be compared.</value>
   </data>
   <data name="BenchmarkDataAmountLabel" xml:space="preserve">
     <value>Amount of data</value>
   </data>
   <data name="BenchmarkDataAmountHint" xml:space="preserve">
-    <value>e.g. 100 or 1.5</value>
+    <value>For example, 100 or 1.5</value>
   </data>
   <data name="BenchmarkRunButton" xml:space="preserve">
     <value>Estimate</value>
   </data>
   <data name="BenchmarkRunningText" xml:space="preserve">
-    <value>Measuring your hardware…</value>
+    <value>Measuring the performance of this computer…</value>
   </data>
   <data name="BenchmarkResultDurationFormat" xml:space="preserve">
-    <value>Estimated time for {0}: ~{1}</value>
+    <value>Estimated time for {0}: {1}</value>
   </data>
   <data name="BenchmarkResultThroughputFormat" xml:space="preserve">
-    <value>Processing speed: ~{0}/s</value>
+    <value>Processing speed: {0}/s</value>
   </data>
   <data name="BenchmarkDisclaimer" xml:space="preserve">
-    <value>Rough estimate of processing time on your CPU, for many files and for a single large file. Actual time also depends on disk speed and is reduced by deduplication of repeated data.</value>
+    <value>The estimate assumes many files processed in parallel and covers processor time only. The actual time also depends on the speed of the drives, and is shorter when there is repeated data, which is stored only once.</value>
   </data>
   <data name="BenchmarkInvalidAmount" xml:space="preserve">
-    <value>Enter a valid amount of data greater than zero.</value>
+    <value>Enter an amount of data greater than zero.</value>
   </data>
   <data name="BenchmarkFailed" xml:space="preserve">
-    <value>Could not complete the benchmark. Please try again.</value>
+    <value>Could not complete the benchmark. Try again.</value>
   </data>
   <data name="NavVerify" xml:space="preserve">
     <value>Verify</value>
   </data>
   <data name="VerifyTitle" xml:space="preserve">
-    <value>Verify Integrity</value>
+    <value>Verify backup</value>
   </data>
   <data name="VerifySubtitle" xml:space="preserve">
-    <value>Check that a backup is complete and undamaged, without restoring it.</value>
+    <value>Check that a backup is complete and intact, without restoring its files.</value>
   </data>
   <data name="StartVerify" xml:space="preserve">
-    <value>Verify integrity</value>
+    <value>Verify backup</value>
   </data>
   <data name="IntegrityErrorFormat" xml:space="preserve">
-    <value>Integrity check failed for {0}: {1}</value>
+    <value>Integrity error in {0}: {1}</value>
   </data>
   <data name="VerifyInvalidPassword" xml:space="preserve">
     <value>Could not open the backup: the password is incorrect or the manifest is damaged.</value>
   </data>
   <data name="VerifySuccessTitle" xml:space="preserve">
-    <value>Backup is intact</value>
+    <value>The backup is complete and intact</value>
   </data>
   <data name="VerifyPartialTitle" xml:space="preserve">
-    <value>Integrity check failed</value>
+    <value>Integrity errors were found</value>
   </data>
   <data name="VerifyFailureTitle" xml:space="preserve">
-    <value>Verification failed</value>
+    <value>The backup could not be verified</value>
   </data>
   <data name="ResultUpdateDetailsFormat" xml:space="preserve">
-    <value>{0:N0} unchanged · {1:N0} removed from the backup</value>
+    <value>Unchanged: {0:N0} · Removed from the backup: {1:N0}</value>
   </data>
   <data name="ResultNoChanges" xml:space="preserve">
-    <value>No file had changed: the backup was already up to date.</value>
+    <value>No changes: the backup was already up to date.</value>
   </data>
   <data name="ListSeparator" xml:space="preserve">
     <value>, </value>
@@ -604,64 +604,64 @@
     <value>…</value>
   </data>
   <data name="DetectPathNotFound" xml:space="preserve">
-    <value>This folder does not exist.</value>
+    <value>The folder does not exist.</value>
   </data>
   <data name="DetectNotADirectory" xml:space="preserve">
-    <value>Select the backup folder, not a file inside it.</value>
+    <value>The path is a file. Select the backup folder.</value>
   </data>
   <data name="DetectDamaged" xml:space="preserve">
-    <value>A backup was found, but its manifest is damaged or incomplete.</value>
+    <value>This folder contains a backup, but its manifest (manifest.bzc) is damaged or incomplete.</value>
   </data>
   <data name="DetectUnsupported" xml:space="preserve">
-    <value>This backup was written in a format or with an algorithm this version does not support.</value>
+    <value>This backup uses a format or an algorithm that this version of BackupZCrypt does not support.</value>
   </data>
   <data name="PasswordHintTooShort" xml:space="preserve">
-    <value>Use at least 8 characters.</value>
+    <value>Must be at least 8 characters long.</value>
   </data>
   <data name="PasswordHintTooLong" xml:space="preserve">
-    <value>Use at most 256 characters.</value>
+    <value>Must be at most 256 characters long.</value>
   </data>
   <data name="PasswordHintSpaces" xml:space="preserve">
-    <value>The password must not start or end with a space.</value>
+    <value>Cannot start or end with a space.</value>
   </data>
   <data name="CopyPasswordTooltip" xml:space="preserve">
-    <value>Copy (the clipboard is cleared after 30 seconds)</value>
+    <value>Copy password (cleared from the clipboard after 30 seconds)</value>
   </data>
   <data name="CheckBreachTooltip" xml:space="preserve">
-    <value>Check against known data breaches</value>
+    <value>Check the password against known data breaches</value>
   </data>
   <data name="PasswordBreachChecking" xml:space="preserve">
-    <value>Checking against known data breaches…</value>
+    <value>Checking known data breaches…</value>
   </data>
   <data name="PasswordBreached" xml:space="preserve">
-    <value>This password has been found in known data breaches. Choose a different password.</value>
+    <value>This password appears in known data breaches. Use a different password.</value>
   </data>
   <data name="PasswordNotBreached" xml:space="preserve">
-    <value>This password was not found in any known data breach.</value>
+    <value>This password does not appear in any known data breach.</value>
   </data>
   <data name="PasswordBreachUnavailable" xml:space="preserve">
-    <value>The breach check could not be completed. Check your internet connection and try again.</value>
+    <value>Could not complete the breach check. Check the internet connection and try again.</value>
   </data>
   <data name="SettingsSaveFailed" xml:space="preserve">
-    <value>The settings could not be saved. Check that the settings file can be written.</value>
+    <value>Could not save the settings. Check that the settings file can be written.</value>
   </data>
   <data name="SettingsUnsavedChanges" xml:space="preserve">
-    <value>You have unsaved changes.</value>
+    <value>There are unsaved changes.</value>
   </data>
   <data name="BenchmarkLargeFileFormat" xml:space="preserve">
-    <value>As a single large file: ~{0} (~{1}/s)</value>
+    <value>If the data is a single large file: {0} ({1}/s)</value>
   </data>
   <data name="DestinationNotEmpty" xml:space="preserve">
-    <value>The destination folder already contains files that are not part of a backup. Choose an empty folder, or a folder holding a previous backup to replace it. Nothing has been deleted.</value>
+    <value>The destination folder contains files that do not belong to a backup. Select an empty folder, or one that holds a previous backup, which will be replaced. Nothing was changed.</value>
   </data>
   <data name="DestinationContainsBackup" xml:space="preserve">
-    <value>The destination already contains a backup. It will be replaced once the new backup has been written completely; until then it stays intact.</value>
+    <value>The destination folder already holds a backup. It will be replaced once the new backup has been written completely; until then it is kept intact.</value>
   </data>
   <data name="DestinationIsFile" xml:space="preserve">
-    <value>The destination is a file, not a folder.</value>
+    <value>The destination must be a folder, not a file.</value>
   </data>
   <data name="PathMustBeAbsoluteFormat" xml:space="preserve">
-    <value>Enter a full path, including the drive or root folder: {0}</value>
+    <value>The path must be complete and include the drive or the root folder: {0}</value>
   </data>
   <data name="PathInvalidCharactersFormat" xml:space="preserve">
     <value>The path contains characters that are not allowed: {0}</value>
@@ -670,49 +670,49 @@
     <value>The backup manifest (manifest.bzc) is damaged or incomplete.</value>
   </data>
   <data name="ManifestUnsupported" xml:space="preserve">
-    <value>This backup was written in a format or with an algorithm this version of BackupZCrypt does not support.</value>
+    <value>This backup uses a format or an algorithm that this version of BackupZCrypt does not support.</value>
   </data>
   <data name="BackupInUse" xml:space="preserve">
-    <value>The backup is being modified by another operation. Try again when it finishes.</value>
+    <value>Another operation is using the backup. Try again when it has finished.</value>
   </data>
   <data name="SourceLinksSkippedFormat" xml:space="preserve">
-    <value>{0:N0} link(s) (symbolic links or junctions) will not be followed or backed up: {1}</value>
+    <value>Symbolic links and junctions are not followed or backed up ({0:N0}): {1}</value>
   </data>
   <data name="SourceOnlyLinks" xml:space="preserve">
-    <value>The source folder only contains links (symbolic links or junctions), which are not backed up.</value>
+    <value>The source folder contains only symbolic links or junctions, which are not backed up.</value>
   </data>
   <data name="InaccessibleFolderFormat" xml:space="preserve">
-    <value>Could not read folder {0}: {1}</value>
+    <value>Could not read the folder {0}: {1}</value>
   </data>
   <data name="SourceInaccessibleFoldersFormat" xml:space="preserve">
-    <value>{0:N0} folder(s) cannot be read and will be skipped: {1}</value>
+    <value>Folders that cannot be read and will be skipped ({0:N0}): {1}</value>
   </data>
   <data name="NameCollisionFormat" xml:space="preserve">
-    <value>{0} was skipped: once Unicode is normalized, its name is the same as {1}.</value>
+    <value>{0} was skipped: after Unicode normalization, its name is the same as that of {1}.</value>
   </data>
   <data name="SourceNameCollisionsFormat" xml:space="preserve">
-    <value>{0:N0} file(s) have the same name as another file once Unicode is normalized and will be skipped: {1}</value>
+    <value>Files that will be skipped because, after Unicode normalization, their name is the same as that of another file ({0:N0}): {1}</value>
   </data>
   <data name="UpdateRemovesFilesFormat" xml:space="preserve">
-    <value>{0:N0} file(s) in the backup are no longer in the source and will be removed from the backup: {1}</value>
+    <value>Files that are no longer in the source folder and will be removed from the backup ({0:N0}): {1}</value>
   </data>
   <data name="UpdateSourceMismatchFormat" xml:space="preserve">
-    <value>None of the files in the backup ({0:N0}) exist in the selected source folder. Check that it is the right folder: continuing replaces the whole content of the backup.</value>
+    <value>None of the files in the backup ({0:N0}) exist in the selected source folder. Check that it is the correct folder: continuing replaces the entire contents of the backup.</value>
   </data>
   <data name="RestoreNameNotSupportedFormat" xml:space="preserve">
-    <value>{0} cannot be restored on this system because its name is not valid here.</value>
+    <value>{0} was not restored: its name is not valid on this system.</value>
   </data>
   <data name="RestoreNameConflictFormat" xml:space="preserve">
-    <value>{0} was not restored: on this system it has the same name as {1}.</value>
+    <value>{0} was not restored: on this system its name is the same as that of {1}.</value>
   </data>
   <data name="RestoreTargetInsideBackupFormat" xml:space="preserve">
-    <value>{0} was not restored because it would be written inside the backup folder.</value>
+    <value>{0} was not restored: it would have been written inside the backup folder.</value>
   </data>
   <data name="DamagedChunksSetAsideFormat" xml:space="preserve">
-    <value>{0:N0} damaged chunk(s) were set aside. Run Update from the original source folder to repair the affected files.</value>
+    <value>Damaged chunks set aside: {0:N0}. To repair the affected files, update the backup from the original source folder.</value>
   </data>
   <data name="FatFileSystemWarning" xml:space="preserve">
-    <value>The destination drive uses FAT32, which limits how many files a folder can hold; a backup this large may fail part-way. Use an NTFS or exFAT drive.</value>
+    <value>The destination drive uses FAT32, which limits the number of files in a folder. A backup of this size may fail before it finishes; an NTFS or exFAT drive does not have that limit.</value>
   </data>
   <data name="ReasonAccessDenied" xml:space="preserve">
     <value>access denied</value>
@@ -730,7 +730,7 @@
     <value>the disk is full</value>
   </data>
   <data name="ReasonDataCorrupted" xml:space="preserve">
-    <value>the stored data is damaged or was modified</value>
+    <value>the stored data is damaged or has been modified</value>
   </data>
   <data name="ReasonChunkMissing" xml:space="preserve">
     <value>a chunk of the backup is missing</value>
@@ -739,21 +739,21 @@
     <value>input/output error ({0})</value>
   </data>
   <data name="ManifestRequiredForVerify" xml:space="preserve">
-    <value>No backup manifest (manifest.bzc) was found in this folder, so there is nothing to verify.</value>
+    <value>The backup folder does not contain a manifest (manifest.bzc), so there is nothing to verify.</value>
   </data>
   <data name="ReasonNameNotSupported" xml:space="preserve">
     <value>its name cannot be stored in a backup</value>
   </data>
   <data name="SourceUnsupportedNamesFormat" xml:space="preserve">
-    <value>{0:N0} file(s) have names that cannot be stored in a backup and will be skipped: {1}</value>
+    <value>Files that will be skipped because their name cannot be stored in a backup ({0:N0}): {1}</value>
   </data>
   <data name="DestinationAccessDenied" xml:space="preserve">
     <value>The destination folder cannot be written to. Check its permissions.</value>
   </data>
   <data name="AlgorithmNotSupported" xml:space="preserve">
-    <value>The selected encryption, key derivation, or compression option is not supported by this version. Choose another one in Settings.</value>
+    <value>This version does not support the selected encryption, key derivation, or compression option. Select a different one in Settings.</value>
   </data>
   <data name="BackupLockIsLink" xml:space="preserve">
-    <value>The lock file (backup.lock) in the backup folder is a link (symbolic link or junction), so it was not opened and nothing was changed. Delete the link and try again.</value>
+    <value>The lock file (backup.lock) in the backup folder is a symbolic link or a junction, so it was not opened and nothing was changed. Delete the link and try again.</value>
   </data>
 </root>

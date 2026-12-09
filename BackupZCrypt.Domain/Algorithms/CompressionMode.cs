@@ -21,8 +21,8 @@ public enum CompressionMode
     Full = 1,
 
     /// <summary>
-    /// Only chunks that compression makes clearly smaller are compressed, and files in formats that
-    /// are already compressed are not even tried.
+    /// Every chunk is compressed except those of files whose extension names a format that is already
+    /// compressed.
     /// </summary>
     Selective = 2,
 }

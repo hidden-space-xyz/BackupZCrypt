@@ -9,12 +9,11 @@ namespace BackupZCrypt.Application.Engine;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="CompressionMode.Selective"/> spends compression only where it pays off. A file whose
+/// <see cref="CompressionMode.Selective"/> decides by the file's extension alone. A file whose
 /// extension names a format that is already compressed, such as a photo, a video, a song, an archive,
 /// or an Office document, is stored as it is without being tried, which saves the time compressing it
-/// would take for next to no gain. Every other chunk is compressed and kept compressed only when that
-/// makes it at least a sixteenth smaller, so content that hardly shrinks, whatever its name, is stored
-/// as it is and costs nothing to decompress on restore.
+/// would take for next to no gain. Every chunk of any other file is compressed and stored compressed,
+/// however much or little it shrinks, exactly as <see cref="CompressionMode.Full"/> stores it.
 /// </para>
 /// <para>
 /// None of this is part of the archive format: each chunk records whether it is compressed, so the
@@ -23,12 +22,6 @@ namespace BackupZCrypt.Application.Engine;
 /// </remarks>
 internal static class CompressionPolicy
 {
-    /// <summary>
-    /// The fraction of a chunk, as a divisor of its length, compression must save for
-    /// <see cref="ChunkCompression.WhenWorthwhile"/> to keep it compressed: a sixteenth, or 6.25%.
-    /// </summary>
-    internal const int MinimumSavingDivisor = 16;
-
     /// <summary>
     /// The extensions of formats whose content is already compressed or encrypted, which
     /// <see cref="CompressionMode.Selective"/> stores without trying to compress.
@@ -64,12 +57,9 @@ internal static class CompressionPolicy
     /// <returns>How such chunks are sealed.</returns>
     internal static ChunkCompression ForMode(CompressionMode mode)
     {
-        return mode switch
-        {
-            CompressionMode.Full => ChunkCompression.Always,
-            CompressionMode.Selective => ChunkCompression.WhenWorthwhile,
-            _ => ChunkCompression.Never,
-        };
+        return mode is CompressionMode.Full or CompressionMode.Selective
+            ? ChunkCompression.Always
+            : ChunkCompression.Never;
     }
 
     /// <summary>
@@ -83,22 +73,6 @@ internal static class CompressionPolicy
         return mode is CompressionMode.Selective && IsPrecompressed(relativePath)
             ? ChunkCompression.Never
             : ForMode(mode);
-    }
-
-    /// <summary>
-    /// Determines whether a compressed chunk saves enough to be sealed compressed under
-    /// <see cref="ChunkCompression.WhenWorthwhile"/>.
-    /// </summary>
-    /// <param name="plaintextLength">The length of the chunk.</param>
-    /// <param name="compressedLength">The length of its compressed form.</param>
-    /// <returns>
-    /// <see langword="true"/> when the compressed form is at least
-    /// <see cref="MinimumSavingDivisor"/>-th of the chunk smaller.
-    /// </returns>
-    internal static bool IsWorthKeeping(int plaintextLength, int compressedLength)
-    {
-        return compressedLength <= plaintextLength - (plaintextLength / MinimumSavingDivisor)
-            && compressedLength < plaintextLength;
     }
 
     /// <summary>

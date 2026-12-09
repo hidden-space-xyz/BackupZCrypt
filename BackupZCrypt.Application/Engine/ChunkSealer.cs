@@ -87,12 +87,10 @@ internal sealed class ChunkSealer(
     /// on disk.
     /// </summary>
     /// <remarks>
-    /// Compression runs before encryption so ciphertext is never compressed. Under
-    /// <see cref="ChunkCompression.WhenWorthwhile"/> a chunk compression does not shrink enough, as
-    /// <see cref="CompressionPolicy.IsWorthKeeping"/> judges, is sealed as its plaintext instead.
-    /// Every sealing draws a fresh nonce, so the same chunk never yields the same stored bytes twice;
-    /// identical content still deduplicates, because a chunk is found by the content hash the manifest
-    /// records for it rather than by its ciphertext.
+    /// Compression runs before encryption so ciphertext is never compressed. Every sealing draws a
+    /// fresh nonce, so the same chunk never yields the same stored bytes twice; identical content still
+    /// deduplicates, because a chunk is found by the content hash the manifest records for it rather
+    /// than by its ciphertext.
     /// </remarks>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <param name="chunkHash">The SHA-256 content hash of the chunk, owned by the caller.</param>
@@ -110,33 +108,24 @@ internal sealed class ChunkSealer(
         CancellationToken cancellationToken
     )
     {
+        if (compression is ChunkCompression.Never)
+        {
+            return (ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy), false);
+        }
+
         byte[]? compressed = null;
 
         try
         {
-            if (compression is not ChunkCompression.Never)
+            compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (compressed.Length > EngineLimits.MaximumCompressedChunkSize)
             {
-                compressed = await CompressAsync(compressionStrategy, chunk, cancellationToken)
-                    .ConfigureAwait(false);
+                throw new InvalidDataException("Compressed chunk exceeds the supported size.");
             }
 
-            if (
-                compressed is not null
-                && (
-                    compression is ChunkCompression.Always
-                    || CompressionPolicy.IsWorthKeeping(chunk.Length, compressed.Length)
-                )
-            )
-            {
-                if (compressed.Length > EngineLimits.MaximumCompressedChunkSize)
-                {
-                    throw new InvalidDataException("Compressed chunk exceeds the supported size.");
-                }
-
-                return (ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy), true);
-            }
-
-            return (ChunkCrypto.Seal(chunk.Span, chunkHash, encryptionKey, encryptionStrategy), false);
+            return (ChunkCrypto.Seal(compressed, chunkHash, encryptionKey, encryptionStrategy), true);
         }
         finally
         {

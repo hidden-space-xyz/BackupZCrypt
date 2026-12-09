@@ -18,8 +18,8 @@
 
         <Border Classes="section">
           <Grid ColumnDefinitions="176,*">
-            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.SectionDefaults}" />
-            <TextBlock Grid.Column="1" Classes="body" Text="{x:Static res:Strings.DefaultsNote}" />
+            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.SectionNewBackups}" />
+            <TextBlock Grid.Column="1" Classes="body" Text="{x:Static res:Strings.NewBackupsNote}" />
           </Grid>
         </Border>
 

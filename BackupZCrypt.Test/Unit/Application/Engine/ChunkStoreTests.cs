@@ -202,7 +202,7 @@ public sealed class ChunkStoreTests : IDisposable
     }
 
     [Fact]
-    internal async Task ChunkAndEncryptFile_Selective_CompressesOnlyChunksThatShrinkOfFilesNotAlreadyCompressed()
+    internal async Task ChunkAndEncryptFile_Selective_CompressesEveryChunkOfAFileUnlessItsExtensionNamesACompressedFormat()
     {
         var fileOperations = CreateFileOperations();
         var shrinks = CreateChunk(6);
@@ -217,8 +217,8 @@ public sealed class ChunkStoreTests : IDisposable
         Assert.Multiple(
             () => Assert.True(text.Chunks[0].Compressed),
             () => Assert.True(text.Chunks[0].Length < shrinks.Length),
-            () => Assert.False(text.Chunks[1].Compressed),
-            () => Assert.Equal(random.Length + SealOverhead, text.Chunks[1].Length),
+            () => Assert.True(text.Chunks[1].Compressed),
+            () => Assert.True(text.Chunks[1].Length > random.Length + SealOverhead),
             () => Assert.False(photo.Chunks[0].Compressed),
             () => Assert.Equal(shrinks.Length + SealOverhead, photo.Chunks[0].Length),
             () => Assert.Equal(text.Chunks[0], photo.Chunks[1])
