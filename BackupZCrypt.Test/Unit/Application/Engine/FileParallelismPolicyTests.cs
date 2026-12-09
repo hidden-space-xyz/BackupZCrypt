@@ -1,4 +1,3 @@
-using BackupZCrypt.Application.Benchmark;
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Domain.Archive;
 
@@ -51,10 +50,7 @@ public sealed class FileParallelismPolicyTests
     [InlineData(64, FileParallelismPolicy.MaximumChunksInFlight)]
     internal void ChunksInFlightForProcessorCount_IsOnePerProcessorFromTwoUpToTheCap(int processorCount, int expected)
     {
-        Assert.Multiple(
-            () => Assert.Equal(expected, FileParallelismPolicy.ChunksInFlightForProcessorCount(processorCount)),
-            () => Assert.Equal(expected, BackupBenchmarkService.ComputeChunkSlotCount(processorCount))
-        );
+        Assert.Equal(expected, FileParallelismPolicy.ChunksInFlightForProcessorCount(processorCount));
     }
 
     [Fact]

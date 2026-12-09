@@ -61,7 +61,6 @@ public sealed class FeatureDependencyTests
         ["Engine"] = ["Algorithms", "Common", "FileSystem", "Manifest"],
         ["Passwords"] = [],
         ["Settings"] = ["Algorithms", "Common"],
-        ["Benchmark"] = ["Algorithms", "Common", "Engine"],
         ["Backup"] = ["Algorithms", "Common", "Engine", "FileSystem", "Manifest", "Passwords"],
     };
 
@@ -85,7 +84,6 @@ public sealed class FeatureDependencyTests
         [
             "Application.Algorithms",
             "Application.Backup",
-            "Application.Benchmark",
             "Application.Common",
             "Application.Manifest",
             "Application.Passwords",

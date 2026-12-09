@@ -196,7 +196,7 @@
     <value>Configurar las copias nuevas</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión con los que se crean las copias nuevas, si su contraseña se comprueba en filtraciones de datos conocidas y el idioma de la aplicación. Las copias existentes conservan las opciones con las que se crearon. La prueba de rendimiento estima cuánto tardaría una copia en este equipo con las opciones seleccionadas. Las secciones siguientes explican cada opción y los casos para los que es adecuada.</value>
+    <value>En Ajustes se seleccionan el cifrado, la derivación de clave y la compresión con los que se crean las copias nuevas, si su contraseña se comprueba en filtraciones de datos conocidas y el idioma de la aplicación. Las copias existentes conservan las opciones con las que se crearon. Las secciones siguientes explican cada opción y los casos para los que es adecuada.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Ubicaciones</value>
@@ -525,39 +525,6 @@
   <data name="UnexpectedErrorFormat" xml:space="preserve">
     <value>Se produjo un error inesperado: {0}</value>
   </data>
-  <data name="BenchmarkSection" xml:space="preserve">
-    <value>Prueba de rendimiento</value>
-  </data>
-  <data name="BenchmarkDescription" xml:space="preserve">
-    <value>Estima cuánto tardaría una copia de la cantidad de datos indicada con las opciones seleccionadas en esta página, a partir de una medición en este equipo. No es necesario guardar las opciones para compararlas.</value>
-  </data>
-  <data name="BenchmarkDataAmountLabel" xml:space="preserve">
-    <value>Cantidad de datos</value>
-  </data>
-  <data name="BenchmarkDataAmountHint" xml:space="preserve">
-    <value>Por ejemplo, 100 o 1,5</value>
-  </data>
-  <data name="BenchmarkRunButton" xml:space="preserve">
-    <value>Estimar</value>
-  </data>
-  <data name="BenchmarkRunningText" xml:space="preserve">
-    <value>Midiendo el rendimiento de este equipo…</value>
-  </data>
-  <data name="BenchmarkResultDurationFormat" xml:space="preserve">
-    <value>Tiempo estimado para {0}: {1}</value>
-  </data>
-  <data name="BenchmarkResultThroughputFormat" xml:space="preserve">
-    <value>Velocidad de procesamiento: {0}/s</value>
-  </data>
-  <data name="BenchmarkDisclaimer" xml:space="preserve">
-    <value>La estimación supone muchos archivos procesados en paralelo y solo incluye el tiempo de procesador. El tiempo real depende además de la velocidad de las unidades y es menor cuando hay datos repetidos, que se guardan una sola vez.</value>
-  </data>
-  <data name="BenchmarkInvalidAmount" xml:space="preserve">
-    <value>Introduce una cantidad de datos mayor que cero.</value>
-  </data>
-  <data name="BenchmarkFailed" xml:space="preserve">
-    <value>No se pudo completar la prueba de rendimiento. Inténtalo de nuevo.</value>
-  </data>
   <data name="NavVerify" xml:space="preserve">
     <value>Verificar</value>
   </data>
@@ -656,9 +623,6 @@
   </data>
   <data name="SettingsUnsavedChanges" xml:space="preserve">
     <value>Hay cambios sin guardar.</value>
-  </data>
-  <data name="BenchmarkLargeFileFormat" xml:space="preserve">
-    <value>Si los datos son un único archivo grande: {0} ({1}/s)</value>
   </data>
   <data name="DestinationNotEmpty" xml:space="preserve">
     <value>La carpeta de destino contiene archivos que no pertenecen a una copia. Selecciona una carpeta vacía o una que contenga una copia anterior, que se sustituirá. No se modificó nada.</value>

@@ -229,12 +229,6 @@
     <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
   </Style>
 
-  <Style Selector="Border.readout">
-    <Setter Property="Background" Value="{StaticResource FieldBackgroundBrush}" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="16,14" />
-  </Style>
-
   <Style Selector="Border.actionBar">
     <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />

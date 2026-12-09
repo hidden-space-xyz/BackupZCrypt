@@ -132,12 +132,10 @@ internal abstract partial class OperationViewModelBase : ViewModelBase
     protected abstract OperationExecution CaptureExecution();
 
     /// <summary>
-    /// Applies the recently used paths to the page inputs. The default implementation does nothing.
+    /// Applies the recently used paths to the page inputs.
     /// </summary>
     /// <param name="recent">The recently used paths.</param>
-    protected virtual void ApplyRecentPaths(RecentPathSettings recent)
-    {
-    }
+    protected abstract void ApplyRecentPaths(RecentPathSettings recent);
 
     /// <summary>
     /// Called after <see cref="Password"/> changes, so a page can refresh whatever it derives from it.

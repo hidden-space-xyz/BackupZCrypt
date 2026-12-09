@@ -6,9 +6,9 @@ namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
 /// The stored form of a chunk: the byte layout its content is sealed into and opened from.
-/// Centralized here so every path that seals or opens chunks (backup, restore, verify, and the
-/// benchmark, all through the engine's chunk sealer and store) shares one identical layout and cannot
-/// silently diverge.
+/// Centralized here so every path that seals or opens chunks (backup, restore, and verify, all
+/// through the engine's chunk sealer and store) shares one identical layout and cannot silently
+/// diverge.
 /// </summary>
 /// <remarks>
 /// A stored chunk is <c>nonce ‖ ciphertext ‖ tag</c>, written into a pack file at the location the

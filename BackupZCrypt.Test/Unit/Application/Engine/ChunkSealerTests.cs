@@ -13,7 +13,7 @@ namespace BackupZCrypt.Test.Unit.Application.Engine;
 
 /// <summary>
 /// Unit tests for <see cref="ChunkSealer"/>, the single implementation of the stored chunk layout
-/// shared by the writer, the reader, and the benchmark.
+/// shared by the writer and the reader.
 /// </summary>
 /// <remarks>
 /// The committed format fixtures pin what the reader accepts; the known-answer case here pins what

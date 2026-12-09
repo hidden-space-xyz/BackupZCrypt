@@ -5,9 +5,7 @@ namespace BackupZCrypt.Application.Engine;
 /// <summary>
 /// Decides how much a chunked backup, update, restore, or verification processes at once: how many
 /// files, how many of them may hold a full read window, and how many chunks and chunk bytes are in
-/// flight. Centralized here so the backup engine and the benchmark that estimates its duration run
-/// the same number of pipelines: a benchmark that ran more would multiply its measured throughput by
-/// processors a real backup leaves idle and report a duration several times too short.
+/// flight.
 /// </summary>
 /// <remarks>
 /// Memory is bounded by bytes, not by a count of files or chunks: a large file holds a

@@ -16,7 +16,6 @@ public sealed class OptionModelsTests
             () => Assert.Equal("AEGIS-256", new EncryptionOption(EncryptionAlgorithm.Aegis256, "AEGIS-256", "d").ToString()),
             () => Assert.Equal("Argon2", new KeyDerivationOption(KeyDerivationAlgorithm.Argon2id, "Argon2", "d").ToString()),
             () => Assert.Equal("Full", new CompressionOption(CompressionMode.Full, "Full", "d").ToString()),
-            () => Assert.Equal("MB", new DataSizeUnitOption("MB", 1024 * 1024).ToString()),
             () => Assert.Equal("Español", new LanguageOption("es", "Español").ToString()),
             () => Assert.Equal("XChaCha20-Poly1305", new AlgorithmInfo("XChaCha20-Poly1305", "s", "d").ToString())
         );

@@ -1,9 +1,6 @@
 using BackupZCrypt.Application.Algorithms;
-using BackupZCrypt.Application.Benchmark;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Settings;
-using BackupZCrypt.Desktop.Presentation;
-using BackupZCrypt.Desktop.Resources;
 using BackupZCrypt.Desktop.ViewModels;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Test.Common;
@@ -17,7 +14,7 @@ namespace BackupZCrypt.Test.Unit.Desktop.ViewModels;
 /// <summary>
 /// Unit tests for the settings page: the option lists it builds from the algorithm catalog, the
 /// reload of the stored defaults and breach check setting each time the page is shown, persistence and
-/// the language restart note, and the benchmark amount parsing.
+/// the language restart note.
 /// </summary>
 public sealed class SettingsViewModelTests
 {
@@ -26,11 +23,6 @@ public sealed class SettingsViewModelTests
     /// preference through, and resolves the settings file path shown for reference from.
     /// </summary>
     private readonly ISettingsStore settingsStore = Substitute.For<ISettingsStore>();
-
-    /// <summary>
-    /// The substituted service behind the benchmark estimate.
-    /// </summary>
-    private readonly IBackupBenchmarkService benchmarkService = Substitute.For<IBackupBenchmarkService>();
 
     [Fact]
     internal void Constructor_ListsTheOptionsInTheOrderTheCatalogGivesThem()
@@ -41,7 +33,7 @@ public sealed class SettingsViewModelTests
             [CompressionMode.Automatic, CompressionMode.None]
         );
 
-        SettingsViewModel sut = new(this.settingsStore, this.benchmarkService, catalog);
+        SettingsViewModel sut = new(this.settingsStore, catalog);
 
         Assert.Multiple(
             () => Assert.Equal(catalog.EncryptionAlgorithms, sut.EncryptionOptions.Select(static option => option.Id)),
@@ -60,7 +52,6 @@ public sealed class SettingsViewModelTests
         _ = this.settingsStore.GetFilePath<BackupCreationSettings>().Returns("settings-path.json");
         SettingsViewModel sut = new(
             this.settingsStore,
-            this.benchmarkService,
             AlgorithmCatalogs.Offering(
                 [EncryptionAlgorithm.Aegis256],
                 [KeyDerivationAlgorithm.Argon2id],
@@ -83,7 +74,7 @@ public sealed class SettingsViewModelTests
         using var provider = TestHost.CreateProvider();
         var catalog = provider.GetRequiredService<IAlgorithmCatalog>();
 
-        SettingsViewModel sut = new(this.settingsStore, this.benchmarkService, catalog);
+        SettingsViewModel sut = new(this.settingsStore, catalog);
 
         List<string> names =
         [
@@ -358,180 +349,6 @@ public sealed class SettingsViewModelTests
         Assert.Same(sut.LanguageOptions[0], sut.SelectedLanguage);
     }
 
-    [Fact]
-    internal async Task RunBenchmarkCommand_WithALargeFileEstimate_DescribesIt()
-    {
-        var sut = CreateSut();
-        _ = this
-            .benchmarkService.EstimateAsync(Arg.Any<BenchmarkRequest>(), Arg.Any<CancellationToken>())
-            .Returns(
-                Result<BenchmarkEstimate>.Success(
-                    new BenchmarkEstimate(
-                        TimeSpan.FromMinutes(2),
-                        50_000_000,
-                        TimeSpan.FromMilliseconds(300),
-                        1,
-                        TimeSpan.FromMinutes(5),
-                        40_000_000
-                    )
-                )
-            );
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.True(sut.ShowBenchmarkResult),
-            () => Assert.False(string.IsNullOrEmpty(sut.BenchmarkLargeFileText))
-        );
-    }
-
-    [SetCulture("")]
-    [Theory]
-    [InlineData("", 1)]
-    [InlineData("   ", 1)]
-    [InlineData(null, 1)]
-    [InlineData("abc", 1)]
-    [InlineData("0", 1)]
-    [InlineData("-5", 1)]
-    [InlineData("0.0000001", 0)]
-    [InlineData("1e12", 2)]
-    internal async Task RunBenchmarkCommand_WithAnUnusableAmount_ReportsItAndRunsNothing(
-        string? amount,
-        int unitIndex
-    )
-    {
-        var sut = CreateSut();
-        var requests = StubBenchmark();
-
-        sut.BenchmarkDataAmount = amount!;
-        sut.SelectedDataUnit = sut.DataUnitOptions[unitIndex];
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.Empty(requests),
-            () => Assert.True(sut.HasBenchmarkError),
-            () => Assert.Equal(Strings.BenchmarkInvalidAmount, sut.BenchmarkError),
-            () => Assert.False(sut.ShowBenchmarkResult),
-            () => Assert.False(sut.IsBenchmarkRunning)
-        );
-    }
-
-    [SetCulture("")]
-    [Theory]
-    [InlineData("100", 0, 104857600L)]
-    [InlineData("1", 1, 1073741824L)]
-    [InlineData("1.5", 1, 1610612736L)]
-    [InlineData("1,5", 1, 1610612736L)]
-    [InlineData("1,000", 0, 1048576000L)]
-    [InlineData("1", 2, 1099511627776L)]
-    internal async Task RunBenchmarkCommand_ConvertsTheAmountAndUnitIntoBytesForTheSelectedAlgorithms(
-        string amount,
-        int unitIndex,
-        long expectedBytes
-    )
-    {
-        var sut = CreateSut();
-        StubStoredSettings(
-            new BackupCreationSettings(
-                EncryptionAlgorithm.XChaCha20Poly1305,
-                KeyDerivationAlgorithm.Argon2id,
-                CompressionMode.Full
-            ),
-            LanguageSettings.DefaultValue
-        );
-
-        var requests = StubBenchmark();
-
-        await sut.OnNavigatedToAsync();
-
-        sut.BenchmarkDataAmount = amount;
-        sut.SelectedDataUnit = sut.DataUnitOptions[unitIndex];
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.Single(requests),
-            () => Assert.Equal(expectedBytes, requests[0].DataBytes),
-            () => Assert.Equal(EncryptionAlgorithm.XChaCha20Poly1305, requests[0].EncryptionAlgorithm),
-            () => Assert.Equal(KeyDerivationAlgorithm.Argon2id, requests[0].KeyDerivationAlgorithm),
-            () => Assert.Equal(CompressionMode.Full, requests[0].Compression),
-            () => Assert.True(sut.ShowBenchmarkResult),
-            () => Assert.False(sut.HasBenchmarkError),
-            () =>
-                Assert.Contains(
-                    DurationFormatter.Format(TimeSpan.FromMinutes(2)),
-                    sut.BenchmarkDurationText,
-                    StringComparison.Ordinal
-                ),
-            () =>
-                Assert.Contains(
-                    ByteSizeFormatter.Format(50_000_000),
-                    sut.BenchmarkThroughputText,
-                    StringComparison.Ordinal
-                )
-        );
-    }
-
-    [SetCulture("es-ES")]
-    [Theory]
-    [InlineData("1.5", 1, 1610612736L)]
-    [InlineData("1,5", 1, 1610612736L)]
-    [InlineData("1.000", 0, 1048576000L)]
-    internal async Task RunBenchmarkCommand_InSpanish_ReadsAPointBeforeOneDigitAsTheDecimalSeparator(
-        string amount,
-        int unitIndex,
-        long expectedBytes
-    )
-    {
-        var sut = CreateSut();
-        var requests = StubBenchmark();
-
-        sut.BenchmarkDataAmount = amount;
-        sut.SelectedDataUnit = sut.DataUnitOptions[unitIndex];
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.Equal(expectedBytes, Assert.Single(requests).DataBytes),
-            () => Assert.Contains(sut.SelectedDataUnit.Name, sut.BenchmarkDurationText, StringComparison.Ordinal)
-        );
-    }
-
-    [SetCulture("")]
-    [Fact]
-    internal async Task RunBenchmarkCommand_WhenTheEstimateFails_ReplacesTheResultAndStaysRunnable()
-    {
-        var sut = CreateSut();
-        _ = StubBenchmark();
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-        var shownAfterTheSuccessfulRun = sut.ShowBenchmarkResult;
-
-        _ = this
-            .benchmarkService.EstimateAsync(
-                Arg.Any<BenchmarkRequest>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(
-                Result<BenchmarkEstimate>.Failure(
-                    MessageCode.UnexpectedErrorFormat,
-                    "no strategy registered"
-                )
-            );
-
-        await sut.RunBenchmarkCommand.ExecuteAsync(null);
-
-        Assert.Multiple(
-            () => Assert.True(shownAfterTheSuccessfulRun),
-            () => Assert.False(sut.ShowBenchmarkResult),
-            () => Assert.True(sut.HasBenchmarkError),
-            () => Assert.Equal(Strings.BenchmarkFailed, sut.BenchmarkError),
-            () => Assert.False(sut.IsBenchmarkRunning),
-            () => Assert.True(sut.RunBenchmarkCommand.CanExecute(null))
-        );
-    }
-
     /// <summary>
     /// Builds the page over a substituted catalog covering every algorithm, with the stored settings
     /// stubbed to the built-in defaults and the settings path resolved to a known value.
@@ -544,11 +361,7 @@ public sealed class SettingsViewModelTests
             .settingsStore.GetFilePath<BackupCreationSettings>()
             .Returns("settings-path.json");
 
-        return new SettingsViewModel(
-            this.settingsStore,
-            this.benchmarkService,
-            AlgorithmCatalogs.Every()
-        );
+        return new SettingsViewModel(this.settingsStore, AlgorithmCatalogs.Every());
     }
 
     /// <summary>
@@ -564,32 +377,5 @@ public sealed class SettingsViewModelTests
         _ = this
             .settingsStore.LoadAsync<LanguageSettings>(Arg.Any<CancellationToken>())
             .Returns(language);
-    }
-
-    /// <summary>
-    /// Makes the benchmark service return a fixed estimate and records every request it receives.
-    /// </summary>
-    /// <returns>The list the captured requests are appended to.</returns>
-    private List<BenchmarkRequest> StubBenchmark()
-    {
-        List<BenchmarkRequest> requests = [];
-
-        _ = this
-            .benchmarkService.EstimateAsync(
-                Arg.Do<BenchmarkRequest>(requests.Add),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(
-                Result<BenchmarkEstimate>.Success(
-                    new BenchmarkEstimate(
-                        TimeSpan.FromMinutes(2),
-                        50_000_000,
-                        TimeSpan.FromMilliseconds(300),
-                        1
-                    )
-                )
-            );
-
-        return requests;
     }
 }

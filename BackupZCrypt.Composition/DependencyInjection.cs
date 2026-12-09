@@ -1,6 +1,5 @@
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Backup;
-using BackupZCrypt.Application.Benchmark;
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Application.Manifest;
@@ -54,8 +53,8 @@ public static class DependencyInjection
     /// </para>
     /// <para>
     /// A front end depends only on the use-case services: <see cref="IBackupOperations"/>,
-    /// <see cref="ISettingsStore"/>, <see cref="IPasswordService"/>,
-    /// <see cref="IBackupBenchmarkService"/>, and <see cref="IAlgorithmCatalog"/>. Every other
+    /// <see cref="ISettingsStore"/>, <see cref="IPasswordService"/>, and
+    /// <see cref="IAlgorithmCatalog"/>. Every other
     /// registration is a collaborator of these.
     /// </para>
     /// </remarks>
@@ -93,7 +92,6 @@ public static class DependencyInjection
         _ = services.AddSingleton<BackupRestorer>();
         _ = services.AddSingleton<BackupPreviewer>();
         _ = services.AddSingleton<IChunkedBackupService, ChunkedBackupService>();
-        _ = services.AddSingleton<IBackupBenchmarkService, BackupBenchmarkService>();
         _ = services.AddSingleton<IBackupRequestValidator, BackupRequestValidator>();
         _ = services.AddSingleton<IManifestService, ManifestService>();
         _ = services.AddSingleton<IPasswordService, PasswordService>();

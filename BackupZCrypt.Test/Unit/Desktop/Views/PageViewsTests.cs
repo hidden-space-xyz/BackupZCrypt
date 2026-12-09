@@ -78,7 +78,6 @@ public sealed class PageViewsTests
                     () => Assert.Contains(lists, l => ReferenceEquals(l.ItemsSource, page.KeyDerivationOptions)),
                     () => Assert.Contains(lists, l => ReferenceEquals(l.ItemsSource, page.CompressionOptions)),
                     () => Assert.Contains(lists, l => ReferenceEquals(l.ItemsSource, page.LanguageOptions)),
-                    () => Assert.Contains(lists, l => ReferenceEquals(l.ItemsSource, page.DataUnitOptions)),
                     () => Assert.All(lists, static l => Assert.NotNull(l.SelectedItem))
                 );
             }

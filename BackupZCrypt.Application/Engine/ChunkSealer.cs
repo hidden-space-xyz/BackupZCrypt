@@ -15,9 +15,8 @@ namespace BackupZCrypt.Application.Engine;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the one path to the stored chunk layout and to the chunk hash. The writer, the reader,
-/// and the benchmark all go through it, so what a backup writes, what a restore accepts, and what the
-/// benchmark times cannot drift apart.
+/// This is the one path to the stored chunk layout and to the chunk hash. The writer and the reader
+/// both go through it, so what a backup writes and what a restore accepts cannot drift apart.
 /// </para>
 /// <para>
 /// The sealer holds the caller's keys rather than copies of them, such as the ones

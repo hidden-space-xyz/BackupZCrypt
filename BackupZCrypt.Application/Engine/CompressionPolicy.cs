@@ -56,8 +56,8 @@ internal static class CompressionPolicy
     );
 
     /// <summary>
-    /// Returns how chunks whose file is unknown are sealed under a compression mode, as when the
-    /// benchmark times synthetic data that belongs to no file.
+    /// Returns how chunks are sealed under a compression mode before the extension of their file is
+    /// taken into account.
     /// </summary>
     /// <param name="mode">The compression mode the archive is written with.</param>
     /// <returns>How such chunks are sealed.</returns>

@@ -56,7 +56,6 @@ a key that only your password can produce.**
 - **📊 Password Strength Meter** — A colour meter rates your password as you type with Passium's zxcvbn estimator, which knows the common words and names of 23 languages, and warns you before using a weak one
 - **🔍 Breach Check** — Before a backup is created, its password is checked against known data breaches with Have I Been Pwned's k-anonymity range API, and a breached password is refused: only the first 5 characters of its SHA-1 hash leave your computer. If the service cannot be reached you choose whether to go on without the check, and Settings can turn it off
 - **🛡️ Integrity Verification** — Check that a backup is complete and undamaged without restoring it
-- **⏱️ Backup Time Estimator** — Benchmarks the selected algorithms on your own hardware
 - **🌐 Portable Archives** — A backup written on one operating system restores identically on the other two
 - **🌍 Localized Interface** — Available in English and Spanish
 - **💻 Local Processing Only** — Your files and passwords never leave your computer, and nothing touches the network except the breach check, which Settings can turn off

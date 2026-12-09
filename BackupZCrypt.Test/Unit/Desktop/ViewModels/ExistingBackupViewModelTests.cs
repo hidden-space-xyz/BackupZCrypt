@@ -623,5 +623,10 @@ public sealed class ExistingBackupViewModelTests : IDisposable
         {
             return static (_, _, _) => Task.FromResult(SuccessOutcome());
         }
+
+        /// <inheritdoc/>
+        protected override void ApplyRecentPaths(RecentPathSettings recent)
+        {
+        }
     }
 }

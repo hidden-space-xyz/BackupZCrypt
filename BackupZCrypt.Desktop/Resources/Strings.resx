@@ -196,7 +196,7 @@
     <value>Configure new backups</value>
   </data>
   <data name="HelpSettingsText" xml:space="preserve">
-    <value>Settings is where the encryption, key derivation, and compression that new backups are created with are selected, along with whether their password is checked against known data breaches and the application language. Existing backups keep the options they were created with. The benchmark estimates how long a backup would take on this computer with the selected options. The sections below explain each option and the cases it is suited to.</value>
+    <value>Settings is where the encryption, key derivation, and compression that new backups are created with are selected, along with whether their password is checked against known data breaches and the application language. Existing backups keep the options they were created with. The sections below explain each option and the cases it is suited to.</value>
   </data>
   <data name="SectionLocations" xml:space="preserve">
     <value>Locations</value>
@@ -525,39 +525,6 @@
   <data name="UnexpectedErrorFormat" xml:space="preserve">
     <value>An unexpected error occurred: {0}</value>
   </data>
-  <data name="BenchmarkSection" xml:space="preserve">
-    <value>Benchmark</value>
-  </data>
-  <data name="BenchmarkDescription" xml:space="preserve">
-    <value>Estimates how long a backup of the given amount of data would take with the options selected on this page, based on a measurement on this computer. The options do not need to be saved to be compared.</value>
-  </data>
-  <data name="BenchmarkDataAmountLabel" xml:space="preserve">
-    <value>Amount of data</value>
-  </data>
-  <data name="BenchmarkDataAmountHint" xml:space="preserve">
-    <value>For example, 100 or 1.5</value>
-  </data>
-  <data name="BenchmarkRunButton" xml:space="preserve">
-    <value>Estimate</value>
-  </data>
-  <data name="BenchmarkRunningText" xml:space="preserve">
-    <value>Measuring the performance of this computer…</value>
-  </data>
-  <data name="BenchmarkResultDurationFormat" xml:space="preserve">
-    <value>Estimated time for {0}: {1}</value>
-  </data>
-  <data name="BenchmarkResultThroughputFormat" xml:space="preserve">
-    <value>Processing speed: {0}/s</value>
-  </data>
-  <data name="BenchmarkDisclaimer" xml:space="preserve">
-    <value>The estimate assumes many files processed in parallel and covers processor time only. The actual time also depends on the speed of the drives, and is shorter when there is repeated data, which is stored only once.</value>
-  </data>
-  <data name="BenchmarkInvalidAmount" xml:space="preserve">
-    <value>Enter an amount of data greater than zero.</value>
-  </data>
-  <data name="BenchmarkFailed" xml:space="preserve">
-    <value>Could not complete the benchmark. Try again.</value>
-  </data>
   <data name="NavVerify" xml:space="preserve">
     <value>Verify</value>
   </data>
@@ -656,9 +623,6 @@
   </data>
   <data name="SettingsUnsavedChanges" xml:space="preserve">
     <value>There are unsaved changes.</value>
-  </data>
-  <data name="BenchmarkLargeFileFormat" xml:space="preserve">
-    <value>If the data is a single large file: {0} ({1}/s)</value>
   </data>
   <data name="DestinationNotEmpty" xml:space="preserve">
     <value>The destination folder contains files that do not belong to a backup. Select an empty folder, or one that holds a previous backup, which will be replaced. Nothing was changed.</value>
