@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Desktop;
 using BackupZCrypt.Infrastructure.FileSystem;
-using BackupZCrypt.Test.Tools;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Architecture;
 
@@ -132,7 +132,7 @@ public sealed class FeatureDependencyTests
         var found = CompiledReferences(OuterAssembliesByProject[project].GetTypes(), AreaOf)
             .Concat(
                 SourceReferences(
-                    Path.Join(OnDiskFormatFixtures.RepositoryRoot, project),
+                    RepositoryLayout.ProjectDirectory(project),
                     static text => QualifiedAreaMentions(text).Select(static mention => mention.Feature)
                 )
             );
@@ -209,7 +209,7 @@ public sealed class FeatureDependencyTests
     [Fact]
     internal void EveryApplicationSourceFile_SitsInAFeatureFolderWithDocumentedRules()
     {
-        var projectRoot = Path.Join(OnDiskFormatFixtures.RepositoryRoot, ApplicationProject);
+        var projectRoot = RepositoryLayout.ProjectDirectory(ApplicationProject);
 
         var misplaced = SourceFiles(projectRoot, "*.cs")
             .Select(file => Path.GetRelativePath(projectRoot, file))
@@ -315,7 +315,7 @@ public sealed class FeatureDependencyTests
     /// <returns>The folder's full path.</returns>
     private static string FeatureFolder(string feature)
     {
-        return Path.Join(OnDiskFormatFixtures.RepositoryRoot, ApplicationProject, feature);
+        return Path.Join(RepositoryLayout.ProjectDirectory(ApplicationProject), feature);
     }
 
     /// <summary>

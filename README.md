@@ -166,7 +166,7 @@ dotnet nuget add source https://nuget.pkg.github.com/hidden-space-xyz/index.json
 git clone https://github.com/hidden-space-xyz/BackupZCrypt.git
 cd BackupZCrypt
 dotnet build BackupZCrypt.sln
-dotnet run --project BackupZCrypt.Desktop
+dotnet run --project src/BackupZCrypt.Desktop
 ```
 
 > [!NOTE]
@@ -182,14 +182,16 @@ dotnet test BackupZCrypt.sln
 
 ```text
 BackupZCrypt/
-├── BackupZCrypt.Domain/          Archive format, key schedule and cipher contracts, free of I/O
-├── BackupZCrypt.Application/     Use cases, the chunked backup engine and the ports they need
-├── BackupZCrypt.Infrastructure/  Encryption, key derivation, compression, chunking, file system, settings
-├── BackupZCrypt.Composition/     Dependency injection wiring shared by every front end
-├── BackupZCrypt.Desktop/         Cross-platform Avalonia UI (MVVM with CommunityToolkit.Mvvm)
-├── BackupZCrypt.Test/            xUnit suite: unit, integration, architecture and on-disk format tests
-├── scripts/                      Icon rendering and the coverage gate
-└── .github/workflows/            CI, CodeQL and release pipelines
+├── src/
+│   ├── BackupZCrypt.Domain/          Archive format, key schedule and cipher contracts, free of I/O
+│   ├── BackupZCrypt.Application/     Use cases, the chunked backup engine and the ports they need
+│   ├── BackupZCrypt.Infrastructure/  Encryption, key derivation, compression, chunking, file system, settings
+│   ├── BackupZCrypt.Composition/     Dependency injection wiring shared by every front end
+│   └── BackupZCrypt.Desktop/         Cross-platform Avalonia UI (MVVM with CommunityToolkit.Mvvm)
+├── tests/
+│   └── BackupZCrypt.Test/            xUnit suite: unit, integration, architecture and on-disk format tests
+├── scripts/                          Icon rendering and the coverage gate
+└── .github/workflows/                CI, CodeQL and release pipelines
 ```
 
 Project references point inward only, and architecture tests enforce it. See [AGENTS.md](AGENTS.md) for the
@@ -218,7 +220,7 @@ equivalents before opening a pull request:
 dotnet restore BackupZCrypt.sln
 dotnet tool restore
 dotnet build BackupZCrypt.sln --configuration Release --no-restore
-dotnet test BackupZCrypt.Test/BackupZCrypt.Test.csproj --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --coverage-settings BackupZCrypt.Test/CodeCoverage.config --results-directory TestResults/coverage
+dotnet test tests/BackupZCrypt.Test/BackupZCrypt.Test.csproj --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --coverage-settings tests/BackupZCrypt.Test/CodeCoverage.config --results-directory TestResults/coverage
 dotnet reportgenerator "-reports:TestResults/coverage/*.cobertura.xml" -targetdir:TestResults/coverage/report "-reporttypes:JsonSummary;Html"
 dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 95
 dotnet format whitespace BackupZCrypt.sln --verify-no-changes
@@ -233,7 +235,7 @@ BackupZCrypt is released under the [GNU General Public License v3.0](LICENSE). Y
 modify and redistribute it, and any derivative work must carry the same license.
 
 The interface uses the IBM Plex Sans typeface, embedded under the SIL Open Font License 1.1
-([`OFL.txt`](BackupZCrypt.Desktop/Styles/Fonts/OFL.txt)).
+([`OFL.txt`](src/BackupZCrypt.Desktop/Styles/Fonts/OFL.txt)).
 
 <p align="center">
   <img

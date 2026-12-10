@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-using BackupZCrypt.Test.Tools;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Architecture;
 
@@ -133,13 +133,13 @@ public sealed class LayerDependencyTests
     }
 
     /// <summary>
-    /// Loads a project file from the repository root.
+    /// Loads a project file from its folder under <c>src</c> or <c>tests</c>.
     /// </summary>
     /// <param name="project">The project name, without extension.</param>
     /// <returns>The parsed project file.</returns>
     private static XDocument ReadProject(string project)
     {
-        var path = Path.Join(RepositoryRoot, project, project + ".csproj");
+        var path = Path.Join(RepositoryLayout.ProjectDirectory(project), project + ".csproj");
 
         Assert.True(File.Exists(path), $"Could not find {path}.");
         return XDocument.Load(path);
@@ -151,16 +151,11 @@ public sealed class LayerDependencyTests
     /// <returns>The parsed properties file.</returns>
     private static XDocument ReadSharedBuildProperties()
     {
-        var path = Path.Join(RepositoryRoot, "Directory.Build.props");
+        var path = Path.Join(RepositoryLayout.Root, "Directory.Build.props");
 
         Assert.True(File.Exists(path), $"Could not find {path}.");
         return XDocument.Load(path);
     }
-
-    /// <summary>
-    /// Gets the repository root, reusing the lookup the format fixtures already perform.
-    /// </summary>
-    private static string RepositoryRoot => OnDiskFormatFixtures.RepositoryRoot;
 
     /// <summary>
     /// Determines whether a package reference is a build-time-only asset that ships nothing.

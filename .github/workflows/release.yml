@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  DESKTOP_PROJECT: BackupZCrypt.Desktop/BackupZCrypt.Desktop.csproj
+  DESKTOP_PROJECT: src/BackupZCrypt.Desktop/BackupZCrypt.Desktop.csproj
 
 jobs:
   version:

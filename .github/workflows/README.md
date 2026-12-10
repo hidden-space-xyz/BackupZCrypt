@@ -29,13 +29,13 @@ front end (the `BackupZCrypt.Desktop` project, whose assembly is named `BackupZC
 are exercised on the headless Avalonia platform, which needs no display on the Linux runner. The back
 end is gated as a whole because `Infrastructure` holds file-system code that branches on the operating
 system, so one runner can only take one side of those branches. The exact filter lives in
-[`BackupZCrypt.Test/CodeCoverage.config`](../../BackupZCrypt.Test/CodeCoverage.config).
+[`tests/BackupZCrypt.Test/CodeCoverage.config`](../../tests/BackupZCrypt.Test/CodeCoverage.config).
 
 ## CodeQL
 
-Pushes to `develop` or `master` that change a project, the solution, the shared build files,
-`global.json` or the workflow itself start CodeQL, which is independent of CI and does not gate
-publishing. A newer push to the same branch cancels the scan in progress. Findings never fail the run;
+Pushes to `develop` or `master` that change anything under `src` or `tests`, the solution, the shared
+build files, `global.json` or the workflow itself start CodeQL, which is independent of CI and does not
+gate publishing. A newer push to the same branch cancels the scan in progress. Findings never fail the run;
 review them in the repository's code scanning alerts or in the `codeql-sarif-csharp` workflow
 artifact, retained for 7 days. Only a broken build, analysis or upload fails it.
 

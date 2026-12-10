@@ -2,17 +2,21 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 18.2.11415.280
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Application", "BackupZCrypt.Application\BackupZCrypt.Application.csproj", "{26CD6445-F026-4284-94A2-A34D37FD8FB3}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Domain", "BackupZCrypt.Domain\BackupZCrypt.Domain.csproj", "{69491DCD-7FBC-43A5-98C2-1817D35F41ED}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F14EF6D0-3C21-4049-B8A3-41497D1AB5B1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Infrastructure", "BackupZCrypt.Infrastructure\BackupZCrypt.Infrastructure.csproj", "{C7CC51AB-F92B-426E-952F-A17231E77F9A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Application", "src\BackupZCrypt.Application\BackupZCrypt.Application.csproj", "{26CD6445-F026-4284-94A2-A34D37FD8FB3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Composition", "BackupZCrypt.Composition\BackupZCrypt.Composition.csproj", "{9710FF19-2111-400B-A903-AACAD9727EE4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Domain", "src\BackupZCrypt.Domain\BackupZCrypt.Domain.csproj", "{69491DCD-7FBC-43A5-98C2-1817D35F41ED}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Desktop", "BackupZCrypt.Desktop\BackupZCrypt.Desktop.csproj", "{A74FF284-6D7D-478A-BF15-763AFC7CC46F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Infrastructure", "src\BackupZCrypt.Infrastructure\BackupZCrypt.Infrastructure.csproj", "{C7CC51AB-F92B-426E-952F-A17231E77F9A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Test", "BackupZCrypt.Test\BackupZCrypt.Test.csproj", "{E924EA17-B9CF-4BED-9B6B-1AFC6D2A0B2B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Composition", "src\BackupZCrypt.Composition\BackupZCrypt.Composition.csproj", "{9710FF19-2111-400B-A903-AACAD9727EE4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Desktop", "src\BackupZCrypt.Desktop\BackupZCrypt.Desktop.csproj", "{A74FF284-6D7D-478A-BF15-763AFC7CC46F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BackupZCrypt.Test", "tests\BackupZCrypt.Test\BackupZCrypt.Test.csproj", "{E924EA17-B9CF-4BED-9B6B-1AFC6D2A0B2B}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{74E93AA3-53F6-4526-9DD2-D6D7A5C8FB58}"
 	ProjectSection(SolutionItems) = preProject
@@ -106,6 +110,14 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{26CD6445-F026-4284-94A2-A34D37FD8FB3} = {28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}
+		{69491DCD-7FBC-43A5-98C2-1817D35F41ED} = {28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}
+		{C7CC51AB-F92B-426E-952F-A17231E77F9A} = {28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}
+		{9710FF19-2111-400B-A903-AACAD9727EE4} = {28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}
+		{A74FF284-6D7D-478A-BF15-763AFC7CC46F} = {28C4CE31-C6E5-433E-9FBB-FB01015B9AC4}
+		{E924EA17-B9CF-4BED-9B6B-1AFC6D2A0B2B} = {F14EF6D0-3C21-4049-B8A3-41497D1AB5B1}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F1F5226C-404F-47D9-8A7A-49FEDE2645C1}

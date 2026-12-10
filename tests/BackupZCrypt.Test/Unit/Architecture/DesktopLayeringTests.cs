@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 
 using BackupZCrypt.Desktop;
-using BackupZCrypt.Test.Tools;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Unit.Architecture;
 
@@ -35,7 +35,7 @@ public sealed partial class DesktopLayeringTests
     private const string DesktopNamespace = "BackupZCrypt.Desktop";
 
     /// <summary>
-    /// The folder of the desktop project below the repository root.
+    /// The folder of the desktop project below <c>src</c>.
     /// </summary>
     private const string DesktopProject = "BackupZCrypt.Desktop";
 
@@ -89,7 +89,7 @@ public sealed partial class DesktopLayeringTests
     /// <summary>
     /// Gets the folder of the desktop project.
     /// </summary>
-    private static string ProjectRoot => Path.Join(OnDiskFormatFixtures.RepositoryRoot, DesktopProject);
+    private static string ProjectRoot => RepositoryLayout.ProjectDirectory(DesktopProject);
 
     [Theory]
     [MemberData(nameof(Areas))]

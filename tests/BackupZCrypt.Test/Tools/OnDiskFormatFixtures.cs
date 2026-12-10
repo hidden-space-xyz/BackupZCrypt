@@ -1,5 +1,6 @@
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.Test.Common;
 
 namespace BackupZCrypt.Test.Tools;
 
@@ -203,46 +204,20 @@ public static class OnDiskFormatFixtures
         [.. Enumerable.Range(0xA0, EncryptionConstants.GetNonceSize(algorithm)).Select(static i => (byte)i)];
 
     /// <summary>
-    /// Gets the repository root, located by walking up from the test assembly to the solution file.
-    /// </summary>
-    /// <exception cref="DirectoryNotFoundException">No ancestor directory contains the solution file.</exception>
-    public static string RepositoryRoot => FindRepositoryRoot();
-
-    /// <summary>
     /// Gets the committed fixture root inside the source tree, used by the generator to overwrite
     /// the archives in place.
     /// </summary>
     /// <exception cref="DirectoryNotFoundException">The repository root could not be located.</exception>
     public static string RepositoryTestDataRoot =>
-        Path.Join(RepositoryRoot, "BackupZCrypt.Test", "TestData", "OnDiskFormatArchives");
+        Path.Join(
+            RepositoryLayout.ProjectDirectory(RepositoryLayout.TestProject),
+            "TestData",
+            "OnDiskFormatArchives"
+        );
 
     /// <summary>
     /// Gets the fixture root copied next to the test assembly, used by the pinning tests at run time.
     /// </summary>
     public static string DeployedTestDataRoot =>
         Path.Join(AppContext.BaseDirectory, "TestData", "OnDiskFormatArchives");
-
-    /// <summary>
-    /// Walks up from the test assembly location until it finds the directory holding the solution file.
-    /// </summary>
-    /// <returns>The absolute path of the repository root.</returns>
-    /// <exception cref="DirectoryNotFoundException">No ancestor directory contains the solution file.</exception>
-    private static string FindRepositoryRoot()
-    {
-        for (
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            directory is not null;
-            directory = directory.Parent
-        )
-        {
-            if (File.Exists(Path.Join(directory.FullName, "BackupZCrypt.sln")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException(
-            "Could not locate BackupZCrypt.sln above " + AppContext.BaseDirectory
-        );
-    }
 }

@@ -4,7 +4,8 @@ on:
   push:
     branches: [develop, master]
     paths:
-      - BackupZCrypt.*/**
+      - src/**
+      - tests/**
       - BackupZCrypt.sln
       - Directory.Build.props
       - Directory.Build.targets

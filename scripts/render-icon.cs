@@ -11,7 +11,7 @@ if (args.Length > 1)
     return 2;
 }
 
-var resources = args.Length == 1 ? args[0] : Path.Join("BackupZCrypt.Desktop", "Resources");
+var resources = args.Length == 1 ? args[0] : Path.Join("src", "BackupZCrypt.Desktop", "Resources");
 var source = Path.Join(resources, "BackupZCrypt.svg");
 
 int[] iconSizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];

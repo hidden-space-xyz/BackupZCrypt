@@ -2,14 +2,14 @@
 
 ## Project Structure & Module Organization
 
-`BackupZCrypt.sln` contains six .NET 10 projects:
+`BackupZCrypt.sln` contains six .NET 10 projects: the five that ship live under `src`, and the test project under `tests`. Repository-wide files (the solution, `Directory.*.props`, `Directory.Build.targets`, `global.json`, `nuget.config`, and `.editorconfig`) stay at the root, alongside `scripts`, `docs`, and `.github`.
 
 - `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher, key-derivation, chunk hash, and compression contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules).
 - `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Passwords`, `Settings`, the strategy registry, the chunking port and the pooled buffer chunks are handed over in, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`.
 - `BackupZCrypt.Infrastructure` implements the ports, grouped like the ports it serves: `Algorithms`, `FileSystem`, `Passwords` (the Passium generator, strength estimator, and breach checker), and `Settings`.
 - `BackupZCrypt.Composition` holds dependency injection.
 - `BackupZCrypt.Desktop` is the Avalonia/MVVM client, with UI code split among `Views`, `ViewModels`, `Models`, `Controls`, `Behaviors`, `Converters`, `Animations`, `Styles` (the theme and its embedded IBM Plex Sans font), `Assets` (icon geometries), `Platform` (Avalonia adapters for the clipboard and folder-picker ports the ViewModels own), `Presentation` (localization and display formatting), and `Resources`.
-- `BackupZCrypt.Test` centralizes tests in `Unit` and `Integration`; shared fixtures belong in `Common`. Committed on-disk format archives live in `TestData/OnDiskFormatArchives`; `Tools` holds their shared definitions and the explicit-only generator that rewrites them.
+- `BackupZCrypt.Test` centralizes tests in `Unit` and `Integration`; shared fixtures belong in `Common`, including `RepositoryLayout`, the one place that knows which projects live under `src` and `tests` for the tests that read the source tree. Committed on-disk format archives live in `TestData/OnDiskFormatArchives`; `Tools` holds their shared definitions and the explicit-only generator that rewrites them.
 
 A contract lives in the innermost layer whose code consumes it: the cipher, key-derivation, chunk hash, and compression contracts the key schedule and manifest codec use stay in Domain, and every other port (chunking, file system, settings, password strength estimation, breach checking and generation) lives in Application.
 
@@ -28,11 +28,11 @@ Treat `dist`, `bin`, and `obj` as generated output.
 
 - `dotnet restore BackupZCrypt.sln` restores centrally versioned NuGet packages: Passium from the GitHub Packages feed mapped in `nuget.config`, which needs a token with `read:packages` (see Prerequisites in `README.md`; CI passes `GITHUB_TOKEN` through `NuGetPackageSourceCredentials_github`), and every other package from nuget.org.
 - `dotnet build BackupZCrypt.sln` compiles every project; analyzers, code style, nullable checks, and warnings-as-errors are enabled.
-- `dotnet run --project BackupZCrypt.Desktop` launches the desktop application locally.
+- `dotnet run --project src/BackupZCrypt.Desktop` launches the desktop application locally.
 - `dotnet test BackupZCrypt.sln` runs the complete xUnit v3 suite.
-- `dotnet run --project BackupZCrypt.Test -- -class "*LayerDependencyTests"` runs a subset: invoked directly, the test executable uses xUnit's console runner (`-class`, `-method`, `-explicit`), while `dotnet test` goes through Microsoft Testing Platform, selected in `global.json`.
+- `dotnet run --project tests/BackupZCrypt.Test -- -class "*LayerDependencyTests"` runs a subset: invoked directly, the test executable uses xUnit's console runner (`-class`, `-method`, `-explicit`), while `dotnet test` goes through Microsoft Testing Platform, selected in `global.json`.
 - `dotnet format whitespace BackupZCrypt.sln --verify-no-changes` verifies formatting before review.
-- `dotnet run --file scripts/render-icon.cs` regenerates `BackupZCrypt.png` and `BackupZCrypt.ico` from `BackupZCrypt.Desktop/Resources/BackupZCrypt.svg`; edit the SVG, not the rasters. The sidebar logo is the `AppLogoImage` drawing in `App.axaml` and must be kept in step with the SVG by hand.
+- `dotnet run --file scripts/render-icon.cs` regenerates `BackupZCrypt.png` and `BackupZCrypt.ico` from `src/BackupZCrypt.Desktop/Resources/BackupZCrypt.svg`; edit the SVG, not the rasters. The sidebar logo is the `AppLogoImage` drawing in `App.axaml` and must be kept in step with the SVG by hand.
 
 Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled by the release workflow, not normal builds.
 
@@ -40,11 +40,11 @@ Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled
 
 Follow standard C# formatting with four-space indentation, file-scoped organization where already used, nullable annotations, and implicit usings. Use PascalCase for types, methods, properties, and public members; camelCase for parameters and locals; prefix interfaces with `I`. Keep filenames aligned with their primary type (`ManifestService.cs`) and use descriptive suffixes such as `*Service`, `*Validator`, `*Strategy`, and `*ViewModel`. Add XML documentation to new public APIs. Do not suppress analyzer findings without a narrow, documented reason.
 
-User-facing text needs a property in `BackupZCrypt.Desktop/Resources/Strings.cs` (written by hand, not generated) and the same key in both `Strings.resx` and `Strings.es.resx`; `LocalizationParityTests` fails on any missing or orphaned key, message codes included.
+User-facing text needs a property in `src/BackupZCrypt.Desktop/Resources/Strings.cs` (written by hand, not generated) and the same key in both `Strings.resx` and `Strings.es.resx`; `LocalizationParityTests` fails on any missing or orphaned key, message codes included.
 
 ## Testing Guidelines
 
-Use xUnit v3 and NSubstitute. Name test classes `TypeNameTests` and test methods after observable behavior. Place isolated tests under `Unit/<Layer>`, mirroring the folder of the type under test, cross-cutting suites under `Unit/Architecture` and `Unit/Format`, and filesystem or end-to-end scenarios under `Integration`. Tests must be deterministic, locale-independent, and own and clean up temporary files. CI requires at least 95% line, branch, and method coverage of the back end (the `Application`, `Composition`, `Domain`, and `Infrastructure` assemblies together) and of the front end (`Desktop`), enforced by `scripts/check-coverage.cs` (see `BackupZCrypt.Test/CodeCoverage.config` and the local gate in `README.md`); cover new behavior, failure paths, archive compatibility, and security-sensitive edge cases. Desktop views, controls, and platform adapters are tested on the UI thread of a headless Avalonia session through `Common/HeadlessUi`, with the settings store, folder picker, and clipboard replaced by `Common/DesktopShell`, so UI tests never touch the user's files. Regenerate the format fixtures only for a deliberate format change with `dotnet run --project BackupZCrypt.Test -- -explicit only -class "*OnDiskFormatFixtureGenerator"`, and review the resulting diff.
+Use xUnit v3 and NSubstitute. Name test classes `TypeNameTests` and test methods after observable behavior. Place isolated tests under `Unit/<Layer>`, mirroring the folder of the type under test, cross-cutting suites under `Unit/Architecture` and `Unit/Format`, and filesystem or end-to-end scenarios under `Integration`. Tests must be deterministic, locale-independent, and own and clean up temporary files. CI requires at least 95% line, branch, and method coverage of the back end (the `Application`, `Composition`, `Domain`, and `Infrastructure` assemblies together) and of the front end (`Desktop`), enforced by `scripts/check-coverage.cs` (see `tests/BackupZCrypt.Test/CodeCoverage.config` and the local gate in `README.md`); cover new behavior, failure paths, archive compatibility, and security-sensitive edge cases. Desktop views, controls, and platform adapters are tested on the UI thread of a headless Avalonia session through `Common/HeadlessUi`, with the settings store, folder picker, and clipboard replaced by `Common/DesktopShell`, so UI tests never touch the user's files. Regenerate the format fixtures only for a deliberate format change with `dotnet run --project tests/BackupZCrypt.Test -- -explicit only -class "*OnDiskFormatFixtureGenerator"`, and review the resulting diff.
 
 ## Commit & Pull Request Guidelines
 
