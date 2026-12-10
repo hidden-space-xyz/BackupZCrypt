@@ -26,6 +26,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.SourceLabel}" />
                 <TextBox Classes="field"
+                         AutomationProperties.AutomationId="CreateSourcePath"
                          AutomationProperties.Name="{x:Static res:Strings.SourceLabel}"
                          Text="{Binding SourcePath}"
                          PlaceholderText="{x:Static res:Strings.SourceHint}">
@@ -33,6 +34,7 @@
                     <StackPanel Classes="fieldActions">
                       <Button Classes="ghost"
                               ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.AutomationId="CreatePickSourceFolder"
                               AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
                               Command="{Binding PickSourceFolderCommand}">
                         <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
@@ -45,6 +47,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.DestinationLabel}" />
                 <TextBox Classes="field"
+                         AutomationProperties.AutomationId="CreateDestinationPath"
                          AutomationProperties.Name="{x:Static res:Strings.DestinationLabel}"
                          Text="{Binding DestinationPath}"
                          PlaceholderText="{x:Static res:Strings.DestinationHint}">
@@ -52,6 +55,7 @@
                     <StackPanel Classes="fieldActions">
                       <Button Classes="ghost"
                               ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.AutomationId="CreatePickDestinationFolder"
                               AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
                               Command="{Binding PickDestinationFolderCommand}">
                         <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
@@ -72,6 +76,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
+                         AutomationProperties.AutomationId="CreatePassword"
                          AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
                          Text="{Binding Password}"
                          PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
@@ -82,18 +87,21 @@
                       <ToggleButton Classes="ghost"
                                     IsChecked="{Binding RevealPassword}"
                                     ToolTip.Tip="{x:Static res:Strings.RevealPasswordTooltip}"
+                                    AutomationProperties.AutomationId="CreateRevealPassword"
                                     AutomationProperties.Name="{x:Static res:Strings.RevealPasswordTooltip}">
                         <PathIcon Data="{x:Static assets:Icons.Eye}" />
                       </ToggleButton>
                       <Button Classes="ghost"
                               Command="{Binding GeneratePasswordCommand}"
                               ToolTip.Tip="{x:Static res:Strings.GenerateButton}"
+                              AutomationProperties.AutomationId="CreateGeneratePassword"
                               AutomationProperties.Name="{x:Static res:Strings.GenerateButton}">
                         <PathIcon Data="{x:Static assets:Icons.Sparkle}" />
                       </Button>
                       <Button Classes="ghost"
                               Command="{Binding CopyPasswordCommand}"
                               ToolTip.Tip="{x:Static res:Strings.CopyPasswordTooltip}"
+                              AutomationProperties.AutomationId="CreateCopyPassword"
                               AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}">
                         <PathIcon Data="{x:Static assets:Icons.Clipboard}" />
                       </Button>
@@ -126,6 +134,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmPasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
+                         AutomationProperties.AutomationId="CreateConfirmPassword"
                          AutomationProperties.Name="{x:Static res:Strings.ConfirmPasswordLabel}"
                          Classes.mismatch="{Binding ShowPasswordMismatch}"
                          Text="{Binding ConfirmPassword}"
@@ -167,6 +176,7 @@
 
         <Button Grid.Column="1"
                 Classes="primary"
+                AutomationProperties.AutomationId="CreateStartButton"
                 AutomationProperties.Name="{x:Static res:Strings.StartBackup}"
                 VerticalAlignment="Center"
                 IsDefault="{Binding IsActivePage}"

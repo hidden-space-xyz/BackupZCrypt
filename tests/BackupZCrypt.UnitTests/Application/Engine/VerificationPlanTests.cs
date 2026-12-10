@@ -1,0 +1,144 @@
+using BackupZCrypt.Application.Engine;
+using BackupZCrypt.Domain.Archive;
+
+namespace BackupZCrypt.UnitTests.Application.Engine;
+
+/// <summary>
+/// Tests for <see cref="VerificationPlan"/>.
+/// </summary>
+public sealed class VerificationPlanTests
+{
+    private static readonly ChunkManifestChunkRef A = Chunk("A", 10, "pack2", 0);
+
+    private static readonly ChunkManifestChunkRef B = Chunk("B", 20, "pack1", 50);
+
+    private static readonly ChunkManifestChunkRef C = Chunk("C", 30, "pack1", 0);
+
+    private static readonly ChunkManifestChunkRef D = Chunk("D", 40, "pack2", 100);
+
+    [Fact]
+    internal void EachDistinctChunkIsPlannedOnceInFirstSeenOrder()
+    {
+        var plan = VerificationPlan.For([File("one", A, B, A), File("two", B, C)]);
+
+        Assert.Equal([A, B, C], plan.Chunks);
+        Assert.Equal(60, plan.TotalBytes);
+    }
+
+    [Fact]
+    internal void ChunksAreGroupedByPackInNameOrderAndReadInOffsetOrder()
+    {
+        var plan = VerificationPlan.For([File("one", A, B), File("two", D, C)]);
+
+        Assert.Equal(2, plan.Packs.Count);
+        Assert.Equal([C, B], plan.Packs[0].Select(index => plan.Chunks[index]));
+        Assert.Equal([A, D], plan.Packs[1].Select(index => plan.Chunks[index]));
+    }
+
+    [Fact]
+    internal void FilesWithoutChunksAreCountedAsEmpty()
+    {
+        var plan = VerificationPlan.For([File("empty-1"), File("one", A), File("empty-2")]);
+
+        Assert.Equal(2, plan.EmptyFileCount);
+        Assert.Equal(10, plan.TotalBytes);
+    }
+
+    [Fact]
+    internal void AFileIsVerifiedOnceWhenItsLastDistinctChunkOpens()
+    {
+        var plan = VerificationPlan.For([File("one", A, B, A)]);
+        var verified = 0;
+
+        plan.Record(IndexOf(plan, A), null, () => verified++);
+        Assert.Equal(0, verified);
+
+        plan.Record(IndexOf(plan, B), null, () => verified++);
+
+        Assert.Equal(1, verified);
+        Assert.Null(plan.FirstFailureOf(0));
+    }
+
+    [Fact]
+    internal void AChunkSharedByFilesVerifiesEveryFileItCompletes()
+    {
+        var plan = VerificationPlan.For([File("one", A), File("two", B, A), File("three", A)]);
+        List<string> verified = [];
+
+        plan.Record(IndexOf(plan, A), null, () => verified.Add("A"));
+
+        Assert.Equal(["A", "A"], verified);
+
+        plan.Record(IndexOf(plan, B), null, () => verified.Add("B"));
+
+        Assert.Equal(["A", "A", "B"], verified);
+    }
+
+    [Fact]
+    internal void AFailedChunkKeepsEveryFileHoldingItFromBeingVerified()
+    {
+        var plan = VerificationPlan.For([File("one", A, B), File("two", B), File("three", C)]);
+        var failure = new InvalidDataException("damaged");
+        var verified = 0;
+
+        plan.Record(IndexOf(plan, B), failure, () => verified++);
+        plan.Record(IndexOf(plan, A), null, () => verified++);
+        plan.Record(IndexOf(plan, C), null, () => verified++);
+
+        Assert.Equal(1, verified);
+        Assert.Same(failure, plan.FirstFailureOf(0));
+        Assert.Same(failure, plan.FirstFailureOf(1));
+        Assert.Null(plan.FirstFailureOf(2));
+    }
+
+    [Fact]
+    internal void TheFirstFailureIsTheOneEarliestInTheFileNotTheFirstRecorded()
+    {
+        var plan = VerificationPlan.For([File("one", A, B, C)]);
+        var late = new InvalidDataException("C");
+        var early = new IOException("A");
+
+        plan.Record(IndexOf(plan, C), late, static () => { });
+        plan.Record(IndexOf(plan, A), early, static () => { });
+        plan.Record(IndexOf(plan, B), null, static () => { });
+
+        Assert.Same(early, plan.FirstFailureOf(0));
+    }
+
+    [Fact]
+    internal void ConcurrentRecordsVerifyEveryIntactFileExactlyOnce()
+    {
+        var chunks = Enumerable.Range(0, 200).Select(index => Chunk("h" + index, 1, "pack" + (index % 7), index)).ToList();
+        var files = Enumerable.Range(0, 100).Select(index => File("f" + index, chunks[index], chunks[index + 1], chunks[199 - index])).ToList();
+        var plan = VerificationPlan.For(files);
+        var verified = 0;
+
+        Parallel.For(0, plan.Chunks.Count, index => plan.Record(index, null, () => Interlocked.Increment(ref verified)));
+
+        Assert.Equal(100, verified);
+    }
+
+    [Fact]
+    internal void MissingArgumentsAreRejected()
+    {
+        var plan = VerificationPlan.For([File("one", A)]);
+
+        _ = Assert.Throws<ArgumentNullException>(() => VerificationPlan.For(null!));
+        _ = Assert.Throws<ArgumentNullException>(() => plan.Record(0, null, null!));
+    }
+
+    private static int IndexOf(VerificationPlan plan, ChunkManifestChunkRef chunk)
+    {
+        return plan.Chunks.ToList().IndexOf(chunk);
+    }
+
+    private static ChunkManifestChunkRef Chunk(string hash, int size, string pack, int offset)
+    {
+        return new ChunkManifestChunkRef(hash, size, pack, offset, size + 40);
+    }
+
+    private static ChunkManifestFileEntry File(string path, params ChunkManifestChunkRef[] chunks)
+    {
+        return new ChunkManifestFileEntry(path, chunks, DateTime.UnixEpoch);
+    }
+}

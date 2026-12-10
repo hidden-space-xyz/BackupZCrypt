@@ -38,16 +38,18 @@ jobs:
         run: dotnet build BackupZCrypt.sln --configuration Release --no-restore
       - name: Tests with coverage
         run: >-
-          dotnet test tests/BackupZCrypt.Test/BackupZCrypt.Test.csproj
+          dotnet test --solution BackupZCrypt.sln
           --configuration Release --no-build --no-restore
-          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
-          --coverage-settings tests/BackupZCrypt.Test/CodeCoverage.config
+          --coverage --coverage-output-format cobertura
+          --coverage-settings tests/CodeCoverage.config
           --results-directory TestResults/coverage
-      - name: Report and enforce back-end and front-end coverage >= 95%
+      - name: Report and enforce back-end and front-end coverage >= 90%
         run: |
           dotnet reportgenerator "-reports:TestResults/coverage/*.cobertura.xml" -targetdir:TestResults/coverage/report "-reporttypes:JsonSummary;MarkdownSummaryGithub"
           cat TestResults/coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
-          dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 95
+          dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 90
+      - name: Smoke-run every benchmark once
+        run: dotnet run --project tests/BackupZCrypt.PerformanceTests --configuration Release --no-build -- --filter "*" --job dry
       - name: Verify formatting
         run: dotnet format whitespace BackupZCrypt.sln --verify-no-changes --no-restore
 

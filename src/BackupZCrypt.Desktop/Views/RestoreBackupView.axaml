@@ -25,6 +25,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.BackupLabel}" />
                 <TextBox Classes="field"
+                         AutomationProperties.AutomationId="RestoreBackupPath"
                          AutomationProperties.Name="{x:Static res:Strings.BackupLabel}"
                          Text="{Binding SourcePath}"
                          PlaceholderText="{x:Static res:Strings.BackupHint}">
@@ -32,6 +33,7 @@
                     <StackPanel Classes="fieldActions">
                       <Button Classes="ghost"
                               ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.AutomationId="RestorePickBackupFolder"
                               AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
                               Command="{Binding PickBackupFolderCommand}">
                         <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
@@ -44,6 +46,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.DestinationLabel}" />
                 <TextBox Classes="field"
+                         AutomationProperties.AutomationId="RestoreDestinationPath"
                          AutomationProperties.Name="{x:Static res:Strings.DestinationLabel}"
                          Text="{Binding DestinationPath}"
                          PlaceholderText="{x:Static res:Strings.RestoreDestinationHint}">
@@ -51,6 +54,7 @@
                     <StackPanel Classes="fieldActions">
                       <Button Classes="ghost"
                               ToolTip.Tip="{x:Static res:Strings.PickFolderTitle}"
+                              AutomationProperties.AutomationId="RestorePickDestinationFolder"
                               AutomationProperties.Name="{x:Static res:Strings.PickFolderTitle}"
                               Command="{Binding PickDestinationFolderCommand}">
                         <PathIcon Data="{x:Static assets:Icons.FolderOpen}" />
@@ -85,6 +89,7 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
+                         AutomationProperties.AutomationId="RestorePassword"
                          AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
                          Text="{Binding Password}"
                          PasswordChar="●"
@@ -94,6 +99,7 @@
                       <ToggleButton Classes="ghost"
                                     IsChecked="{Binding $parent[TextBox].RevealPassword}"
                                     ToolTip.Tip="{x:Static res:Strings.RevealPasswordTooltip}"
+                                    AutomationProperties.AutomationId="RestoreRevealPassword"
                                     AutomationProperties.Name="{x:Static res:Strings.RevealPasswordTooltip}">
                         <PathIcon Data="{x:Static assets:Icons.Eye}" />
                       </ToggleButton>
@@ -113,6 +119,7 @@
       <Grid ColumnDefinitions="*,Auto">
         <Button Grid.Column="1"
                 Classes="primary"
+                AutomationProperties.AutomationId="RestoreStartButton"
                 AutomationProperties.Name="{x:Static res:Strings.StartRestore}"
                 VerticalAlignment="Center"
                 IsDefault="{Binding IsActivePage}"

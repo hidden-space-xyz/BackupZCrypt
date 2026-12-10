@@ -1,0 +1,314 @@
+using BackupZCrypt.Application.FileSystem;
+using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.IntegrationTests.Support;
+using BackupZCrypt.TestUtilities.Data;
+using BackupZCrypt.TestUtilities.FileSystem;
+
+namespace BackupZCrypt.IntegrationTests.EndToEnd;
+
+/// <summary>
+/// Makes one file operation of a real run fail as a full disk, a denied access, a file held by another
+/// program, or a failing device would, and checks the result each operation reports and the state it
+/// leaves on disk.
+/// </summary>
+public sealed class FaultInjectionTests
+{
+    private static readonly string[] AllFiles = ["a.txt", "b.txt", "c.txt"];
+
+    [Fact]
+    internal async Task PackThatCannotBeWrittenFailsTheCreateAndLeavesNoFolderBehind()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        FailPackWrites(workspace, Faults.DiskFull);
+
+        var result = await workspace.CreateAsync();
+
+        Assert.Equal([$"UnexpectedErrorFormat({Faults.DiskFullMessage})"], result.FailureMessages());
+        Assert.False(Directory.Exists(workspace.BackupPath));
+    }
+
+    [Fact]
+    internal async Task PackThatCannotBeWrittenFailsTheUpdateAndLeavesThePreviousBackupIntact()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousSource = workspace.SourceSnapshot();
+        var previousBackup = workspace.BackupSnapshot();
+        WriteFiles(workspace, seed: 20);
+        FailPackWrites(workspace, Faults.DiskFull);
+
+        var result = await workspace.UpdateAsync();
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Equal([$"UnexpectedErrorFormat({Faults.DiskFullMessage})"], result.FailureMessages());
+        DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
+        DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
+    }
+
+    [Fact]
+    internal async Task ManifestThatCannotBeWrittenFailsTheCreateAndDeletesThePacksItWrote()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        workspace.Files.Fail(call => IsWrite(call) && call.Path == workspace.ManifestPath, Faults.AccessDenied);
+
+        var result = await workspace.CreateAsync();
+
+        Assert.Multiple(
+            () => Assert.Equal([$"ManifestWriteFailedFormat({Faults.AccessDeniedMessage})"], result.FailureMessages()),
+            () => Assert.Single(workspace.Files.PathsOf(nameof(IFileOperationsService.WriteFileAtomicallyAsync), workspace.ChunksPath)),
+            () => Assert.False(Directory.Exists(workspace.BackupPath))
+        );
+    }
+
+    [Fact]
+    internal async Task ManifestThatCannotBeWrittenFailsTheUpdateAndLeavesThePreviousBackupIntact()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousSource = workspace.SourceSnapshot();
+        var previousBackup = workspace.BackupSnapshot();
+        WriteFiles(workspace, seed: 30);
+        workspace.Files.Fail(call => IsWrite(call) && call.Path == workspace.ManifestPath, Faults.DiskFull);
+
+        var result = await workspace.UpdateAsync();
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Equal([$"ManifestWriteFailedFormat({Faults.DiskFullMessage})"], result.FailureMessages());
+        DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
+        DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
+        Assert.Empty(BackupWorkspace.TemporaryFiles(workspace.BackupPath));
+    }
+
+    [Fact]
+    internal async Task FileHeldByAnotherProgramIsReportedAndEveryOtherFileIsBackedUp()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        workspace.Files.Fail(call => IsSourceRead(workspace, call, "b.txt"), Faults.SharingViolation);
+
+        var created = (await workspace.CreateAsync()).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(["FileBackupErrorFormat(b.txt, ReasonFileInUse)"], Messages.Describe(created.Errors)),
+            () => Assert.Equal(3, created.TotalFiles),
+            () => Assert.Equal(2, created.ProcessedFiles),
+            () => Assert.True(created.IsPartialSuccess),
+            () => Assert.Equal(["a.txt", "c.txt"], workspace.RestoreSnapshot().Files.Keys),
+            () => Assert.All(workspace.RestoreSnapshot().Files, file => Assert.Equal(workspace.SourceSnapshot().Files[file.Key], file.Value))
+        );
+    }
+
+    [Fact]
+    internal async Task FileDeletedAfterTheSourceWasScannedIsReportedAndTheOthersAreBackedUp()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        workspace.Files.When(
+            call => call.Operation == nameof(IFileOperationsService.CreateDirectoryAsync) && call.Path == workspace.ChunksPath,
+            _ => File.Delete(workspace.SourceFile("b.txt")),
+            once: true
+        );
+
+        var created = (await workspace.CreateAsync()).Completed();
+        var manifest = await workspace.ReadManifestAsync();
+
+        Assert.Multiple(
+            () => Assert.Equal(["FileBackupErrorFormat(b.txt, ReasonFileNotFound)"], Messages.Describe(created.Errors)),
+            () => Assert.Equal(3, created.TotalFiles),
+            () => Assert.Equal(2, created.ProcessedFiles),
+            () => Assert.Equal(["a.txt", "c.txt"], manifest.Files.Select(static file => file.OriginalPath))
+        );
+    }
+
+    [Fact]
+    internal async Task CreateThatCannotReadAnyFileFailsAndLeavesNoFolderBehind()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        workspace.Files.Fail(call => IsSourceRead(workspace, call), Faults.AccessDenied);
+
+        var result = await workspace.CreateAsync();
+
+        Assert.Equal(
+            [
+                "AllFilesFailed",
+                "FileBackupErrorFormat(a.txt, ReasonAccessDenied)",
+                "FileBackupErrorFormat(b.txt, ReasonAccessDenied)",
+                "FileBackupErrorFormat(c.txt, ReasonAccessDenied)",
+            ],
+            result.FailureMessages()
+        );
+        Assert.False(Directory.Exists(workspace.BackupPath));
+    }
+
+    [Fact(
+        Skip = "Production bug: BackupOperations.RunAsync removes only the destination folder a failed create made, so the empty parent folders it created on the way (here new and new/nested) are left behind"
+    )]
+    internal async Task FailedCreateIntoANewNestedFolderRemovesEveryFolderItCreated()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        workspace.Files.Fail(call => IsSourceRead(workspace, call), Faults.AccessDenied);
+        var destination = workspace.Root.Combine("new", "nested", "archive");
+
+        var result = await workspace.CreateAsync(workspace.CreateRequest() with { DestinationPath = destination });
+
+        Assert.Equal("AllFilesFailed", result.FailureMessages()[0]);
+        Assert.False(Directory.Exists(workspace.Root.Combine("new")));
+    }
+
+    [Fact]
+    internal async Task DeviceErrorPartwayThroughALargeFileRecordsNoEntryForIt()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("large.bin", DeterministicData.RandomBytes(BackupConstants.MaximumChunkSize + (512 * 1024), 110));
+        _ = workspace.WriteSource("small.txt", DeterministicData.CompressibleBytes(2_000, 111));
+        workspace.Files.ReadStreamWrapper = (path, stream) =>
+            path == workspace.SourceFile("large.bin")
+                ? new FailingReadStream(stream, BackupConstants.MaximumChunkSize + 1, Faults.DeviceError)
+                : stream;
+
+        var created = (await workspace.CreateAsync()).Completed();
+        var manifest = await workspace.ReadManifestAsync();
+        var verified = (await workspace.VerifyAsync()).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(
+                [$"FileBackupErrorFormat(large.bin, ReasonIoErrorFormat({Faults.DeviceErrorMessage}))"],
+                Messages.Describe(created.Errors)
+            ),
+            () => Assert.Equal(1, created.ProcessedFiles),
+            () => Assert.Equal(["small.txt"], manifest.Files.Select(static file => file.OriginalPath)),
+            () => Assert.Equal(1, verified.ProcessedFiles),
+            () => Assert.Empty(verified.Errors),
+            () => Assert.Equal(["small.txt"], workspace.RestoreSnapshot().Files.Keys)
+        );
+    }
+
+    [Fact]
+    internal async Task RestoredFileThatCannotBeWrittenIsReportedAndTheOthersAreRestored()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        workspace.Files.Fail(call => IsWrite(call) && call.Path == Path.Join(workspace.RestorePath, "b.txt"), Faults.AccessDenied);
+
+        var restored = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(["DecryptionErrorFormat(b.txt, ReasonAccessDenied)"], Messages.Describe(restored.Errors)),
+            () => Assert.Equal(3, restored.TotalFiles),
+            () => Assert.Equal(2, restored.ProcessedFiles),
+            () => Assert.Equal(["a.txt", "c.txt"], workspace.RestoreSnapshot().Files.Keys),
+            () => Assert.All(workspace.RestoreSnapshot().Files, file => Assert.Equal(workspace.SourceSnapshot().Files[file.Key], file.Value)),
+            () => Assert.Empty(BackupWorkspace.TemporaryFiles(workspace.RestorePath))
+        );
+    }
+
+    [Fact]
+    internal async Task RestoreThatCannotWriteAnyFileFails()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        workspace.Files.Fail(call => IsWrite(call) && InterceptingFileOperations.IsUnder(call.Path, workspace.RestorePath), Faults.DiskFull);
+
+        var result = await workspace.RestoreAsync();
+
+        Assert.Equal(
+            [
+                "AllFilesFailed",
+                "DecryptionErrorFormat(a.txt, ReasonDiskFull)",
+                "DecryptionErrorFormat(b.txt, ReasonDiskFull)",
+                "DecryptionErrorFormat(c.txt, ReasonDiskFull)",
+            ],
+            result.FailureMessages()
+        );
+        Assert.Empty(Directory.GetFileSystemEntries(workspace.RestorePath));
+    }
+
+    [Fact]
+    internal async Task PackThatCannotBeOpenedDuringVerifyIsReportedButNotSetAsideAsDamaged()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = workspace.WriteSource("empty.txt", []);
+        _ = (await workspace.CreateAsync()).Completed();
+        var backup = workspace.BackupSnapshot();
+        workspace.Files.Fail(static call => call.Operation == nameof(IFileOperationsService.OpenRandomAccess), Faults.DeviceError);
+
+        var verified = (await workspace.VerifyAsync()).Completed();
+
+        DirectorySnapshot.AssertEquivalent(backup, workspace.BackupSnapshot());
+        Assert.Multiple(
+            () => Assert.Equal(
+                AllFiles.Select(static path => $"IntegrityErrorFormat({path}, ReasonIoErrorFormat({Faults.DeviceErrorMessage}))"),
+                Messages.Describe(verified.Errors)
+            ),
+            () => Assert.Empty(verified.Warnings),
+            () => Assert.Equal(1, verified.ProcessedFiles)
+        );
+    }
+
+    [Fact]
+    internal async Task PackThatCannotBeDeletedAfterAReplacingCreateIsPrunedByTheNextRun()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        var oldPack = Assert.Single(workspace.PackFiles());
+        WriteFiles(workspace, seed: 40);
+        workspace.Files.Fail(
+            call => call.Operation == nameof(IFileOperationsService.DeleteFile) && call.Path == oldPack,
+            Faults.SharingViolation
+        );
+
+        var replaced = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+        var packsAfterReplace = workspace.PackFiles();
+        workspace.Files.ClearRules();
+        _ = (await workspace.UpdateAsync()).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
+        Assert.Multiple(
+            () => Assert.Empty(replaced.Errors),
+            () => Assert.Equal(2, packsAfterReplace.Length),
+            () => Assert.Contains(oldPack, packsAfterReplace),
+            () => Assert.DoesNotContain(oldPack, workspace.PackFiles()),
+            () => Assert.Single(workspace.PackFiles())
+        );
+    }
+
+    private static void WriteFiles(BackupWorkspace workspace, int seed = 10)
+    {
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(9_000 + seed, seed));
+        _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(8_000 + seed, seed + 1));
+        _ = workspace.WriteSource("c.txt", DeterministicData.CompressibleBytes(7_000 + seed, seed + 2));
+    }
+
+    private static void FailPackWrites(BackupWorkspace workspace, Func<Exception> fault)
+    {
+        workspace.Files.Fail(call => IsWrite(call) && InterceptingFileOperations.IsUnder(call.Path, workspace.ChunksPath), fault);
+    }
+
+    private static bool IsWrite(FileCall call)
+    {
+        return call.Operation == nameof(IFileOperationsService.WriteFileAtomicallyAsync);
+    }
+
+    private static bool IsSourceRead(BackupWorkspace workspace, FileCall call, string? relativePath = null)
+    {
+        return call.Operation == nameof(IFileOperationsService.OpenReadStream)
+            && (relativePath is null
+                ? InterceptingFileOperations.IsUnder(call.Path, workspace.SourcePath)
+                : call.Path == workspace.SourceFile(relativePath));
+    }
+}

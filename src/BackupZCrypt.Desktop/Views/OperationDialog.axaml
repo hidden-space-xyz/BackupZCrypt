@@ -167,6 +167,7 @@
                     Classes="secondary"
                     VerticalAlignment="Center"
                     Content="{x:Static res:Strings.CancelButton}"
+                    AutomationProperties.AutomationId="OperationCancelButton"
                     Command="{Binding CancelOperationCommand}" />
           </Grid>
         </StackPanel>
@@ -179,7 +180,9 @@
 
           <Border Classes="notice warning" Padding="14,10">
             <ScrollViewer MaxHeight="260">
-              <ItemsControl Classes="messages" ItemsSource="{Binding Warnings}">
+              <ItemsControl Classes="messages"
+                            AutomationProperties.AutomationId="OperationWarnings"
+                            ItemsSource="{Binding Warnings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <Grid ColumnDefinitions="Auto,*" Margin="0,3">
@@ -201,9 +204,11 @@
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
             <Button Classes="secondary"
                     Content="{x:Static res:Strings.DismissButton}"
+                    AutomationProperties.AutomationId="OperationDismissWarningsButton"
                     Command="{Binding DismissWarningsCommand}" />
             <Button Classes="primary"
                     Content="{x:Static res:Strings.ContinueAnyway}"
+                    AutomationProperties.AutomationId="OperationContinueButton"
                     Command="{Binding ContinueAnywayCommand}" />
           </StackPanel>
         </StackPanel>
@@ -220,7 +225,9 @@
                         Foreground="{StaticResource DangerBrush}"
                         IsVisible="{Binding !ResultIsSuccess}" />
             </Panel>
-            <TextBlock Classes="dialogTitle" Text="{Binding ResultTitle}" />
+            <TextBlock Classes="dialogTitle"
+                       AutomationProperties.AutomationId="OperationResultTitle"
+                       Text="{Binding ResultTitle}" />
           </StackPanel>
 
           <Border Classes="resultStats" IsVisible="{Binding HasResultDetails}">
@@ -246,7 +253,9 @@
 
           <Border Classes="notice danger" Padding="14,10" IsVisible="{Binding ShowErrors}">
             <ScrollViewer MaxHeight="200">
-              <ItemsControl Classes="messages" ItemsSource="{Binding Errors}">
+              <ItemsControl Classes="messages"
+                            AutomationProperties.AutomationId="OperationErrors"
+                            ItemsSource="{Binding Errors}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <Grid ColumnDefinitions="Auto,*" Margin="0,3">
@@ -267,7 +276,9 @@
 
           <Border Classes="notice warning" Padding="14,10" IsVisible="{Binding ShowResultWarnings}">
             <ScrollViewer MaxHeight="160">
-              <ItemsControl Classes="messages" ItemsSource="{Binding ResultWarnings}">
+              <ItemsControl Classes="messages"
+                            AutomationProperties.AutomationId="OperationResultWarnings"
+                            ItemsSource="{Binding ResultWarnings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <Grid ColumnDefinitions="Auto,*" Margin="0,3">
@@ -292,6 +303,7 @@
                   MinWidth="96"
                   Margin="0,4,0,0"
                   Content="{x:Static res:Strings.CloseButton}"
+                  AutomationProperties.AutomationId="OperationCloseButton"
                   Command="{Binding DismissResultCommand}" />
         </StackPanel>
       </Panel>

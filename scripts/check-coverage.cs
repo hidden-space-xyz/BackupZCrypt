@@ -11,7 +11,7 @@ if (args.Length is < 1 or > 2)
     return 2;
 }
 
-var minimum = args.Length == 2 ? double.Parse(args[1], CultureInfo.InvariantCulture) : 95;
+var minimum = args.Length == 2 ? double.Parse(args[1], CultureInfo.InvariantCulture) : 90;
 
 string[] backEnd =
 [

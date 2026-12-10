@@ -1,0 +1,291 @@
+using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Engine;
+using BackupZCrypt.Application.FileSystem;
+using BackupZCrypt.UnitTests.Application.Support;
+
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
+namespace BackupZCrypt.UnitTests.Application.Engine;
+
+/// <summary>
+/// Tests for <see cref="SourceScanner"/> and the <see cref="SourceSnapshot"/> it produces.
+/// </summary>
+public sealed class SourceScannerTests
+{
+    private static readonly string Source = TestPaths.Combine("source");
+
+    private static readonly DateTime Time = new(2023, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+
+    [Fact]
+    internal async Task AMissingSourceYieldsNoSnapshot()
+    {
+        var fileSystem = new InMemoryFileSystem();
+
+        Assert.Null(await SourceScanner.ScanAsync(fileSystem, Source, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    internal async Task ASourceThatCannotBeListedPropagatesTheFailure()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Source));
+
+        _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => SourceScanner.ScanAsync(fileSystem, Source, TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
+    internal async Task FilesAreOrderedByManifestPathWithTheirListedSizeAndTime()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "b.txt"), new byte[2], Time);
+        _ = fileSystem.AddFile(Path.Join(Source, "a", "z.txt"), new byte[3], Time.AddDays(1));
+        _ = fileSystem.AddFile(Path.Join(Source, "A.txt"), new byte[1], Time);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Equal(
+            [
+                new SourceFile(Path.Join(Source, "A.txt"), "A.txt", "A.txt", 1, Time),
+                new SourceFile(Path.Join(Source, "a", "z.txt"), "a/z.txt", Path.Join("a", "z.txt"), 3, Time.AddDays(1)),
+                new SourceFile(Path.Join(Source, "b.txt"), "b.txt", "b.txt", 2, Time),
+            ],
+            snapshot.Files
+        );
+        Assert.Empty(snapshot.Errors);
+        Assert.Equal(6, snapshot.TotalLength);
+    }
+
+    [Fact]
+    internal async Task NamesThatOnlyDifferInUnicodeFormKeepOneFileAndReportTheOther()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        var composed = fileSystem.AddFile(Path.Join(Source, "café.txt"), [1]);
+        var decomposed = fileSystem.AddFile(Path.Join(Source, "café.txt"), [2]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        var kept = Assert.Single(snapshot.Files);
+        Assert.Equal(decomposed, kept.FullPath);
+        Assert.Equal("café.txt", kept.RelativePath);
+        Assert.Equal([new NameCollision("café.txt", "café.txt")], snapshot.Collisions);
+        MessageAssert.Equal(
+            [MessageAssert.Message(MessageCode.NameCollisionFormat, "café.txt", "café.txt")],
+            snapshot.Errors
+        );
+        Assert.NotEqual(composed, kept.FullPath);
+    }
+
+    [Fact]
+    internal async Task EmptyFoldersAreRecordedOnceInManifestFormAndInOrder()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddDirectory(Path.Join(Source, "z-empty"));
+        _ = fileSystem.AddDirectory(Path.Join(Source, "a", "inner"));
+        _ = fileSystem.AddDirectory(Path.Join(Source, "café"));
+        _ = fileSystem.AddDirectory(Path.Join(Source, "café"));
+        _ = fileSystem.AddFile(Path.Join(Source, "a", "file.txt"), [1]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Equal(["a/inner", "café", "z-empty"], snapshot.EmptyDirectories);
+    }
+
+    [Fact]
+    internal async Task FoldersThatCannotBeReadAreListedAndReportedInOrder()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Path.Join(Source, "z")));
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Path.Join(Source, "a", "b")));
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        var denied = MessageAssert.Message(MessageCode.ReasonAccessDenied);
+        Assert.Equal([Path.Join("a", "b"), "z"], snapshot.InaccessibleDirectories);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.InaccessibleFolderFormat, Path.Join("a", "b"), denied),
+                MessageAssert.Message(MessageCode.InaccessibleFolderFormat, "z", denied),
+            ],
+            snapshot.Errors
+        );
+    }
+
+    [Fact]
+    internal async Task LinksAreListedInOrderAndNeverFollowed()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+        fileSystem.MarkReparsePoint(fileSystem.AddFile(Path.Join(Source, "z-link.txt"), [1]));
+        fileSystem.MarkReparsePoint(fileSystem.AddDirectory(Path.Join(Source, "a-junction")));
+        _ = fileSystem.AddFile(Path.Join(Source, "a-junction", "inside.txt"), [1]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Equal(["a-junction", "z-link.txt"], snapshot.SkippedLinks);
+        Assert.Equal(["ok.txt"], snapshot.Files.Select(static file => file.RelativePath));
+        MessageAssert.Equal(
+            MessageAssert.Message(MessageCode.SourceLinksSkippedFormat, 2, PathSample.Of(["a-junction", "z-link.txt"])),
+            snapshot.LinksWarning!
+        );
+    }
+
+    [Fact]
+    internal async Task NoLinksMeansNoLinksWarning()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+
+        Assert.Null((await ScanAsync(fileSystem)).LinksWarning);
+    }
+
+    [Fact]
+    internal async Task EntriesAManifestCannotRecordAreReportedAfterTheFoldersAndBeforeTheCollisions()
+    {
+        var scan = Substitute.For<IDirectoryScanService>();
+        _ = scan.ScanDirectoryAsync(Source, Arg.Any<CancellationToken>()).Returns(
+            new DirectoryScan(
+                [
+                    new ScannedFile(Path.Join(Source, "z.txt"), 1, Time),
+                    new ScannedFile(Path.Join(TestPaths.Root, "outside.txt"), 1, Time),
+                    new ScannedFile(Source, 1, Time),
+                    new ScannedFile(Path.Join(Source, "café"), 1, Time),
+                    new ScannedFile(Path.Join(Source, "café"), 1, Time),
+                ],
+                [Path.Join(TestPaths.Root, "elsewhere")],
+                [new InaccessibleDirectory(Path.Join(Source, "locked"), new IOException("bad sector"))],
+                []
+            )
+        );
+
+        var snapshot = await SourceScanner.ScanAsync(scan, Source, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(snapshot);
+        Assert.Equal([".", Path.Join("..", "outside.txt")], snapshot.UnsupportedNames);
+        Assert.Empty(snapshot.EmptyDirectories);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.InaccessibleFolderFormat,
+                    "locked",
+                    MessageAssert.Message(MessageCode.ReasonIoErrorFormat, "bad sector")
+                ),
+                MessageAssert.Message(MessageCode.FileBackupErrorFormat, ".", MessageAssert.Message(MessageCode.ReasonNameNotSupported)),
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    Path.Join("..", "outside.txt"),
+                    MessageAssert.Message(MessageCode.ReasonNameNotSupported)
+                ),
+                MessageAssert.Message(MessageCode.NameCollisionFormat, "café", "café"),
+            ],
+            snapshot.Errors
+        );
+        Assert.Equal(["café", "z.txt"], snapshot.Files.Select(static file => file.RelativePath));
+    }
+
+    [Fact]
+    internal async Task ABackslashInAUnixFileNameCannotBeRecorded()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows file names cannot hold a backslash.");
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "back\\slash.txt"), [1]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Empty(snapshot.Files);
+        Assert.Equal(["back\\slash.txt"], snapshot.UnsupportedNames);
+    }
+
+    [Fact(Skip = "Production bug: a name holding an unpaired UTF-16 surrogate throws ArgumentException instead of being reported as unsupported.")]
+    internal async Task ANameThatIsNotValidUnicodeIsReportedInsteadOfFailingTheWalk()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+        _ = fileSystem.AddFile(Path.Join(Source, "bad\ud800.txt"), [1]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Equal(["ok.txt"], snapshot.Files.Select(static file => file.RelativePath));
+        Assert.Equal(["bad\ud800.txt"], snapshot.UnsupportedNames);
+    }
+
+    [Fact]
+    internal async Task CancellationStopsTheWalk()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => SourceScanner.ScanAsync(fileSystem, Source, cancellation.Token)
+        );
+    }
+
+    [Fact]
+    internal async Task AnIoFailureOfTheSourceItselfPropagates()
+    {
+        var scan = Substitute.For<IDirectoryScanService>();
+        _ = scan.ScanDirectoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("gone"));
+
+        _ = await Assert.ThrowsAsync<IOException>(() => SourceScanner.ScanAsync(scan, Source, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    internal void TheTotalLengthSaturatesAndIgnoresNegativeSizes()
+    {
+        var snapshot = Snapshot(
+            files:
+            [
+                new SourceFile("a", "a", "a", long.MaxValue - 1),
+                new SourceFile("b", "b", "b", -100),
+                new SourceFile("c", "c", "c", 5),
+            ]
+        );
+
+        Assert.Equal(long.MaxValue, snapshot.TotalLength);
+        Assert.Equal(5, Snapshot(files: [new SourceFile("b", "b", "b", -100), new SourceFile("c", "c", "c", 5)]).TotalLength);
+    }
+
+    [Theory]
+    [InlineData("locked/file.txt", true)]
+    [InlineData("locked/deeper/file.txt", true)]
+    [InlineData("locked", false)]
+    [InlineData("locked-sibling/file.txt", false)]
+    [InlineData("other/locked/file.txt", false)]
+    [InlineData("a/b/file.txt", true)]
+    [InlineData("a/file.txt", false)]
+    internal void APathBelowAnUnreadableFolderSaysNothingAboutWhetherItStillExists(string manifestPath, bool expected)
+    {
+        var snapshot = Snapshot(inaccessible: ["locked", Path.Join("a", "b")]);
+
+        Assert.Equal(expected, snapshot.IsInsideInaccessibleDirectory(manifestPath));
+    }
+
+    [Fact]
+    internal void AnUnreadableFolderMatchesWithoutCaseExactlyWherePathsIgnoreCase()
+    {
+        var snapshot = Snapshot(inaccessible: ["Locked"]);
+
+        Assert.Equal(
+            PathNormalizationHelper.PathComparer is StringComparison.OrdinalIgnoreCase,
+            snapshot.IsInsideInaccessibleDirectory("locked/file.txt")
+        );
+        _ = Assert.Throws<ArgumentNullException>(() => snapshot.IsInsideInaccessibleDirectory(null!));
+    }
+
+    private static async Task<SourceSnapshot> ScanAsync(InMemoryFileSystem fileSystem)
+    {
+        var snapshot = await SourceScanner.ScanAsync(fileSystem, Source, TestContext.Current.CancellationToken);
+        Assert.NotNull(snapshot);
+        return snapshot;
+    }
+
+    private static SourceSnapshot Snapshot(IReadOnlyList<SourceFile>? files = null, IReadOnlyList<string>? inaccessible = null)
+    {
+        return new SourceSnapshot(files ?? [], [], inaccessible ?? [], [], [], [], []);
+    }
+}

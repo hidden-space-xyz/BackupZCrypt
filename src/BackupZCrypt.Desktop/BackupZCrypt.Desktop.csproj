@@ -8,7 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="BackupZCrypt.Test" />
+    <InternalsVisibleTo Include="BackupZCrypt.UnitTests" />
+    <InternalsVisibleTo Include="BackupZCrypt.IntegrationTests" />
+    <InternalsVisibleTo Include="BackupZCrypt.UITests" />
+    <InternalsVisibleTo Include="BackupZCrypt.TestUtilities" />
+    <InternalsVisibleTo Include="BackupZCrypt.PerformanceTests" />
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 

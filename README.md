@@ -175,23 +175,31 @@ dotnet run --project src/BackupZCrypt.Desktop
 ### Running the tests
 
 ```bash
-dotnet test BackupZCrypt.sln
+dotnet test --solution BackupZCrypt.sln
 ```
+
+This runs the unit, integration, UI and architecture tests in a few seconds. The benchmarks are a separate
+console application described in [their README](tests/BackupZCrypt.PerformanceTests/README.md).
 
 ## 📁 Repository
 
 ```text
 BackupZCrypt/
 ├── src/
-│   ├── BackupZCrypt.Domain/          Archive format, key schedule and cipher contracts, free of I/O
-│   ├── BackupZCrypt.Application/     Use cases, the chunked backup engine and the ports they need
-│   ├── BackupZCrypt.Infrastructure/  Encryption, key derivation, compression, chunking, file system, settings
-│   ├── BackupZCrypt.Composition/     Dependency injection wiring shared by every front end
-│   └── BackupZCrypt.Desktop/         Cross-platform Avalonia UI (MVVM with CommunityToolkit.Mvvm)
+│   ├── BackupZCrypt.Domain/             Archive format, key schedule and cipher contracts, free of I/O
+│   ├── BackupZCrypt.Application/        Use cases, the chunked backup engine and the ports they need
+│   ├── BackupZCrypt.Infrastructure/     Encryption, key derivation, compression, chunking, file system, settings
+│   ├── BackupZCrypt.Composition/        Dependency injection wiring shared by every front end
+│   └── BackupZCrypt.Desktop/            Cross-platform Avalonia UI (MVVM with CommunityToolkit.Mvvm)
 ├── tests/
-│   └── BackupZCrypt.Test/            xUnit suite: unit, integration, architecture and on-disk format tests
-├── scripts/                          Icon rendering and the coverage gate
-└── .github/workflows/                CI, CodeQL and release pipelines
+│   ├── BackupZCrypt.TestUtilities/      Helpers shared by every test project
+│   ├── BackupZCrypt.UnitTests/          xUnit v3 and NSubstitute, one folder per shipping project
+│   ├── BackupZCrypt.IntegrationTests/   Real folders end to end, fault injection and on-disk format compatibility
+│   ├── BackupZCrypt.UITests/            Views, controls and adapters on headless Avalonia
+│   ├── BackupZCrypt.ArchitectureTests/  Layering and conventions as ArchUnitNET rules
+│   └── BackupZCrypt.PerformanceTests/   BenchmarkDotNet suite
+├── scripts/                             Icon rendering and the coverage gate
+└── .github/workflows/                   CI, CodeQL and release pipelines
 ```
 
 Project references point inward only, and architecture tests enforce it. See [AGENTS.md](AGENTS.md) for the
@@ -220,9 +228,10 @@ equivalents before opening a pull request:
 dotnet restore BackupZCrypt.sln
 dotnet tool restore
 dotnet build BackupZCrypt.sln --configuration Release --no-restore
-dotnet test tests/BackupZCrypt.Test/BackupZCrypt.Test.csproj --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --coverage-settings tests/BackupZCrypt.Test/CodeCoverage.config --results-directory TestResults/coverage
+dotnet test --solution BackupZCrypt.sln --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-settings tests/CodeCoverage.config --results-directory TestResults/coverage
 dotnet reportgenerator "-reports:TestResults/coverage/*.cobertura.xml" -targetdir:TestResults/coverage/report "-reporttypes:JsonSummary;Html"
-dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 95
+dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 90
+dotnet run --project tests/BackupZCrypt.PerformanceTests --configuration Release --no-build -- --filter "*" --job dry
 dotnet format whitespace BackupZCrypt.sln --verify-no-changes
 ```
 

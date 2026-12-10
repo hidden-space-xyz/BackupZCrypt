@@ -1,0 +1,403 @@
+using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Engine;
+using BackupZCrypt.Application.FileSystem;
+using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.TestUtilities.Data;
+using BackupZCrypt.TestUtilities.Fakes;
+using BackupZCrypt.UnitTests.Application.Support;
+
+namespace BackupZCrypt.UnitTests.Application.Engine;
+
+/// <summary>
+/// Tests for <see cref="BackupRestorer"/> run in memory, where the backup can be damaged and any step of
+/// a restore or verify can be made to fail.
+/// </summary>
+public sealed class BackupRestorerTests
+{
+    private static readonly DateTime Recorded = new(2021, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+
+    [Fact]
+    internal async Task ARestoreRebuildsEveryFileAndFolderWithItsRecordedMetadata()
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1, 2, 3], Recorded);
+        engine.FileSystem.SetAttributes(EngineHarness.SourceFile("a.txt"), isReadOnly: true, isHidden: false, unixMode: 448);
+        _ = engine.AddSourceFile("sub/b.bin", DeterministicData.RandomBytes(2500, 1));
+        _ = engine.AddSourceFile("empty.txt", []);
+        _ = engine.FileSystem.AddDirectory(EngineHarness.SourceFile("dirs/empty"));
+        Assert.True((await engine.CreateAsync()).IsSuccess);
+        var progress = new RecordingProgress<BackupStatus>();
+
+        var result = await engine.RestoreAsync(progress);
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(3, result.Value.ProcessedFiles);
+        Assert.Equal(2503, result.Value.TotalBytes);
+        Assert.Equal([1, 2, 3], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("a.txt")));
+        Assert.Equal(DeterministicData.RandomBytes(2500, 1), engine.FileSystem.ReadFile(EngineHarness.RestoredFile("sub/b.bin")));
+        Assert.Empty(engine.FileSystem.ReadFile(EngineHarness.RestoredFile("empty.txt")));
+        Assert.True(engine.FileSystem.DirectoryExists(EngineHarness.RestoredFile("dirs/empty")));
+        Assert.Equal(new FileMetadata(3, Recorded, true, false, 448), engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("a.txt")));
+        Assert.Equal(new BackupStatus(0, 3, 0, 2503, TimeSpan.Zero), progress.Reports[0]);
+        Assert.Equal(2503, progress.Reports.Max(static status => status.ProcessedBytes));
+    }
+
+    [Fact]
+    internal async Task AWrongPasswordRestoresNothingAndCreatesNoFolder()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+
+        var result = await engine.RestoreAsync(password: TestPasswords.OtherStrong);
+
+        MessageAssert.Codes([MessageCode.InvalidPassword], result.Errors);
+        Assert.False(engine.FileSystem.DirectoryExists(EngineHarness.RestorePath));
+    }
+
+    [Fact]
+    internal async Task AFolderWithoutABackupCannotBeRestored()
+    {
+        var engine = new EngineHarness();
+        _ = engine.FileSystem.AddDirectory(EngineHarness.BackupPath);
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Codes([MessageCode.ManifestRequiredForDecryption], result.Errors);
+    }
+
+    [Fact]
+    internal async Task AFileWithADamagedChunkIsReportedWhileTheOthersAreRestored()
+    {
+        var engine = await CreatedAsync(("good.txt", [1, 2, 3]), ("bad.bin", DeterministicData.RandomBytes(100, 2)));
+        await DamageChunkOfAsync(engine, "bad.bin");
+
+        var result = await engine.RestoreAsync();
+
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.Equal(2, result.Value.TotalFiles);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DecryptionErrorFormat,
+                    "bad.bin",
+                    MessageAssert.Message(MessageCode.ReasonDataCorrupted)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.False(engine.FileSystem.FileExists(EngineHarness.RestoredFile("bad.bin")));
+        Assert.True(engine.FileSystem.FileExists(EngineHarness.RestoredFile("good.txt")));
+    }
+
+    [Fact]
+    internal async Task ARestoreWhereEveryFileFailsReportsThemInPathOrder()
+    {
+        var engine = await CreatedAsync(("b.txt", [2]), ("a.txt", [1]));
+        engine.FileSystem.DeleteFile(Path.Join(EngineHarness.ChunksPath, Assert.Single(engine.PackFiles())));
+
+        var result = await engine.RestoreAsync();
+
+        var missing = MessageAssert.Message(MessageCode.ReasonChunkMissing);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.AllFilesFailed),
+                MessageAssert.Message(MessageCode.DecryptionErrorFormat, "a.txt", missing),
+                MessageAssert.Message(MessageCode.DecryptionErrorFormat, "b.txt", missing),
+            ],
+            result.Errors
+        );
+    }
+
+    [Fact]
+    internal async Task NothingIsRestoredIntoTheBackupFolderItself()
+    {
+        var engine = await CreatedAsync(["backup/empty"], ("backup/evil.txt", [6]), ("ok.txt", [7]));
+        var manifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
+
+        var result = await engine.Restorer.RestoreAsync(
+            EngineHarness.BackupPath,
+            TestPaths.Root,
+            EngineHarness.Password,
+            NullProgress<BackupStatus>.Instance,
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.RestoreTargetInsideBackupFormat, "backup/empty"),
+                MessageAssert.Message(MessageCode.RestoreTargetInsideBackupFormat, "backup/evil.txt"),
+            ],
+            result.Value.Errors
+        );
+        Assert.Equal([7], engine.FileSystem.ReadFile(Path.Join(TestPaths.Root, "ok.txt")));
+        Assert.False(engine.FileSystem.FileExists(Path.Join(EngineHarness.BackupPath, "evil.txt")));
+        Assert.False(engine.FileSystem.DirectoryExists(Path.Join(EngineHarness.BackupPath, "empty")));
+        Assert.Equal(manifest, engine.FileSystem.ReadFile(EngineHarness.ManifestPath));
+    }
+
+    [Fact]
+    internal async Task NamesThisSystemCannotCreateAreReportedInsteadOfRestored()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses these names.");
+        var engine = await CreatedAsync(["con"], ("aux.txt", [1]), ("ok.txt", [2]));
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.RestoreNameNotSupportedFormat, "aux.txt"),
+                MessageAssert.Message(MessageCode.RestoreNameNotSupportedFormat, "con"),
+            ],
+            result.Value.Errors
+        );
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.False(engine.FileSystem.FileExists(EngineHarness.RestoredFile("aux.txt")));
+    }
+
+    [Fact]
+    internal async Task NamesThatOnlyDifferInCaseClashExactlyWherePathsIgnoreCase()
+    {
+        var engine = await CreatedAsync(("README.txt", [1]), ("Readme.txt", [2]));
+
+        var result = await engine.RestoreAsync();
+
+        if (PathNormalizationHelper.PathComparer is StringComparison.OrdinalIgnoreCase)
+        {
+            MessageAssert.Equal(
+                [MessageAssert.Message(MessageCode.RestoreNameConflictFormat, "Readme.txt", "README.txt")],
+                result.Value.Errors
+            );
+            Assert.Equal([1], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("README.txt")));
+        }
+        else
+        {
+            Assert.Empty(result.Value.Errors);
+            Assert.Equal(2, result.Value.ProcessedFiles);
+        }
+    }
+
+    [Fact]
+    internal async Task AFolderThatCannotBeCreatedIsReportedWhileTheFilesAreRestored()
+    {
+        var engine = await CreatedAsync(["blocked"], ("a.txt", [1]));
+        var blocked = InMemoryFileSystem.Normalize(EngineHarness.RestoredFile("blocked"));
+        engine.FileSystem.Fault = (operation, path) =>
+            operation is FileOperation.CreateDirectory && path == blocked ? new UnauthorizedAccessException() : null;
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DecryptionErrorFormat,
+                    "blocked",
+                    MessageAssert.Message(MessageCode.ReasonAccessDenied)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Equal(1, result.Value.ProcessedFiles);
+    }
+
+    [Fact]
+    internal async Task NothingIsWrittenThroughALinkInsideTheDestination()
+    {
+        var engine = await CreatedAsync(("sub/a.txt", [1]), ("b.txt", [2]));
+        _ = engine.FileSystem.AddDirectory(EngineHarness.RestoredFile("sub"));
+        engine.FileSystem.MarkReparsePoint(EngineHarness.RestoredFile("sub"));
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DecryptionErrorFormat,
+                    "sub/a.txt",
+                    MessageAssert.Message(MessageCode.ReasonDataCorrupted)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.False(engine.FileSystem.FileExists(EngineHarness.RestoredFile("sub/a.txt")));
+        Assert.Equal(1, result.Value.ProcessedFiles);
+    }
+
+    [Fact]
+    internal async Task MetadataThatCannotBeAppliedLeavesTheRestoredFileInPlace()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        engine.FileSystem.Fault = (operation, _) => operation is FileOperation.ApplyMetadata ? new PlatformNotSupportedException() : null;
+
+        var result = await engine.RestoreAsync();
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal([1], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("a.txt")));
+    }
+
+    [Fact]
+    internal async Task AnUnexpectedFailureStopsTheRestore()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]));
+        engine.FileSystem.Fault = (operation, _) =>
+            operation is FileOperation.Write ? new InvalidOperationException("writer crashed") : null;
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.UnexpectedErrorFormat, "writer crashed")], result.Errors);
+    }
+
+    [Fact(Skip = "Production bug: restoring into a destination typed with a trailing separator fails every top-level file as corrupted.")]
+    internal async Task ADestinationTypedWithATrailingSeparatorRestoresTopLevelFiles()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("sub/b.txt", [2]));
+
+        var result = await engine.Restorer.RestoreAsync(
+            EngineHarness.BackupPath,
+            EngineHarness.RestorePath + Path.DirectorySeparatorChar,
+            EngineHarness.Password,
+            NullProgress<BackupStatus>.Instance,
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Empty(result.Value.Errors);
+        Assert.Equal([1], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("a.txt")));
+    }
+
+    [Fact]
+    internal async Task AnIntactBackupVerifiesEveryFile()
+    {
+        var engine = await CreatedAsync(("a.txt", DeterministicData.CompressibleBytes(3000, 3)), ("b.txt", [1]), ("empty.txt", []));
+        var progress = new RecordingProgress<BackupStatus>();
+
+        var result = await engine.VerifyAsync(progress);
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(3, result.Value.ProcessedFiles);
+        Assert.Equal(3001, result.Value.TotalBytes);
+        Assert.Empty(result.Value.Warnings);
+        Assert.Equal(new BackupStatus(0, 3, 0, 3001, TimeSpan.Zero), progress.Reports[0]);
+        Assert.Equal(3, progress.Reports.Max(static status => status.ProcessedFiles));
+        Assert.False(engine.FileSystem.DirectoryExists(EngineHarness.RestorePath));
+    }
+
+    [Fact]
+    internal async Task VerifyingWithTheWrongPasswordOrNoBackupIsReported()
+    {
+        var engine = new EngineHarness();
+        _ = engine.FileSystem.AddDirectory(EngineHarness.BackupPath);
+
+        MessageAssert.Codes([MessageCode.ManifestRequiredForVerify], (await engine.VerifyAsync()).Errors);
+
+        _ = engine.AddSourceFile("a.txt", [1]);
+        _ = await engine.CreateAsync();
+
+        MessageAssert.Codes([MessageCode.VerifyInvalidPassword], (await engine.VerifyAsync(password: TestPasswords.OtherStrong)).Errors);
+    }
+
+    [Fact]
+    internal async Task ADamagedChunkFailsEveryFileHoldingItAndSetsItsPackAside()
+    {
+        var shared = DeterministicData.RandomBytes(500, 4);
+        var engine = await CreatedAsync(("one.bin", shared), ("two.bin", shared), ("three.bin", [9]));
+        var pack = Assert.Single(engine.PackFiles());
+        await DamageChunkOfAsync(engine, "one.bin");
+
+        var result = await engine.VerifyAsync();
+
+        var corrupted = MessageAssert.Message(MessageCode.ReasonDataCorrupted);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.IntegrityErrorFormat, "one.bin", corrupted),
+                MessageAssert.Message(MessageCode.IntegrityErrorFormat, "two.bin", corrupted),
+            ],
+            result.Value.Errors
+        );
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DamagedChunksSetAsideFormat, 1)], result.Value.Warnings);
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.Equal([pack + BackupConstants.QuarantineExtension], engine.FileSystem.FileNamesIn(EngineHarness.ChunksPath));
+    }
+
+    [Fact]
+    internal async Task ASetAsidePackIsStillReadForItsUndamagedChunks()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]));
+        var pack = Path.Join(EngineHarness.ChunksPath, Assert.Single(engine.PackFiles()));
+        engine.FileSystem.MoveFile(pack, pack + BackupConstants.QuarantineExtension);
+
+        var verified = await engine.VerifyAsync();
+        var restored = await engine.RestoreAsync();
+
+        Assert.True(verified.Value.IsSuccess);
+        Assert.True(restored.Value.IsSuccess);
+        Assert.Equal([2], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("b.txt")));
+    }
+
+    [Fact]
+    internal async Task AMissingPackIsReportedWithoutSettingAnythingAside()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        engine.FileSystem.DeleteFile(Path.Join(EngineHarness.ChunksPath, Assert.Single(engine.PackFiles())));
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.IntegrityErrorFormat,
+                    "a.txt",
+                    MessageAssert.Message(MessageCode.ReasonChunkMissing)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Empty(result.Value.Warnings);
+        Assert.Equal(0, engine.FileSystem.CountOf(FileOperation.MoveFile));
+    }
+
+    [Fact]
+    internal async Task APackThatCannotBeSetAsideRaisesNoWarning()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        await DamageChunkOfAsync(engine, "a.txt");
+        engine.FileSystem.Fault = (operation, _) => operation is FileOperation.MoveFile ? new UnauthorizedAccessException() : null;
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Codes([MessageCode.IntegrityErrorFormat], result.Value.Errors);
+        Assert.Empty(result.Value.Warnings);
+    }
+
+    private static Task<EngineHarness> CreatedAsync(params (string Path, byte[] Content)[] files)
+    {
+        return CreatedAsync([], files);
+    }
+
+    private static async Task<EngineHarness> CreatedAsync(IReadOnlyList<string> emptyFolders, params (string Path, byte[] Content)[] files)
+    {
+        var engine = new EngineHarness();
+
+        foreach (var (path, content) in files)
+        {
+            _ = engine.AddSourceFile(path, content);
+        }
+
+        foreach (var folder in emptyFolders)
+        {
+            _ = engine.FileSystem.AddDirectory(EngineHarness.SourceFile(folder));
+        }
+
+        Assert.True((await engine.CreateAsync()).IsSuccess);
+        return engine;
+    }
+
+    private static async Task DamageChunkOfAsync(EngineHarness engine, string relativePath)
+    {
+        var manifest = await engine.ReadManifestAsync();
+        var chunk = manifest.Files.Single(file => file.OriginalPath == relativePath).Chunks[0];
+        var packPath = BackupLayout.PackFilePath(EngineHarness.ChunksPath, chunk.Pack);
+        var bytes = engine.FileSystem.ReadFile(packPath);
+        bytes[chunk.Offset + chunk.Length - 1] ^= 0xFF;
+        engine.FileSystem.WriteFile(packPath, bytes);
+    }
+}

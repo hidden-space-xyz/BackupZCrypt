@@ -9,5 +9,5 @@ dotnet_diagnostic.IDE0005.severity = warning
 dotnet_style_namespace_match_folder = true
 dotnet_diagnostic.IDE0130.severity = warning
 
-[tests/BackupZCrypt.Test/**.cs]
+[tests/**.cs]
 dotnet_diagnostic.CA5394.severity = none

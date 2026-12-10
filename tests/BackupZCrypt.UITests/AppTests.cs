@@ -1,0 +1,226 @@
+using System.Globalization;
+
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+
+using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Settings;
+using BackupZCrypt.Desktop;
+using BackupZCrypt.Desktop.Platform;
+using BackupZCrypt.Desktop.Resources;
+using BackupZCrypt.Desktop.ViewModels;
+using BackupZCrypt.Desktop.Views;
+using BackupZCrypt.TestUtilities.Fakes;
+using BackupZCrypt.UITests.Headless;
+using BackupZCrypt.UITests.Hosting;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace BackupZCrypt.UITests;
+
+/// <summary>
+/// Tests the application root: the service container it builds, and the start-up it performs under the
+/// desktop lifetime, applying the stored language before it builds the main window.
+/// </summary>
+/// <param name="session">The headless session that hosts the application.</param>
+public sealed class AppTests(HeadlessSession session)
+{
+    [Fact]
+    internal void ConfigureServicesWithoutOverridesWiresThePlatformAdapters()
+    {
+        using var provider = App.ConfigureServices();
+
+        Assert.IsType<ClipboardService>(provider.GetRequiredService<IClipboardService>());
+        Assert.IsType<FilePickerService>(provider.GetRequiredService<IFilePickerService>());
+    }
+
+    [Fact]
+    internal async Task ConfigureServicesBuildsTheShellOverTheSingletonPages()
+    {
+        await session.RunAsync(() =>
+        {
+            using var services = new DesktopServices();
+
+            var shell = services.Get<MainWindowViewModel>();
+
+            Assert.Same(shell, services.Get<MainWindowViewModel>());
+            Assert.Equal<ViewModelBase>(
+                [
+                    services.Get<CreateBackupViewModel>(),
+                    services.Get<UpdateBackupViewModel>(),
+                    services.Get<RestoreBackupViewModel>(),
+                    services.Get<VerifyBackupViewModel>(),
+                ],
+                [.. shell.OperationItems.Select(item => item.Page)]
+            );
+            Assert.Equal<ViewModelBase>(
+                [services.Get<SettingsViewModel>(), services.Get<AboutViewModel>()],
+                [.. shell.UtilityItems.Select(item => item.Page)]
+            );
+            Assert.Same(services.Clipboard, services.Get<IClipboardService>());
+            Assert.Same(services.FilePicker, services.Get<IFilePickerService>());
+        });
+    }
+
+    [Fact]
+    internal async Task StartupUnderTheDesktopLifetimeCreatesTheMainWindowWithTheOverriddenServices()
+    {
+        await session.RunAsync(() =>
+        {
+            using var startup = new Startup();
+
+            startup.Run();
+
+            var window = Assert.IsType<MainWindow>(startup.Lifetime.MainWindow);
+            var shell = Assert.IsType<MainWindowViewModel>(window.DataContext);
+            var settings = Assert.IsType<SettingsViewModel>(shell.UtilityItems[0].Page);
+
+            Assert.Equal(startup.Store.GetFilePath<BackupCreationSettings>(), settings.SettingsFilePath);
+            Assert.IsType<CreateBackupViewModel>(shell.CurrentPage);
+            Assert.False(window.IsVisible);
+        });
+    }
+
+    [Theory]
+    [InlineData("es", true)]
+    [InlineData("en", false)]
+    internal async Task StartupAppliesTheStoredLanguageBeforeBuildingTheWindow(string languageCode, bool translated)
+    {
+        await session.RunAsync(() =>
+        {
+            using var startup = new Startup();
+            var neutralTitle = Strings.NavCreate;
+            startup.Store.Seed(new LanguageSettings(languageCode));
+
+            startup.Run();
+
+            var shell = Assert.IsType<MainWindowViewModel>(startup.Lifetime.MainWindow!.DataContext);
+
+            Assert.Equal(languageCode, CultureInfo.CurrentUICulture.Name);
+            Assert.Equal(languageCode, CultureInfo.DefaultThreadCurrentUICulture?.Name);
+            Assert.Equal(Strings.NavCreate, shell.OperationItems[0].Title);
+            Assert.Equal(translated, !string.Equals(neutralTitle, shell.OperationItems[0].Title, StringComparison.Ordinal));
+        });
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("not a culture!")]
+    internal async Task StartupKeepsTheSystemLanguageWhenNoUsableLanguageIsStored(string? languageCode)
+    {
+        await session.RunAsync(() =>
+        {
+            using var startup = new Startup();
+            startup.Store.Seed(new LanguageSettings(languageCode));
+
+            startup.Run();
+
+            Assert.IsType<MainWindow>(startup.Lifetime.MainWindow);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.DefaultThreadCurrentUICulture);
+        });
+    }
+
+    [Fact]
+    internal async Task StartupKeepsTheSystemLanguageWhenTheLanguageCannotBeRead()
+    {
+        await session.RunAsync(() =>
+        {
+            using var startup = new Startup(services =>
+            {
+                _ = services.RemoveAll<ISettingsStore>();
+                _ = services.AddSingleton<ISettingsStore>(new UnreadableLanguageStore());
+            });
+
+            startup.Run();
+
+            Assert.IsType<MainWindow>(startup.Lifetime.MainWindow);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.CurrentUICulture);
+            Assert.Equal(CultureInfo.InvariantCulture, CultureInfo.DefaultThreadCurrentUICulture);
+        });
+    }
+
+    [Fact]
+    internal async Task StartupWithoutADesktopLifetimeBuildsNothing()
+    {
+        var built = await session.RunAsync(() =>
+        {
+            var overridesRan = false;
+            var app = new App { ServiceOverrides = _ => overridesRan = true };
+
+            app.OnFrameworkInitializationCompleted();
+
+            return overridesRan;
+        });
+
+        Assert.False(built);
+    }
+
+    private sealed class Startup : IDisposable
+    {
+        private readonly App app;
+
+        private readonly CultureInfo uiCulture = CultureInfo.CurrentUICulture;
+
+        private readonly CultureInfo? defaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
+
+        public Startup(Action<IServiceCollection>? configure = null)
+        {
+            this.app = new App
+            {
+                ApplicationLifetime = this.Lifetime,
+                ServiceOverrides = services =>
+                {
+                    DesktopServices.Configure(services, this.Store, new(), new(), new());
+                    configure?.Invoke(services);
+                },
+            };
+        }
+
+        public InMemorySettingsStore Store { get; } = new();
+
+        public ClassicDesktopStyleApplicationLifetime Lifetime { get; } = new() { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+
+        public void Run()
+        {
+            this.app.OnFrameworkInitializationCompleted();
+        }
+
+        public void Dispose()
+        {
+            this.Lifetime.MainWindow?.Close();
+            this.Lifetime.Dispose();
+
+            CultureInfo.CurrentUICulture = this.uiCulture;
+            CultureInfo.DefaultThreadCurrentUICulture = this.defaultUiCulture;
+        }
+    }
+
+    private sealed class UnreadableLanguageStore : ISettingsStore
+    {
+        private readonly InMemorySettingsStore inner = new();
+
+        public Task<TSettings> LoadAsync<TSettings>(CancellationToken cancellationToken = default)
+            where TSettings : class, ISettings<TSettings>
+        {
+            return typeof(TSettings) == typeof(LanguageSettings)
+                ? throw new IOException("The language settings cannot be read.")
+                : this.inner.LoadAsync<TSettings>(cancellationToken);
+        }
+
+        public Task<Result> SaveAsync<TSettings>(TSettings settings, CancellationToken cancellationToken = default)
+            where TSettings : class, ISettings<TSettings>
+        {
+            return this.inner.SaveAsync(settings, cancellationToken);
+        }
+
+        public string GetFilePath<TSettings>()
+            where TSettings : class, ISettings<TSettings>
+        {
+            return this.inner.GetFilePath<TSettings>();
+        }
+    }
+}

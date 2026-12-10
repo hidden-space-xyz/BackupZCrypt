@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BackupZCrypt.TestUtilities\BackupZCrypt.TestUtilities.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BackupZCrypt.Domain\BackupZCrypt.Domain.csproj" />
+    <ProjectReference Include="..\..\src\BackupZCrypt.Application\BackupZCrypt.Application.csproj" />
+    <ProjectReference Include="..\..\src\BackupZCrypt.Infrastructure\BackupZCrypt.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\BackupZCrypt.Composition\BackupZCrypt.Composition.csproj" />
+    <ProjectReference Include="..\..\src\BackupZCrypt.Desktop\BackupZCrypt.Desktop.csproj" />
+  </ItemGroup>
+
+</Project>

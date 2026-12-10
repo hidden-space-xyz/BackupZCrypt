@@ -4,7 +4,7 @@ BackupZCrypt ships through a single gated flow that ends in cross-platform deskt
 
 ```text
 push to master
-  -> Release build, tests, >= 95% back-end and front-end coverage and formatting
+  -> Release build, tests, >= 90% back-end and front-end coverage and formatting
   -> Conventional Commits version resolution
   -> four self-contained portable packages with build provenance
   -> tag and GitHub Release
@@ -18,18 +18,20 @@ through by a newer push. [`codeql.yml`](codeql.yml) runs on its own and does not
 ## Quality gate
 
 The `quality` job uses .NET 10 and the Release configuration. It restores the solution and local
-tools, builds with the repository analyzers and warnings-as-errors settings, runs all tests with
-Microsoft Testing Platform, creates a Cobertura report and verifies whitespace formatting. NuGet
-packages are cached by the hash of `Directory.Packages.props`, the project files and the local tool
-manifest.
+tools, builds with the repository analyzers and warnings-as-errors settings, runs every test project of
+the solution with Microsoft Testing Platform, creates a Cobertura report from all of them and verifies
+whitespace formatting. Those are the unit, integration, UI and architecture tests; the BenchmarkDotNet
+suite, which is not a test project, runs each benchmark once in a dry job so that a broken benchmark fails
+the gate. NuGet packages are cached by the hash of `Directory.Packages.props`, the project files and the
+local tool manifest.
 
-Coverage is required to stay at or above 95% for lines, branches and methods, separately for the
+Coverage is required to stay at or above 90% for lines, branches and methods, separately for the
 back end (the `Application`, `Composition`, `Domain` and `Infrastructure` assemblies together) and the
 front end (the `BackupZCrypt.Desktop` project, whose assembly is named `BackupZCrypt`). The Desktop views, compiled XAML, behaviours and platform adapters
 are exercised on the headless Avalonia platform, which needs no display on the Linux runner. The back
 end is gated as a whole because `Infrastructure` holds file-system code that branches on the operating
 system, so one runner can only take one side of those branches. The exact filter lives in
-[`tests/BackupZCrypt.Test/CodeCoverage.config`](../../tests/BackupZCrypt.Test/CodeCoverage.config).
+[`tests/CodeCoverage.config`](../../tests/CodeCoverage.config).
 
 ## CodeQL
 

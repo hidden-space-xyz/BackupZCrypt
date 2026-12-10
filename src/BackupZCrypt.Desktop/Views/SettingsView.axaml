@@ -22,6 +22,7 @@
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionSummary}" />
               <ListBox Classes="tiles"
+                       AutomationProperties.AutomationId="SettingsEncryption"
                        AutomationProperties.Name="{x:Static res:Strings.EncryptionLabel}"
                        ItemsSource="{Binding EncryptionOptions}"
                        SelectedItem="{Binding SelectedEncryption}">
@@ -44,6 +45,7 @@
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationSummary}" />
               <ListBox Classes="tiles"
+                       AutomationProperties.AutomationId="SettingsKeyDerivation"
                        AutomationProperties.Name="{x:Static res:Strings.KeyDerivationLabel}"
                        ItemsSource="{Binding KeyDerivationOptions}"
                        SelectedItem="{Binding SelectedKeyDerivation}">
@@ -66,6 +68,7 @@
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionSummary}" />
               <ListBox Classes="tiles"
+                       AutomationProperties.AutomationId="SettingsCompression"
                        AutomationProperties.Name="{x:Static res:Strings.CompressionLabel}"
                        ItemsSource="{Binding CompressionOptions}"
                        SelectedItem="{Binding SelectedCompression}">
@@ -87,7 +90,8 @@
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.BreachCheckSection}" />
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.BreachCheckSummary}" />
-              <CheckBox AutomationProperties.Name="{x:Static res:Strings.BreachCheckLabel}"
+              <CheckBox AutomationProperties.AutomationId="SettingsBreachCheck"
+                        AutomationProperties.Name="{x:Static res:Strings.BreachCheckLabel}"
                         IsChecked="{Binding CheckPasswordBreach}">
                 <TextBlock Classes="label"
                            TextWrapping="Wrap"
@@ -102,6 +106,7 @@
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.LanguageLabel}" />
             <StackPanel Grid.Column="1" Spacing="12">
               <ListBox Classes="segmented"
+                       AutomationProperties.AutomationId="SettingsLanguage"
                        AutomationProperties.Name="{x:Static res:Strings.LanguageLabel}"
                        ItemsSource="{Binding LanguageOptions}"
                        SelectedItem="{Binding SelectedLanguage}">
@@ -180,6 +185,7 @@
 
         <Button Grid.Column="1"
                 Classes="primary"
+                AutomationProperties.AutomationId="SettingsSaveButton"
                 AutomationProperties.Name="{x:Static res:Strings.SaveButton}"
                 VerticalAlignment="Center"
                 Command="{Binding SaveCommand}"

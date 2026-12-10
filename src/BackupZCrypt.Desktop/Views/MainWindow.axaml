@@ -57,6 +57,7 @@
         <ListBox Grid.Row="1"
                  Classes="nav"
                  Margin="10,0"
+                 AutomationProperties.AutomationId="OperationNavigation"
                  ItemsSource="{Binding OperationItems}"
                  SelectedItem="{Binding SelectedOperation}"
                  ItemTemplate="{StaticResource NavigationItemTemplate}" />
@@ -64,6 +65,7 @@
         <ListBox Grid.Row="3"
                  Classes="nav"
                  Margin="10,0,10,6"
+                 AutomationProperties.AutomationId="UtilityNavigation"
                  ItemsSource="{Binding UtilityItems}"
                  SelectedItem="{Binding SelectedUtility}"
                  ItemTemplate="{StaticResource NavigationItemTemplate}" />
@@ -72,6 +74,7 @@
                    Classes="muted numeric"
                    FontSize="12"
                    Margin="20,10,20,16"
+                   AutomationProperties.AutomationId="VersionText"
                    Text="{Binding VersionText}" />
       </Grid>
     </Border>
@@ -87,12 +90,14 @@
           <Button Classes="chrome"
                   Click="OnMinimize"
                   ToolTip.Tip="{x:Static res:Strings.WindowMinimize}"
+                  AutomationProperties.AutomationId="MinimizeWindowButton"
                   AutomationProperties.Name="{x:Static res:Strings.WindowMinimize}">
             <Path Data="M0,5 H10" />
           </Button>
           <Button Classes="chrome"
                   Click="OnMaximizeRestore"
                   ToolTip.Tip="{x:Static res:Strings.WindowMaximize}"
+                  AutomationProperties.AutomationId="MaximizeWindowButton"
                   AutomationProperties.Name="{x:Static res:Strings.WindowMaximize}">
             <Panel Width="10" Height="10">
               <Path x:Name="MaximizeGlyph" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
@@ -104,6 +109,7 @@
           <Button Classes="chrome chromeClose"
                   Click="OnClose"
                   ToolTip.Tip="{x:Static res:Strings.WindowClose}"
+                  AutomationProperties.AutomationId="CloseWindowButton"
                   AutomationProperties.Name="{x:Static res:Strings.WindowClose}">
             <Path Data="M0,0 L10,10 M0,10 L10,0" />
           </Button>
