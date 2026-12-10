@@ -5,7 +5,7 @@ namespace BackupZCrypt.TestUtilities.Repository;
 /// </summary>
 public static class RepositoryLayout
 {
-    private const string SolutionFileName = "BackupZCrypt.sln";
+    private const string SolutionFileName = "BackupZCrypt.slnx";
 
     private static readonly Lazy<string> Root = new(FindRoot);
 

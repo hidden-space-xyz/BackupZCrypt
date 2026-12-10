@@ -165,7 +165,7 @@ dotnet nuget add source https://nuget.pkg.github.com/hidden-space-xyz/index.json
 ```bash
 git clone https://github.com/hidden-space-xyz/BackupZCrypt.git
 cd BackupZCrypt
-dotnet build BackupZCrypt.sln
+dotnet build BackupZCrypt.slnx
 dotnet run --project src/BackupZCrypt.Desktop
 ```
 
@@ -175,7 +175,7 @@ dotnet run --project src/BackupZCrypt.Desktop
 ### Running the tests
 
 ```bash
-dotnet test --solution BackupZCrypt.sln
+dotnet test --solution BackupZCrypt.slnx
 ```
 
 This runs the unit, integration, UI and architecture tests in a few seconds. The benchmarks are a separate
@@ -225,14 +225,14 @@ The complete gate runs when changes land on `master`, immediately before any rel
 equivalents before opening a pull request:
 
 ```bash
-dotnet restore BackupZCrypt.sln
+dotnet restore BackupZCrypt.slnx
 dotnet tool restore
-dotnet build BackupZCrypt.sln --configuration Release --no-restore
-dotnet test --solution BackupZCrypt.sln --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-settings tests/CodeCoverage.config --results-directory TestResults/coverage
+dotnet build BackupZCrypt.slnx --configuration Release --no-restore
+dotnet test --solution BackupZCrypt.slnx --configuration Release --no-build --no-restore --coverage --coverage-output-format cobertura --coverage-settings tests/CodeCoverage.config --results-directory TestResults/coverage
 dotnet reportgenerator "-reports:TestResults/coverage/*.cobertura.xml" -targetdir:TestResults/coverage/report "-reporttypes:JsonSummary;Html"
 dotnet run --file scripts/check-coverage.cs -- TestResults/coverage/report/Summary.json 90
 dotnet run --project tests/BackupZCrypt.PerformanceTests --configuration Release --no-build -- --filter "*" --job dry
-dotnet format whitespace BackupZCrypt.sln --verify-no-changes
+dotnet format whitespace BackupZCrypt.slnx --verify-no-changes
 ```
 
 UI and security improvements are especially welcome. The release pipeline is documented in

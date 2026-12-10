@@ -6,7 +6,7 @@ on:
     paths:
       - src/**
       - tests/**
-      - BackupZCrypt.sln
+      - BackupZCrypt.slnx
       - Directory.Build.props
       - Directory.Build.targets
       - Directory.Packages.props
@@ -55,8 +55,8 @@ jobs:
         env:
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
-          dotnet restore BackupZCrypt.sln
-          dotnet build BackupZCrypt.sln --configuration Release --no-restore --no-incremental -p:UseSharedCompilation=false
+          dotnet restore BackupZCrypt.slnx
+          dotnet build BackupZCrypt.slnx --configuration Release --no-restore --no-incremental -p:UseSharedCompilation=false
       - name: Analyze code
         uses: github/codeql-action/analyze@v4
         with:

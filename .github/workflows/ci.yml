@@ -32,13 +32,13 @@ jobs:
         env:
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
-          dotnet restore BackupZCrypt.sln
+          dotnet restore BackupZCrypt.slnx
           dotnet tool restore
       - name: Build application
-        run: dotnet build BackupZCrypt.sln --configuration Release --no-restore
+        run: dotnet build BackupZCrypt.slnx --configuration Release --no-restore
       - name: Tests with coverage
         run: >-
-          dotnet test --solution BackupZCrypt.sln
+          dotnet test --solution BackupZCrypt.slnx
           --configuration Release --no-build --no-restore
           --coverage --coverage-output-format cobertura
           --coverage-settings tests/CodeCoverage.config
@@ -51,7 +51,7 @@ jobs:
       - name: Smoke-run every benchmark once
         run: dotnet run --project tests/BackupZCrypt.PerformanceTests --configuration Release --no-build -- --filter "*" --job dry
       - name: Verify formatting
-        run: dotnet format whitespace BackupZCrypt.sln --verify-no-changes --no-restore
+        run: dotnet format whitespace BackupZCrypt.slnx --verify-no-changes --no-restore
 
   release:
     needs: quality

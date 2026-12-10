@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/BackupZCrypt.Application/BackupZCrypt.Application.csproj" />
+    <Project Path="src/BackupZCrypt.Composition/BackupZCrypt.Composition.csproj" />
+    <Project Path="src/BackupZCrypt.Desktop/BackupZCrypt.Desktop.csproj" />
+    <Project Path="src/BackupZCrypt.Domain/BackupZCrypt.Domain.csproj" />
+    <Project Path="src/BackupZCrypt.Infrastructure/BackupZCrypt.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BackupZCrypt.ArchitectureTests/BackupZCrypt.ArchitectureTests.csproj" />
+    <Project Path="tests/BackupZCrypt.IntegrationTests/BackupZCrypt.IntegrationTests.csproj" />
+    <Project Path="tests/BackupZCrypt.PerformanceTests/BackupZCrypt.PerformanceTests.csproj" />
+    <Project Path="tests/BackupZCrypt.TestUtilities/BackupZCrypt.TestUtilities.csproj" />
+    <Project Path="tests/BackupZCrypt.UITests/BackupZCrypt.UITests.csproj" />
+    <Project Path="tests/BackupZCrypt.UnitTests/BackupZCrypt.UnitTests.csproj" />
+  </Folder>
+</Solution>

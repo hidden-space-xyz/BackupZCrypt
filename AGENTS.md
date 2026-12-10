@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`BackupZCrypt.sln` contains eleven .NET 10 projects: the five that ship live under `src`, and six test projects under `tests`. Repository-wide files (the solution, `Directory.*.props`, `Directory.Build.targets`, `global.json`, `nuget.config`, and `.editorconfig`) stay at the root, alongside `scripts`, `docs`, and `.github`. What only the test projects share stays in `tests`: `Directory.Build.props` and `Directory.Build.targets` (the global `using Xunit`, the coverage extension, and `xunit.runner.json`, which runs every test under the invariant culture and fails tests that raise warnings) and `CodeCoverage.config`.
+`BackupZCrypt.slnx` contains eleven .NET 10 projects: the five that ship live under `src`, and six test projects under `tests`. Repository-wide files (the solution, `Directory.*.props`, `Directory.Build.targets`, `global.json`, `nuget.config`, and `.editorconfig`) stay at the root, alongside `scripts`, `docs`, and `.github`. What only the test projects share stays in `tests`: `Directory.Build.props` and `Directory.Build.targets` (the global `using Xunit`, the coverage extension, and `xunit.runner.json`, which runs every test under the invariant culture and fails tests that raise warnings) and `CodeCoverage.config`.
 
 - `BackupZCrypt.Domain` holds the archive domain and does no I/O: the algorithm identifiers and the cipher, key-derivation, chunk hash, and compression contracts in `Algorithms`, and the archive format in `Archive` (format constants and cryptographic sizes, manifest model and codec, file naming, key schedule, chunk crypto, and manifest path rules).
 - `BackupZCrypt.Application` is organized by feature, each folder keeping its interfaces beside their implementations: `Backup` (the `IBackupOperations` use cases a front end calls, their requests, outcome, and validator), `Manifest`, `Passwords`, `Settings`, the strategy registry, the chunking port and the pooled buffer chunks are handed over in, and the catalog of algorithms a front end offers in `Algorithms`, the chunked backup engine in `Engine`, the file-system ports in `FileSystem`, and what features share (results, messages, path normalization, and progress) in `Common`.
@@ -32,13 +32,13 @@ Treat `dist`, `bin`, and `obj` as generated output.
 
 ## Build, Test, and Development Commands
 
-- `dotnet restore BackupZCrypt.sln` restores centrally versioned NuGet packages: Passium from the GitHub Packages feed mapped in `nuget.config`, which needs a token with `read:packages` (see Prerequisites in `README.md`; CI passes `GITHUB_TOKEN` through `NuGetPackageSourceCredentials_github`), and every other package from nuget.org.
-- `dotnet build BackupZCrypt.sln` compiles every project; analyzers, code style, nullable checks, and warnings-as-errors are enabled.
+- `dotnet restore BackupZCrypt.slnx` restores centrally versioned NuGet packages: Passium from the GitHub Packages feed mapped in `nuget.config`, which needs a token with `read:packages` (see Prerequisites in `README.md`; CI passes `GITHUB_TOKEN` through `NuGetPackageSourceCredentials_github`), and every other package from nuget.org.
+- `dotnet build BackupZCrypt.slnx` compiles every project; analyzers, code style, nullable checks, and warnings-as-errors are enabled.
 - `dotnet run --project src/BackupZCrypt.Desktop` launches the desktop application locally.
-- `dotnet test --solution BackupZCrypt.sln` runs every test project.
+- `dotnet test --solution BackupZCrypt.slnx` runs every test project.
 - `dotnet run --project tests/BackupZCrypt.ArchitectureTests -- -class "*LayerDependencyTests"` runs a subset: invoked directly, a test executable uses xUnit's console runner (`-class`, `-method`, `-explicit`), while `dotnet test` goes through Microsoft Testing Platform, selected in `global.json`.
 - `dotnet run -c Release --project tests/BackupZCrypt.PerformanceTests -- --filter "*" --job dry` runs every benchmark once; drop `--job dry` for real measurements.
-- `dotnet format whitespace BackupZCrypt.sln --verify-no-changes` verifies formatting before review.
+- `dotnet format whitespace BackupZCrypt.slnx --verify-no-changes` verifies formatting before review.
 - `dotnet run --file scripts/render-icon.cs` regenerates `BackupZCrypt.png` and `BackupZCrypt.ico` from `src/BackupZCrypt.Desktop/Resources/BackupZCrypt.svg`; edit the SVG, not the rasters. The sidebar logo is the `AppLogoImage` drawing in `App.axaml` and must be kept in step with the SVG by hand.
 
 Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled by the release workflow, not normal builds.
