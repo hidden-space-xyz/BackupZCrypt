@@ -31,6 +31,24 @@ public sealed class PathNormalizationHelperTests
         Assert.Null(error);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    internal void TrailingSeparatorsAreRemoved(int count)
+    {
+        var raw = TestPaths.Combine("data") + new string(Separator, count);
+
+        Assert.Equal(TestPaths.Combine("data"), PathNormalizationHelper.TryNormalize(raw, out var error));
+        Assert.Null(error);
+    }
+
+    [Fact]
+    internal void TheSeparatorOfARootIsKept()
+    {
+        Assert.Equal(TestPaths.SystemRoot, PathNormalizationHelper.TryNormalize(TestPaths.SystemRoot, out var error));
+        Assert.Null(error);
+    }
+
     [Fact]
     internal void SurroundingWhitespaceAndOnePairOfQuotesAreRemoved()
     {

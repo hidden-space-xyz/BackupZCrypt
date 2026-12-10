@@ -259,7 +259,7 @@ internal sealed class BackupOperations(
             return validationResult;
         }
 
-        string? createdDestination = null;
+        IReadOnlyList<string> createdDirectories = [];
         var succeeded = false;
 
         try
@@ -282,11 +282,7 @@ internal sealed class BackupOperations(
 
             if (request is CreateBackupRequest)
             {
-                if (!fileOperationsService.DirectoryExists(destinationPath))
-                {
-                    createdDestination = destinationPath;
-                }
-
+                createdDirectories = this.GetMissingDirectories(destinationPath);
                 await fileOperationsService.CreateDirectoryAsync(destinationPath, cancellationToken);
             }
 
@@ -317,9 +313,12 @@ internal sealed class BackupOperations(
         }
         finally
         {
-            if (!succeeded && createdDestination is not null)
+            if (!succeeded)
             {
-                TryRemoveEmptyDirectory(createdDestination);
+                foreach (var directory in createdDirectories)
+                {
+                    this.TryRemoveEmptyDirectory(directory);
+                }
             }
         }
     }
@@ -391,7 +390,29 @@ internal sealed class BackupOperations(
     }
 
     /// <summary>
-    /// Removes a destination folder this run created when the run left it empty.
+    /// Lists the folders that creating a directory will create: the directory itself and each of its
+    /// ancestors that does not exist yet, deepest first.
+    /// </summary>
+    /// <param name="directoryPath">The normalized directory about to be created.</param>
+    /// <returns>The missing folders, deepest first; empty when the directory already exists.</returns>
+    private List<string> GetMissingDirectories(string directoryPath)
+    {
+        List<string> missing = [];
+
+        for (
+            var current = directoryPath;
+            !string.IsNullOrEmpty(current) && !fileOperationsService.DirectoryExists(current);
+            current = Path.GetDirectoryName(current)
+        )
+        {
+            missing.Add(current);
+        }
+
+        return missing;
+    }
+
+    /// <summary>
+    /// Removes a folder this run created when the run left it empty.
     /// </summary>
     /// <param name="directoryPath">The folder the run created.</param>
     private void TryRemoveEmptyDirectory(string directoryPath)

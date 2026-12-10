@@ -131,6 +131,25 @@ public sealed class RoundTripTests
     }
 
     [Fact]
+    internal async Task RestoreIntoADestinationTypedWithATrailingSeparatorRestoresEveryFile()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("top.txt", DeterministicData.CompressibleBytes(1_000, 13));
+        _ = workspace.WriteSource("sub/nested.txt", DeterministicData.CompressibleBytes(1_000, 14));
+        _ = (await workspace.CreateAsync()).Completed();
+
+        var restored = (
+            await workspace.RestoreAsync(workspace.RestoreRequest(workspace.RestorePath + Path.DirectorySeparatorChar))
+        ).Completed();
+
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
+        Assert.Multiple(
+            () => Assert.Empty(restored.Errors),
+            () => Assert.Equal(2, restored.ProcessedFiles)
+        );
+    }
+
+    [Fact]
     internal async Task IdenticalFilesAreStoredOnceAndAllRestored()
     {
         using BackupWorkspace workspace = new();

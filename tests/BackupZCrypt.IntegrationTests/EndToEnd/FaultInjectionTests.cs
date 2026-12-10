@@ -148,9 +148,7 @@ public sealed class FaultInjectionTests
         Assert.False(Directory.Exists(workspace.BackupPath));
     }
 
-    [Fact(
-        Skip = "Production bug: BackupOperations.RunAsync removes only the destination folder a failed create made, so the empty parent folders it created on the way (here new and new/nested) are left behind"
-    )]
+    [Fact]
     internal async Task FailedCreateIntoANewNestedFolderRemovesEveryFolderItCreated()
     {
         using BackupWorkspace workspace = new();

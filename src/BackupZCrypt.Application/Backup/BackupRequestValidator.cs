@@ -124,7 +124,7 @@ internal sealed class BackupRequestValidator(
     /// </summary>
     /// <remarks>
     /// Every probe is advisory and never fails the operation: a failure part-way through returns the
-    /// warnings gathered so far.
+    /// warnings gathered so far. A cancellation is not such a failure and cancels the analysis.
     /// </remarks>
     /// <param name="request">The backup request to inspect.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -181,7 +181,8 @@ internal sealed class BackupRequestValidator(
                     break;
             }
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        catch (Exception exception)
+            when (exception is not OutOfMemoryException and not OperationCanceledException)
         {
             return warnings;
         }

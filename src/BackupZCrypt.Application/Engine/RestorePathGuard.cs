@@ -59,7 +59,9 @@ internal static class RestorePathGuard
     /// <remarks>
     /// Lexical containment alone cannot stop a path below the restore or archive root from resolving
     /// elsewhere through a link. Callers check before and after creating missing directories. The
-    /// root itself is intentionally excluded because a user may explicitly choose a linked root.
+    /// root itself is intentionally excluded because a user may explicitly choose a linked root, and
+    /// both paths are compared without a trailing separator so the root is recognized however it was
+    /// typed.
     /// </remarks>
     /// <param name="fileOperationsService">The port used to inspect existing file-system entries.</param>
     /// <param name="rootPath">The trusted logical root.</param>
@@ -75,8 +77,8 @@ internal static class RestorePathGuard
     {
         ArgumentNullException.ThrowIfNull(fileOperationsService);
 
-        var rootFullPath = Path.GetFullPath(rootPath);
-        var descendantFullPath = Path.GetFullPath(descendantDirectory);
+        var rootFullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
+        var descendantFullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(descendantDirectory));
 
         if (string.Equals(rootFullPath, descendantFullPath, PathNormalizationHelper.PathComparer))
         {

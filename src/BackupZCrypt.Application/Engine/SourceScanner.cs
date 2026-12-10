@@ -265,14 +265,37 @@ internal sealed record class SourceSnapshot(
     /// Determines whether a manifest path lies inside a folder the walk could not read, which means
     /// its absence from the source says nothing about whether it still exists.
     /// </summary>
+    /// <remarks>
+    /// A folder whose name a manifest cannot record, such as one that is not valid Unicode, cannot
+    /// hold a manifest path either, so it is passed over.
+    /// </remarks>
     /// <param name="manifestPath">The canonical manifest path to test.</param>
     /// <returns><see langword="true"/> when the path is below an unreadable folder.</returns>
     public bool IsInsideInaccessibleDirectory(string manifestPath)
     {
         ArgumentNullException.ThrowIfNull(manifestPath);
 
-        return this.InaccessibleDirectories
-            .Select(static directory => ManifestPathPolicy.Canonicalize(directory) + "/")
-            .Any(prefix => manifestPath.StartsWith(prefix, PathNormalizationHelper.PathComparer));
+        return this.InaccessibleDirectories.Any(directory => IsBelow(manifestPath, directory));
+    }
+
+    /// <summary>
+    /// Determines whether a manifest path lies below a folder given relative to the source.
+    /// </summary>
+    /// <param name="manifestPath">The canonical manifest path to test.</param>
+    /// <param name="directory">The folder, relative to the source, with host separators.</param>
+    /// <returns><see langword="true"/> when the path is below the folder.</returns>
+    private static bool IsBelow(string manifestPath, string directory)
+    {
+        try
+        {
+            return manifestPath.StartsWith(
+                ManifestPathPolicy.ToManifestPath(directory) + "/",
+                PathNormalizationHelper.PathComparer
+            );
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 }

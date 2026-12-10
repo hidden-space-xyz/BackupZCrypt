@@ -156,7 +156,8 @@ public static class ManifestPathPolicy
     /// <param name="relativePath">The path relative to the backup root, using host separators.</param>
     /// <returns>The path with canonical separators and Unicode composition.</returns>
     /// <exception cref="InvalidDataException">
-    /// The path contains a backslash on a host whose directory separator is not a backslash.
+    /// The path contains a backslash on a host whose directory separator is not a backslash, or is
+    /// not valid Unicode, such as a name holding an unpaired surrogate that NTFS accepts.
     /// </exception>
     public static string ToManifestPath(string relativePath)
     {
@@ -167,7 +168,14 @@ public static class ManifestPathPolicy
             );
         }
 
-        return Canonicalize(relativePath);
+        try
+        {
+            return Canonicalize(relativePath);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidDataException("A source file name is not valid Unicode.", exception);
+        }
     }
 
     /// <summary>

@@ -72,9 +72,7 @@ public sealed class SourceEdgeCaseTests
         );
     }
 
-    [Fact(
-        Skip = "Production bug: SourceScanner.TryGetManifestPath catches only InvalidDataException, but ManifestPathPolicy.Canonicalize throws ArgumentException for a name with an unpaired surrogate, so one such file makes the whole backup fail with SourceAccessErrorFormat instead of being skipped as an unsupported name"
-    )]
+    [Fact]
     internal async Task NameThatIsNotValidUnicodeIsSkippedAndReportedWhileTheRestIsBackedUp()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows file systems keep a name that is not valid Unicode.");

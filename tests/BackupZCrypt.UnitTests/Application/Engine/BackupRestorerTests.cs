@@ -246,7 +246,7 @@ public sealed class BackupRestorerTests
         MessageAssert.Equal([MessageAssert.Message(MessageCode.UnexpectedErrorFormat, "writer crashed")], result.Errors);
     }
 
-    [Fact(Skip = "Production bug: restoring into a destination typed with a trailing separator fails every top-level file as corrupted.")]
+    [Fact]
     internal async Task ADestinationTypedWithATrailingSeparatorRestoresTopLevelFiles()
     {
         var engine = await CreatedAsync(("a.txt", [1]), ("sub/b.txt", [2]));

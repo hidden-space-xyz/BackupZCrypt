@@ -148,6 +148,17 @@ public sealed class ManifestPathPolicyTests
     }
 
     [Fact]
+    internal void ToManifestPath_RefusesANameThatIsNotValidUnicode()
+    {
+        string[] unpairedSurrogates = ["bad\ud800.txt", "bad\udc00.txt", "folder\udbff"];
+
+        Assert.All(
+            unpairedSurrogates,
+            static relativePath => Assert.Throws<InvalidDataException>(() => ManifestPathPolicy.ToManifestPath(relativePath))
+        );
+    }
+
+    [Fact]
     internal void ToPlatformPath_ReplacesEverySeparatorWithTheHostSeparator()
     {
         var separator = Path.DirectorySeparatorChar;

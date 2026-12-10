@@ -199,7 +199,7 @@ public sealed class SourceScannerTests
         Assert.Equal(["back\\slash.txt"], snapshot.UnsupportedNames);
     }
 
-    [Fact(Skip = "Production bug: a name holding an unpaired UTF-16 surrogate throws ArgumentException instead of being reported as unsupported.")]
+    [Fact]
     internal async Task ANameThatIsNotValidUnicodeIsReportedInsteadOfFailingTheWalk()
     {
         var fileSystem = new InMemoryFileSystem();
@@ -275,6 +275,15 @@ public sealed class SourceScannerTests
             snapshot.IsInsideInaccessibleDirectory("locked/file.txt")
         );
         _ = Assert.Throws<ArgumentNullException>(() => snapshot.IsInsideInaccessibleDirectory(null!));
+    }
+
+    [Fact]
+    internal void AnUnreadableFolderWhoseNameIsNotValidUnicodeHoldsNoRecordedPath()
+    {
+        var snapshot = Snapshot(inaccessible: ["bad\ud800", "locked"]);
+
+        Assert.True(snapshot.IsInsideInaccessibleDirectory("locked/file.txt"));
+        Assert.False(snapshot.IsInsideInaccessibleDirectory("other/file.txt"));
     }
 
     private static async Task<SourceSnapshot> ScanAsync(InMemoryFileSystem fileSystem)

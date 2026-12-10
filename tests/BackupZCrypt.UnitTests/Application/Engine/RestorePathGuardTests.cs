@@ -80,7 +80,7 @@ public sealed class RestorePathGuardTests
         Assert.Empty(fileOperations.ReceivedCalls());
     }
 
-    [Theory(Skip = "Production bug: a trailing separator on the root or the directory makes the root read as another directory.")]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     internal void ATrailingSeparatorDoesNotMakeTheRootADifferentDirectory(bool onRoot)

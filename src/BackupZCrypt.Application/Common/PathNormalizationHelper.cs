@@ -36,7 +36,8 @@ internal static class PathNormalizationHelper
     /// A path wrapped in double quotes, as Windows Explorer's "Copy as path" produces, is unwrapped
     /// first. A path without a drive or root is rejected rather than resolved: it would otherwise be
     /// resolved against whatever directory the process happened to start in, which the user cannot
-    /// see.
+    /// see. A trailing directory separator is removed unless it belongs to the root, so a folder
+    /// typed with or without one normalizes to the same path and compares equal to itself.
     /// </para>
     /// <para>
     /// A path holding a null character is rejected on every platform before its environment
@@ -48,7 +49,7 @@ internal static class PathNormalizationHelper
     /// </remarks>
     /// <param name="rawPath">The raw path to normalize; whitespace yields an empty string.</param>
     /// <param name="error">When normalization fails, receives a localizable error describing why; otherwise <see langword="null"/>.</param>
-    /// <returns>The normalized absolute path, an empty string for blank input, or <see langword="null"/> if normalization failed.</returns>
+    /// <returns>The normalized absolute path without a trailing separator beyond its root, an empty string for blank input, or <see langword="null"/> if normalization failed.</returns>
     internal static string? TryNormalize(string rawPath, out LocalizableMessage? error)
     {
         error = null;
@@ -87,7 +88,7 @@ internal static class PathNormalizationHelper
                 return null;
             }
 
-            return Path.GetFullPath(expanded);
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(expanded));
         }
         catch (PathTooLongException)
         {

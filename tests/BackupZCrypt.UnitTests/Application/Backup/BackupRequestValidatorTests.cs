@@ -481,7 +481,7 @@ public sealed class BackupRequestValidatorTests
         MessageAssert.Codes([MessageCode.SourceDestinationSameDirectory], errors);
     }
 
-    [Theory(Skip = "Production bug: a trailing separator makes the same folder read as one folder inside the other.")]
+    [Theory]
     [InlineData("update", true)]
     [InlineData("update", false)]
     internal async Task ATrailingSeparatorStillSpellsTheSameFolder(string operation, bool onDestination)
@@ -924,7 +924,7 @@ public sealed class BackupRequestValidatorTests
         MessageAssert.Codes([MessageCode.DestinationContainsBackup], warnings);
     }
 
-    [Fact(Skip = "Production bug: AnalyzeWarningsAsync swallows OperationCanceledException and returns partial warnings.")]
+    [Fact]
     internal async Task CancellingTheWarningAnalysisCancelsIt()
     {
         var fixture = new Fixture();
