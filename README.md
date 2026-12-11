@@ -1,10 +1,10 @@
-<p align="center">
-  <img
-    width="100%"
-    alt="BackupZCrypt"
-    src="https://capsule-render.vercel.app/api?type=waving&height=220&color=0:bdf05e,50:58c75a,100:0b9a80&text=BackupZCrypt&fontColor=064e3b&fontSize=56&fontAlign=50&fontAlignY=40&animation=fadeIn"
-  />
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/dark/hero-backupzcrypt.svg" />
+    <img src="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/light/hero-backupzcrypt.svg" width="100%" alt="BackupZCrypt. Encrypted backups only your password can open." />
+  </picture>
 </p>
+
 <p align="center">
   <img alt=".NET" src="https://img.shields.io/badge/.NET_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" />
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMy40NDkgOS43NSAyLjF2OS40NTFIMG0xMC45NDktOS42MDJMMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoOS43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTIuOS0xLjgwMSIvPjwvc3ZnPgo%3D" />
@@ -246,10 +246,9 @@ modify and redistribute it, and any derivative work must carry the same license.
 The interface uses the IBM Plex Sans typeface, embedded under the SIL Open Font License 1.1
 ([`OFL.txt`](src/BackupZCrypt.Desktop/Styles/Fonts/OFL.txt)).
 
-<p align="center">
-  <img
-    width="100%"
-    alt=""
-    src="https://capsule-render.vercel.app/api?type=waving&section=footer&height=140&color=0:0b9a80,50:58c75a,100:bdf05e&animation=twinkling"
-  />
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/dark/tide-backupzcrypt.svg" />
+    <img src="https://raw.githubusercontent.com/hidden-space-xyz/hidden-space-xyz/main/assets/light/tide-backupzcrypt.svg" width="100%" alt="" />
+  </picture>
 </p>
