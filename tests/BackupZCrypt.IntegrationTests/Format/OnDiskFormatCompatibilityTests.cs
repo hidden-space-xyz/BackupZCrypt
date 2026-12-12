@@ -4,6 +4,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.IntegrationTests.Tools;
+using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.TestUtilities.FileSystem;
 
 namespace BackupZCrypt.IntegrationTests.Format;
@@ -14,8 +15,6 @@ namespace BackupZCrypt.IntegrationTests.Format;
 /// </summary>
 public sealed class OnDiskFormatCompatibilityTests
 {
-    private const string WrongPassword = "Correct-Horse-Battery-Staple-43";
-
     /// <summary>
     /// Gets the name of every committed fixture.
     /// </summary>
@@ -116,8 +115,8 @@ public sealed class OnDiskFormatCompatibilityTests
         using var workspace = OpenFixture(name);
         var before = workspace.BackupSnapshot();
 
-        var restore = await workspace.RestoreAsync(workspace.RestoreRequest(password: WrongPassword));
-        var verify = await workspace.VerifyAsync(workspace.VerifyRequest(WrongPassword));
+        var restore = await workspace.RestoreAsync(workspace.RestoreRequest(password: TestPasswords.OtherStrong));
+        var verify = await workspace.VerifyAsync(workspace.VerifyRequest(TestPasswords.OtherStrong));
 
         Assert.Multiple(
             () => Assert.Equal(["InvalidPassword"], restore.FailureMessages()),

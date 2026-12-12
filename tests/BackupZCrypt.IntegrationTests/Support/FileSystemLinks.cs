@@ -41,7 +41,7 @@ internal static class FileSystemLinks
 
     private static bool TryCreateJunction(string linkPath, string targetPath)
     {
-        ProcessStartInfo startInfo = new("cmd.exe")
+        ProcessStartInfo startInfo = new(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
         {
             UseShellExecute = false,
             CreateNoWindow = true,

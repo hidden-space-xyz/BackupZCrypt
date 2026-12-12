@@ -66,8 +66,7 @@ internal static class UserInput
     public static Point CenterOf(Control control, TopLevel topLevel)
     {
         var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), topLevel);
-        Assert.True(center.HasValue, "The control is not laid out inside the window.");
-        return center.Value;
+        return center ?? throw new InvalidOperationException("The control is not laid out inside the window.");
     }
 
     private static TopLevel TopLevelOf(Control control)

@@ -104,7 +104,7 @@ public sealed class MainWindowTests(HeadlessSession session)
             Assert.NotNull(presenter);
 
             await UiWait.UntilAsync(
-                () => presenter.Opacity == 1 && presenter.RenderTransform?.Value == Matrix.Identity,
+                () => presenter.Opacity >= 1 && presenter.RenderTransform?.Value == Matrix.Identity,
                 "the verify page rests opaque and in place"
             );
         });

@@ -12,6 +12,20 @@ namespace BackupZCrypt.ArchitectureTests.Support;
 /// </summary>
 internal static class TypeSets
 {
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Decides whether a name matches a pattern, giving up rather than hanging on a pattern that backtracks
+    /// without end.
+    /// </summary>
+    /// <param name="name">The namespace or type name.</param>
+    /// <param name="pattern">The pattern, such as one <see cref="InOrBelow"/> builds.</param>
+    /// <returns><see langword="true"/> when the name matches.</returns>
+    internal static bool Matches(string name, string pattern)
+    {
+        return Regex.IsMatch(name, pattern, RegexOptions.None, MatchTimeout);
+    }
+
     /// <summary>
     /// Builds a regular expression that matches each of the namespaces and every namespace below them.
     /// </summary>

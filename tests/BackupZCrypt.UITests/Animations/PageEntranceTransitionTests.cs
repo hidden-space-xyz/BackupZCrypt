@@ -74,7 +74,7 @@ public sealed class PageEntranceTransitionTests(HeadlessSession session)
 
             await UiWait.CompletionAsync(entrance, "the entrance ends");
             await UiWait.UntilAsync(
-                () => to.Opacity == 1 && to.RenderTransform?.Value == Matrix.Identity,
+                () => to.Opacity >= 1 && to.RenderTransform?.Value == Matrix.Identity,
                 "the page rests opaque and in place"
             );
         });
@@ -119,7 +119,7 @@ public sealed class PageEntranceTransitionTests(HeadlessSession session)
             await navigation.CancelAsync();
 
             await UiWait.CompletionAsync(entrance, "the superseded entrance stops waiting");
-            await UiWait.UntilAsync(() => to.Opacity == 1, "the page becomes opaque");
+            await UiWait.UntilAsync(() => to.Opacity >= 1, "the page becomes opaque");
         });
     }
 

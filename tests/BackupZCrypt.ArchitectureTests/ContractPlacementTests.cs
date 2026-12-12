@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent.Conditions;
 using ArchUnitNET.xUnitV3;
@@ -22,7 +20,7 @@ public sealed class ContractPlacementTests
     {
         var domainPattern = TypeSets.InOrBelow(DomainProject);
         var consumers = ProjectArchitecture.Value.Types
-            .Where(type => type is not Interface && Regex.IsMatch(type.Namespace.FullName, domainPattern))
+            .Where(type => type is not Interface && TypeSets.Matches(type.Namespace.FullName, domainPattern))
             .ToList();
 
         Interfaces()

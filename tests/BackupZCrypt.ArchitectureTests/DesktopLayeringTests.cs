@@ -116,7 +116,7 @@ public sealed class DesktopLayeringTests
                 .. Below(DomainProject, DesktopDomainAreas),
             ];
 
-        return !Regex.IsMatch(clrNamespace, TypeSets.InOrBelow(ShippingNamespace))
-            || Regex.IsMatch(clrNamespace, TypeSets.InOrBelow(allowed));
+        return !TypeSets.Matches(clrNamespace, TypeSets.InOrBelow(ShippingNamespace))
+            || TypeSets.Matches(clrNamespace, TypeSets.InOrBelow(allowed));
     }
 }
