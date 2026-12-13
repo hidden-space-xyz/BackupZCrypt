@@ -33,14 +33,7 @@ public sealed class LibraryConfinementTests
         TypeSets
             .Code("Application types", ApplicationProject)
             .Should()
-            .NotDependOnAny(
-                Types(true)
-                    .That()
-                    .DoNotResideInNamespaceMatching(TypeSets.InOrBelow("System", ShippingNamespace))
-                    .And()
-                    .DoNotHaveNameStartingWith("<")
-                    .As("types outside the System namespaces")
-            )
+            .NotDependOnAny(TypeSets.OutsideTheBaseClassLibrary())
             .Because("the use cases and the engine reach every library through a port Infrastructure implements")
             .Check(ProjectArchitecture.Value);
     }

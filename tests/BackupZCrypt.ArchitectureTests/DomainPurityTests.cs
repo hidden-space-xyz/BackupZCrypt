@@ -2,7 +2,6 @@ using ArchUnitNET.xUnitV3;
 
 using BackupZCrypt.ArchitectureTests.Support;
 
-using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static BackupZCrypt.ArchitectureTests.Support.ArchitectureMap;
 
 namespace BackupZCrypt.ArchitectureTests;
@@ -49,14 +48,7 @@ public sealed class DomainPurityTests
         TypeSets
             .Code("Domain types", DomainProject)
             .Should()
-            .NotDependOnAny(
-                Types(true)
-                    .That()
-                    .DoNotResideInNamespaceMatching(TypeSets.InOrBelow("System", ShippingNamespace))
-                    .And()
-                    .DoNotHaveNameStartingWith("<")
-                    .As("types outside the System namespaces")
-            )
+            .NotDependOnAny(TypeSets.OutsideTheBaseClassLibrary())
             .Because("the archive format must not hinge on a third-party library: the cryptography and compression libraries stay behind the Domain contracts")
             .Check(ProjectArchitecture.Value);
     }

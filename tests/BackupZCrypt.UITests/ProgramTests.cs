@@ -13,8 +13,8 @@ public sealed class ProgramTests
         var builder = Program.BuildAvaloniaApp();
 
         Assert.Equal(typeof(App), builder.ApplicationType);
-        Assert.False(string.IsNullOrEmpty(builder.WindowingSubsystemName));
-        Assert.False(string.IsNullOrEmpty(builder.RenderingSubsystemName));
+        Assert.NotNull(builder.WindowingSubsystemInitializer);
+        Assert.Equal("Skia", builder.RenderingSubsystemName);
         Assert.Null(builder.Instance);
     }
 }

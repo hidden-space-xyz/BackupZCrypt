@@ -12,6 +12,12 @@ namespace BackupZCrypt.ArchitectureTests.Support;
 /// </summary>
 internal static class TypeSets
 {
+    /// <summary>
+    /// The namespace of the tracker a coverage run injects into every assembly it instruments on disk, which it
+    /// does by default outside Windows.
+    /// </summary>
+    private const string CoverageInstrumentationNamespace = "Microsoft.CodeCoverage.Instrumentation";
+
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
@@ -79,6 +85,24 @@ internal static class TypeSets
     internal static GivenTypesConjunctionWithDescription Library(string description, params IEnumerable<string> namespaces)
     {
         return Types(true).That().ResideInNamespaceMatching(InOrBelow(namespaces)).As(description);
+    }
+
+    /// <summary>
+    /// Selects the types, including the ones the shipping code only references, that neither the base class
+    /// library nor the shipping code defines, leaving out compiler-generated types and the tracker a coverage
+    /// run injects into the assemblies it instruments on disk.
+    /// </summary>
+    /// <returns>The selection.</returns>
+    internal static GivenTypesConjunctionWithDescription OutsideTheBaseClassLibrary()
+    {
+        return Types(true)
+            .That()
+            .DoNotResideInNamespaceMatching(
+                InOrBelow("System", ArchitectureMap.ShippingNamespace, CoverageInstrumentationNamespace)
+            )
+            .And()
+            .DoNotHaveNameStartingWith("<")
+            .As("types outside the System namespaces");
     }
 
     /// <summary>
