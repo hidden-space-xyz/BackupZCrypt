@@ -59,17 +59,6 @@ public static class ManifestCodec
     public const int PayloadHeaderSize = 2 * sizeof(int);
 
     /// <summary>
-    /// The serializer settings of the manifest document. A member the document requires that is
-    /// missing or <see langword="null"/> fails deserialization instead of reaching the backup engine
-    /// as a default value.
-    /// </summary>
-    private static readonly JsonSerializerOptions DocumentSerializerOptions = new()
-    {
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-    };
-
-    /// <summary>
     /// The offset of the format version, right behind the signature.
     /// </summary>
     private const int VersionOffset = 3;
@@ -267,9 +256,9 @@ public static class ManifestCodec
                 return null;
             }
 
-            var document = JsonSerializer.Deserialize<ChunkManifestDocument>(
+            var document = JsonSerializer.Deserialize(
                 documentBytes,
-                DocumentSerializerOptions
+                ManifestDocumentJsonContext.Default.ChunkManifestDocument
             );
 
             return document is null || !Enum.IsDefined(document.Compression)
@@ -347,7 +336,10 @@ public static class ManifestCodec
                     : null
             );
 
-            manifestBytes = JsonSerializer.SerializeToUtf8Bytes(document, DocumentSerializerOptions);
+            manifestBytes = JsonSerializer.SerializeToUtf8Bytes(
+                document,
+                ManifestDocumentJsonContext.Default.ChunkManifestDocument
+            );
 
             var preambleHeader = BuildPreambleHeader(
                 algorithm,
