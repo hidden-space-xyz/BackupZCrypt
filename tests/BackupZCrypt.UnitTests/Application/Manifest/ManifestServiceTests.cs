@@ -278,7 +278,7 @@ public sealed class ManifestServiceTests : IDisposable
             [
                 new ChunkManifestFileEntry(
                     "dir/a.txt",
-                    [new ChunkManifestChunkRef(Convert.ToBase64String(new byte[32]), 10, "0123456789abcdef0123456789abcdef", 0, 50, true)],
+                    [new ChunkManifestChunkRef(ChunkHash.FromBytes(new byte[32]), 10, "0123456789abcdef0123456789abcdef", 0, 50, true)],
                     InMemoryFileSystem.DefaultWriteTime,
                     ManifestFileAttributes.Hidden,
                     420

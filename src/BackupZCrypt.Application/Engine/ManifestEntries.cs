@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
 
@@ -7,8 +5,7 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// The checks and projections every operation applies to manifest entries: validating what a
-/// manifest records before anything acts on it, decoding its hashes, and relating an entry to the
-/// file it describes.
+/// manifest records before anything acts on it, and relating an entry to the file it describes.
 /// </summary>
 internal static class ManifestEntries
 {
@@ -20,7 +17,7 @@ internal static class ManifestEntries
     /// <para>
     /// This runs as one up-front sweep so a malformed or crafted manifest is rejected before a restore
     /// creates a directory, before a verify reads a chunk, and before an update rewrites the manifest.
-    /// The decoded bytes serve only as a length check and are zeroed immediately.
+    /// A chunk hash needs no check here: the manifest reader accepts only the canonical form of one.
     /// </para>
     /// <para>
     /// Paths are recorded in a single canonical form, so two entries are duplicates when their paths
@@ -34,15 +31,12 @@ internal static class ManifestEntries
     /// An entry path is invalid or duplicated, a chunk size is impossible, a chunk names a malformed
     /// pack or lies outside a pack, or one chunk hash is recorded with two sizes or locations.
     /// </exception>
-    /// <exception cref="CryptographicException">
-    /// A chunk hash is not canonical Base64 of the expected length.
-    /// </exception>
     internal static void Validate(
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
         HashSet<string> paths = new(StringComparer.Ordinal);
-        Dictionary<string, ChunkManifestChunkRef> chunks = new(StringComparer.Ordinal);
+        Dictionary<ChunkHash, ChunkManifestChunkRef> chunks = [];
 
         foreach (var file in manifestFiles)
         {
@@ -66,8 +60,7 @@ internal static class ManifestEntries
     /// A chunk size is impossible, a chunk names a malformed pack or lies outside a pack, or one chunk
     /// hash is recorded with two sizes or locations.
     /// </exception>
-    /// <exception cref="CryptographicException">A chunk hash is not canonical Base64 of the expected length.</exception>
-    private static void ValidateChunks(ChunkManifestFileEntry file, Dictionary<string, ChunkManifestChunkRef> chunks)
+    private static void ValidateChunks(ChunkManifestFileEntry file, Dictionary<ChunkHash, ChunkManifestChunkRef> chunks)
     {
         foreach (var chunk in file.Chunks)
         {
@@ -90,74 +83,11 @@ internal static class ManifestEntries
                 throw new InvalidDataException("Manifest chunk lies outside the bounds of a pack.");
             }
 
-            EnsureCanonicalHash(chunk.Hash, "Invalid chunk hash.");
-
             if (!chunks.TryAdd(chunk.Hash, chunk) && chunks[chunk.Hash] != chunk)
             {
                 throw new InvalidDataException("One chunk hash has inconsistent size or location metadata.");
             }
         }
-    }
-
-    /// <summary>
-    /// Confirms that a hash read from the manifest is the canonical Base64 form of a chunk hash.
-    /// </summary>
-    /// <param name="hash">The Base64 hash to check.</param>
-    /// <param name="errorMessage">The message carried by the exception when the hash is invalid.</param>
-    /// <exception cref="CryptographicException">The hash is not canonical Base64 of a chunk hash.</exception>
-    private static void EnsureCanonicalHash(string hash, string errorMessage)
-    {
-        var decoded = DecodeBase64FixedLength(hash, EncryptionConstants.ChunkHashSize, errorMessage);
-
-        try
-        {
-            if (!string.Equals(hash, Convert.ToBase64String(decoded), StringComparison.Ordinal))
-            {
-                throw new CryptographicException(errorMessage);
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(decoded);
-        }
-    }
-
-    /// <summary>
-    /// Decodes a Base64 value read from the manifest and enforces its exact decoded length.
-    /// </summary>
-    /// <remarks>
-    /// Length is checked before the bytes reach any cryptographic primitive, and a buffer of the
-    /// wrong size is zeroed before the failure is raised.
-    /// </remarks>
-    /// <param name="value">The Base64 text to decode.</param>
-    /// <param name="expectedLength">The exact number of bytes the value must decode to.</param>
-    /// <param name="errorMessage">The message carried by the exception when validation fails.</param>
-    /// <returns>The decoded bytes.</returns>
-    /// <exception cref="CryptographicException">The value is not valid Base64 or decodes to the wrong length.</exception>
-    internal static byte[] DecodeBase64FixedLength(
-        string value,
-        int expectedLength,
-        string errorMessage
-    )
-    {
-        byte[] decoded;
-
-        try
-        {
-            decoded = Convert.FromBase64String(value);
-        }
-        catch (FormatException ex)
-        {
-            throw new CryptographicException(errorMessage, ex);
-        }
-
-        if (decoded.Length != expectedLength)
-        {
-            CryptographicOperations.ZeroMemory(decoded);
-            throw new CryptographicException(errorMessage);
-        }
-
-        return decoded;
     }
 
     /// <summary>

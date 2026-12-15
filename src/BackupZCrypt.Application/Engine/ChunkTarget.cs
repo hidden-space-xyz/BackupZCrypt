@@ -20,5 +20,5 @@ internal sealed record class ChunkTarget(
     string ChunksDir,
     ChunkCipherSet Cipher,
     CompressionMode Compression,
-    ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> StoredChunks
+    ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> StoredChunks
 );

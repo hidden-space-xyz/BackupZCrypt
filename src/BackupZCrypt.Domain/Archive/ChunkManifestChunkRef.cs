@@ -12,9 +12,10 @@ namespace BackupZCrypt.Domain.Archive;
 /// chunk is stored once.
 /// </remarks>
 /// <param name="Hash">
-/// The Base64-encoded keyed BLAKE2b-256 hash of the chunk's plaintext, under the archive's chunk hash
-/// sub-key. It keys deduplication, is the associated data the stored chunk is authenticated under, and
-/// is what the plaintext is checked against when the chunk is read back.
+/// The keyed BLAKE2b-256 hash of the chunk's plaintext, under the archive's chunk hash sub-key, which
+/// the manifest records as canonical Base64. It keys deduplication, is the associated data the stored
+/// chunk is authenticated under, and is what the plaintext is checked against when the chunk is read
+/// back.
 /// </param>
 /// <param name="Size">The plaintext length of the chunk in bytes.</param>
 /// <param name="Pack">The name of the pack file the stored chunk is written in.</param>
@@ -25,7 +26,7 @@ namespace BackupZCrypt.Domain.Archive;
 /// omitted from the manifest when it is not.
 /// </param>
 public sealed record class ChunkManifestChunkRef(
-    string Hash,
+    [property: JsonConverter(typeof(ChunkHashJsonConverter))] ChunkHash Hash,
     int Size,
     string Pack,
     int Offset,

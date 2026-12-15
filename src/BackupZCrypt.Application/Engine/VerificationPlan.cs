@@ -102,7 +102,7 @@ internal sealed class VerificationPlan
     {
         ArgumentNullException.ThrowIfNull(files);
 
-        Dictionary<string, int> indexOfHash = new(StringComparer.Ordinal);
+        Dictionary<ChunkHash, int> indexOfHash = [];
         List<ChunkManifestChunkRef> chunks = [];
         List<HashSet<int>> filesOfChunk = [];
         var chunksOfFile = new int[files.Count][];

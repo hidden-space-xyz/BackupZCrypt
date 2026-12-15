@@ -116,7 +116,7 @@ internal sealed class BackupWriter(
                         chunksDir,
                         cipher,
                         algorithms.Compression,
-                        new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
+                        new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>()
                     ),
                     context,
                     tracker,
@@ -474,7 +474,7 @@ internal sealed class BackupWriter(
     private UpdatePlan PlanUpdate(
         SourceSnapshot snapshot,
         Dictionary<string, ChunkManifestFileEntry> existingFileIndex,
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
         List<ChunkManifestFileEntry> carriedOver = [];

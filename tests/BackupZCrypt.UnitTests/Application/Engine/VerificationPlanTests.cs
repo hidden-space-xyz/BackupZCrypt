@@ -8,13 +8,13 @@ namespace BackupZCrypt.UnitTests.Application.Engine;
 /// </summary>
 public sealed class VerificationPlanTests
 {
-    private static readonly ChunkManifestChunkRef A = Chunk("A", 10, "pack2", 0);
+    private static readonly ChunkManifestChunkRef A = Chunk(0xA, 10, "pack2", 0);
 
-    private static readonly ChunkManifestChunkRef B = Chunk("B", 20, "pack1", 50);
+    private static readonly ChunkManifestChunkRef B = Chunk(0xB, 20, "pack1", 50);
 
-    private static readonly ChunkManifestChunkRef C = Chunk("C", 30, "pack1", 0);
+    private static readonly ChunkManifestChunkRef C = Chunk(0xC, 30, "pack1", 0);
 
-    private static readonly ChunkManifestChunkRef D = Chunk("D", 40, "pack2", 100);
+    private static readonly ChunkManifestChunkRef D = Chunk(0xD, 40, "pack2", 100);
 
     [Fact]
     internal void EachDistinctChunkIsPlannedOnceInFirstSeenOrder()
@@ -108,7 +108,7 @@ public sealed class VerificationPlanTests
     [Fact]
     internal void ConcurrentRecordsVerifyEveryIntactFileExactlyOnce()
     {
-        var chunks = Enumerable.Range(0, 200).Select(index => Chunk("h" + index, 1, "pack" + (index % 7), index)).ToList();
+        var chunks = Enumerable.Range(0, 200).Select(index => Chunk((byte)index, 1, "pack" + (index % 7), index)).ToList();
         var files = Enumerable.Range(0, 100).Select(index => File("f" + index, chunks[index], chunks[index + 1], chunks[199 - index])).ToList();
         var plan = VerificationPlan.For(files);
         var verified = 0;
@@ -132,9 +132,15 @@ public sealed class VerificationPlanTests
         return plan.Chunks.ToList().IndexOf(chunk);
     }
 
-    private static ChunkManifestChunkRef Chunk(string hash, int size, string pack, int offset)
+    private static ChunkManifestChunkRef Chunk(byte seed, int size, string pack, int offset)
     {
-        return new ChunkManifestChunkRef(hash, size, pack, offset, size + 40);
+        return new ChunkManifestChunkRef(
+            ChunkHash.FromBytes(Enumerable.Repeat(seed, EncryptionConstants.ChunkHashSize).ToArray()),
+            size,
+            pack,
+            offset,
+            size + 40
+        );
     }
 
     private static ChunkManifestFileEntry File(string path, params ChunkManifestChunkRef[] chunks)

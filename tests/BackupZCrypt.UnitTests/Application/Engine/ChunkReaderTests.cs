@@ -120,20 +120,6 @@ public sealed class ChunkReaderTests : IDisposable
     }
 
     [Fact]
-    internal async Task AMalformedHashIsRefusedBeforeThePackIsOpened()
-    {
-        using var reader = this.Reader();
-        List<string> damaged = [];
-
-        _ = await Assert.ThrowsAsync<CryptographicException>(
-            () => reader.OpenChunkAsync(this.refs[0] with { Hash = "AAAA" }, (pack, _) => damaged.Add(pack), TestContext.Current.CancellationToken)
-        );
-
-        Assert.Empty(damaged);
-        Assert.Equal(0, this.fileSystem.CountOf(FileOperation.OpenRandomAccess));
-    }
-
-    [Fact]
     internal async Task AnImpossibleStoredLengthIsRefusedBeforeThePackIsOpened()
     {
         using var reader = this.Reader();
@@ -165,7 +151,7 @@ public sealed class ChunkReaderTests : IDisposable
     {
         this.fileSystem.WriteFile(PackPath, this.packBytes[..^1]);
         using var reader = this.Reader();
-        List<(string Pack, string Hash)> damaged = [];
+        List<(string Pack, ChunkHash Hash)> damaged = [];
 
         _ = await Assert.ThrowsAsync<InvalidDataException>(
             () => reader.OpenChunkAsync(this.refs[2], (pack, hash) => damaged.Add((pack, hash)), TestContext.Current.CancellationToken)
@@ -182,7 +168,7 @@ public sealed class ChunkReaderTests : IDisposable
         this.fileSystem.DeleteFile(PackPath);
         _ = this.fileSystem.AddFile(PackPath + BackupConstants.QuarantineExtension, tampered);
         using var reader = this.Reader();
-        List<(string Pack, string Hash)> damaged = [];
+        List<(string Pack, ChunkHash Hash)> damaged = [];
 
         _ = await Assert.ThrowsAsync<CryptographicException>(
             () => reader.OpenChunkAsync(this.refs[1], (pack, hash) => damaged.Add((pack, hash)), TestContext.Current.CancellationToken)

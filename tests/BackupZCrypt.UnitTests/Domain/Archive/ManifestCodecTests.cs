@@ -64,6 +64,11 @@ public sealed class ManifestCodecTests
                         """{"OriginalPath":"a.txt","LastWriteTimeUtc":"2024-01-01T00:00:00Z","Chunks":[{"Hash":null,"Size":1,"Pack":"p","Offset":0,"Length":65}]}"""
                     )
                 },
+                { "chunk hash is a number", ChunkEntry("12") },
+                { "chunk hash is not Base64", ChunkEntry("\"not base64!\"") },
+                { "chunk hash is shorter than a chunk hash", ChunkEntry("\"AQID\"") },
+                { "chunk hash spells its bytes in a non-canonical form", ChunkEntry("\"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQF=\"") },
+                { "chunk hash is longer than any escaped chunk hash", ChunkEntry("\"" + new string('A', 300) + "\"") },
             };
         }
     }
@@ -202,6 +207,7 @@ public sealed class ManifestCodecTests
         Assert.Equal(3, withEverything.GetProperty("Attributes").GetInt32());
         Assert.Equal(["OriginalPath", "LastWriteTimeUtc", "Chunks"], Names(withNothing));
         Assert.Equal(["Hash", "Size", "Pack", "Offset", "Length", "Compressed"], Names(compressedChunk));
+        Assert.Equal(Convert.ToBase64String(TestCrypto.Bytes(EncryptionConstants.ChunkHashSize, 2)), compressedChunk.GetProperty("Hash").GetString());
         Assert.True(compressedChunk.GetProperty("Compressed").GetBoolean());
         Assert.Equal(["Hash", "Size", "Pack", "Offset", "Length"], Names(plainChunk));
     }
@@ -213,8 +219,8 @@ public sealed class ManifestCodecTests
         const string Json = """
             {"Compression":1,"Files":[
               {"OriginalPath":"docs/a.txt","LastWriteTimeUtc":"2024-05-06T07:08:09.1234567Z","Attributes":2,"UnixMode":420,
-               "Chunks":[{"Hash":"AQID","Size":10,"Pack":"0123456789abcdef0123456789abcdef","Offset":64,"Length":50,"Compressed":true},
-                         {"Hash":"BAUG","Size":7,"Pack":"fedcba9876543210fedcba9876543210","Offset":0,"Length":47}]}],
+               "Chunks":[{"Hash":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","Size":10,"Pack":"0123456789abcdef0123456789abcdef","Offset":64,"Length":50,"Compressed":true},
+                         {"Hash":"\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/v7\u002B/s=","Size":7,"Pack":"fedcba9876543210fedcba9876543210","Offset":0,"Length":47}]}],
              "Directories":["empty"]}
             """;
         var frame = TestCrypto.Compress(Encoding.UTF8.GetBytes(Json));
@@ -240,7 +246,7 @@ public sealed class ManifestCodecTests
         Assert.Equal(ManifestFileAttributes.Hidden, entry.Attributes);
         Assert.Equal(420, entry.UnixMode);
         Assert.Equal(
-            [new ChunkManifestChunkRef("AQID", 10, PackA, 64, 50, Compressed: true), new ChunkManifestChunkRef("BAUG", 7, PackB, 0, 47)],
+            [new ChunkManifestChunkRef(Repeated(0x01), 10, PackA, 64, 50, Compressed: true), new ChunkManifestChunkRef(Repeated(0xFB), 7, PackB, 0, 47)],
             entry.Chunks
         );
         Assert.Equal(17, entry.TotalSize);
@@ -621,7 +627,7 @@ public sealed class ManifestCodecTests
     private static ChunkManifestChunkRef Chunk(byte seed, string pack, int offset, bool compressed)
     {
         return new ChunkManifestChunkRef(
-            Convert.ToBase64String(TestCrypto.Bytes(EncryptionConstants.ChunkHashSize, seed)),
+            ChunkHash.FromBytes(TestCrypto.Bytes(EncryptionConstants.ChunkHashSize, seed)),
             1000 + seed,
             pack,
             offset,
@@ -745,5 +751,19 @@ public sealed class ManifestCodecTests
     private static byte[] Entry(string entryJson)
     {
         return Document("""{"Compression":0,"Files":[""" + entryJson + "]}");
+    }
+
+    private static byte[] ChunkEntry(string hashJson)
+    {
+        return Entry(
+            """{"OriginalPath":"a.txt","LastWriteTimeUtc":"2024-01-01T00:00:00Z","Chunks":[{"Hash":"""
+                + hashJson
+                + ""","Size":1,"Pack":"0123456789abcdef0123456789abcdef","Offset":0,"Length":65}]}"""
+        );
+    }
+
+    private static ChunkHash Repeated(byte value)
+    {
+        return ChunkHash.FromBytes(Enumerable.Repeat(value, EncryptionConstants.ChunkHashSize).ToArray());
     }
 }

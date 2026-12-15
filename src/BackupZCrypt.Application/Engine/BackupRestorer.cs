@@ -263,7 +263,7 @@ internal sealed class BackupRestorer(
                 tracker.CompleteFile();
             }
 
-            ConcurrentDictionary<(string PackFile, string ChunkHash), byte> damagedChunks = new();
+            ConcurrentDictionary<(string PackFile, ChunkHash ChunkHash), byte> damagedChunks = new();
 
             using (var reader = this.CreateChunkReader(backup, sourcePath))
             {
@@ -330,7 +330,7 @@ internal sealed class BackupRestorer(
         VerificationPlan plan,
         ChunkReader reader,
         ProgressTracker tracker,
-        ConcurrentDictionary<(string PackFile, string ChunkHash), byte> damagedChunks,
+        ConcurrentDictionary<(string PackFile, ChunkHash ChunkHash), byte> damagedChunks,
         CancellationToken cancellationToken
     )
     {
@@ -519,7 +519,7 @@ internal sealed class BackupRestorer(
     /// </summary>
     /// <param name="damagedChunks">The damaged chunks found during verification, with the pack each one is in.</param>
     /// <returns>The number of damaged chunks whose pack was set aside.</returns>
-    private int QuarantineChunks(IEnumerable<(string PackFile, string ChunkHash)> damagedChunks)
+    private int QuarantineChunks(IEnumerable<(string PackFile, ChunkHash ChunkHash)> damagedChunks)
     {
         var count = 0;
 

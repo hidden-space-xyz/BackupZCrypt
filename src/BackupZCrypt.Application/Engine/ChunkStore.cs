@@ -164,7 +164,7 @@ internal sealed class ChunkStore(
             cancellationToken.ThrowIfCancellationRequested();
 
             chunkHash = target.Cipher.Sealer.Hash(chunkData.Span);
-            var chunkHashB64 = Convert.ToBase64String(chunkHash);
+            var hash = ChunkHash.FromBytes(chunkHash);
             var ownedHash = chunkHash;
 
             var chunkOperation = new Lazy<Task<ChunkManifestChunkRef>>(
@@ -172,7 +172,7 @@ internal sealed class ChunkStore(
                     SealAndAppendChunkAsync(
                         chunkData,
                         ownedHash,
-                        chunkHashB64,
+                        hash,
                         compression,
                         target.Cipher.Sealer,
                         context.Packs,
@@ -181,9 +181,9 @@ internal sealed class ChunkStore(
                 LazyThreadSafetyMode.ExecutionAndPublication
             );
 
-            var storedChunk = target.StoredChunks.GetOrAdd(chunkHashB64, chunkOperation);
+            var storedChunk = target.StoredChunks.GetOrAdd(hash, chunkOperation);
 
-            return await AwaitStoredChunkAsync(chunkHashB64, storedChunk, chunkOperation, target.StoredChunks)
+            return await AwaitStoredChunkAsync(hash, storedChunk, chunkOperation, target.StoredChunks)
                 .ConfigureAwait(false);
         }
         finally
@@ -229,7 +229,7 @@ internal sealed class ChunkStore(
     /// </remarks>
     /// <param name="chunkData">The plaintext bytes of the chunk.</param>
     /// <param name="chunkHash">The keyed hash of the chunk.</param>
-    /// <param name="chunkHashB64">The Base64 form of <paramref name="chunkHash"/> the manifest records.</param>
+    /// <param name="hash">The value of <paramref name="chunkHash"/> the chunk reference records.</param>
     /// <param name="compression">Whether the chunk is compressed before it is encrypted.</param>
     /// <param name="sealer">The sealer that turns the chunk into its stored bytes.</param>
     /// <param name="packs">The pack writer of the run.</param>
@@ -238,7 +238,7 @@ internal sealed class ChunkStore(
     private static async Task<ChunkManifestChunkRef> SealAndAppendChunkAsync(
         ReadOnlyMemory<byte> chunkData,
         byte[] chunkHash,
-        string chunkHashB64,
+        ChunkHash hash,
         ChunkCompression compression,
         ChunkSealer sealer,
         PackWriter packs,
@@ -252,7 +252,7 @@ internal sealed class ChunkStore(
             var (pack, offset) = await packs.AppendAsync(storedChunk.Memory, cancellationToken).ConfigureAwait(false);
 
             return new ChunkManifestChunkRef(
-                chunkHashB64,
+                hash,
                 chunkData.Length,
                 pack,
                 offset,
@@ -271,12 +271,12 @@ internal sealed class ChunkStore(
     /// encrypted or stored again, and every file that has it records the location it already has.
     /// </remarks>
     /// <param name="manifestFiles">The manifest entries whose chunk references are indexed.</param>
-    /// <returns>A cache keyed by Base64 chunk hash.</returns>
-    internal static ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> BuildStoredChunkCache(
+    /// <returns>A cache keyed by chunk hash.</returns>
+    internal static ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> BuildStoredChunkCache(
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks = new(StringComparer.Ordinal);
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks = new();
 
         foreach (var chunk in manifestFiles.SelectMany(static file => file.Chunks))
         {
@@ -303,13 +303,13 @@ internal sealed class ChunkStore(
     /// <param name="chunksDir">The archive directory that should contain the pack files.</param>
     /// <param name="cipher">The archive's chunk sealer.</param>
     internal void RemoveUnavailableStoredChunks(
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks,
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks,
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles,
         string chunksDir,
         ChunkCipherSet cipher
     )
     {
-        HashSet<string> inspectedHashes = new(StringComparer.Ordinal);
+        HashSet<ChunkHash> inspectedHashes = [];
         Dictionary<string, long> packSizes = new(StringComparer.Ordinal);
 
         foreach (
@@ -340,7 +340,7 @@ internal sealed class ChunkStore(
     /// <returns>The entry with its chunk locations taken from the cache, or the entry itself when none differ.</returns>
     internal static ChunkManifestFileEntry WithStoredLocations(
         ChunkManifestFileEntry entry,
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
         List<ChunkManifestChunkRef>? updated = null;
@@ -399,7 +399,7 @@ internal sealed class ChunkStore(
         var candidates = entries
             .SelectMany(static entry => entry.Chunks)
             .Where(chunk => previousPacks.Contains(chunk.Pack))
-            .DistinctBy(static chunk => chunk.Hash, StringComparer.Ordinal)
+            .DistinctBy(static chunk => chunk.Hash)
             .GroupBy(static chunk => chunk.Pack, StringComparer.Ordinal)
             .Select(group => new PackUsage(
                 group.Key,
@@ -418,7 +418,7 @@ internal sealed class ChunkStore(
             return entries;
         }
 
-        Dictionary<string, ChunkManifestChunkRef> moved = new(StringComparer.Ordinal);
+        Dictionary<ChunkHash, ChunkManifestChunkRef> moved = [];
 
         foreach (var pack in candidates.OrderByDescending(static pack => (double)pack.DeadBytes / pack.FileSize))
         {
@@ -460,7 +460,7 @@ internal sealed class ChunkStore(
         PackUsage pack,
         ChunkTarget target,
         PackWriter packs,
-        Dictionary<string, ChunkManifestChunkRef> moved,
+        Dictionary<ChunkHash, ChunkManifestChunkRef> moved,
         CancellationToken cancellationToken
     )
     {
@@ -485,11 +485,7 @@ internal sealed class ChunkStore(
                         return false;
                     }
 
-                    var chunkHash = ManifestEntries.DecodeBase64FixedLength(
-                        chunk.Hash,
-                        EncryptionConstants.ChunkHashSize,
-                        "Invalid chunk hash."
-                    );
+                    var chunkHash = chunk.Hash.ToArray();
 
                     try
                     {
@@ -582,16 +578,16 @@ internal sealed class ChunkStore(
     /// Only the operation this caller published is evicted, identified by reference, so an entry a
     /// concurrent caller won the race with is never removed. The failure is always rethrown.
     /// </remarks>
-    /// <param name="chunkHashB64">The Base64-encoded keyed hash keying the chunk in the cache.</param>
+    /// <param name="hash">The keyed hash keying the chunk in the cache.</param>
     /// <param name="storedChunk">The operation actually held in the cache, which may belong to another caller.</param>
     /// <param name="candidateChunk">The operation this caller offered when adding the entry.</param>
     /// <param name="storedChunks">The shared cache of chunk store operations.</param>
     /// <returns>The chunk's reference, once the chunk is stored.</returns>
     private static async Task<ChunkManifestChunkRef> AwaitStoredChunkAsync(
-        string chunkHashB64,
+        ChunkHash hash,
         Lazy<Task<ChunkManifestChunkRef>> storedChunk,
         Lazy<Task<ChunkManifestChunkRef>> candidateChunk,
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
     )
     {
         try
@@ -603,7 +599,7 @@ internal sealed class ChunkStore(
             if (ReferenceEquals(storedChunk, candidateChunk))
             {
                 _ = storedChunks.TryRemove(
-                    new KeyValuePair<string, Lazy<Task<ChunkManifestChunkRef>>>(chunkHashB64, candidateChunk)
+                    new KeyValuePair<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>(hash, candidateChunk)
                 );
             }
 

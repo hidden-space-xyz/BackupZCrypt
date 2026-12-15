@@ -26,9 +26,9 @@ internal sealed class TestCipher : IDisposable
 
     public int Overhead => ChunkCrypto.GetSealOverhead(this.Algorithm);
 
-    public string HashOf(ReadOnlySpan<byte> plaintext)
+    public ChunkHash HashOf(ReadOnlySpan<byte> plaintext)
     {
-        return Convert.ToBase64String(this.Sealer.Hash(plaintext));
+        return ChunkHash.FromBytes(this.Sealer.Hash(plaintext));
     }
 
     public byte[] Seal(ReadOnlySpan<byte> plaintext, ChunkCompression compression, out bool compressed)

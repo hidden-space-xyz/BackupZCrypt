@@ -29,6 +29,6 @@ public sealed class ChunkManifestFileEntryTests
 
     private static ChunkManifestChunkRef Chunk(int size)
     {
-        return new ChunkManifestChunkRef("aGFzaA==", size, "0123456789abcdef0123456789abcdef", 0, size);
+        return new ChunkManifestChunkRef(default, size, "0123456789abcdef0123456789abcdef", 0, size);
     }
 }

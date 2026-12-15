@@ -113,7 +113,8 @@ internal sealed class ChunkReader(
     /// A chunk whose recorded length is impossible for the size the manifest declares is refused
     /// before anything is read, and so is one that reaches past the end of its pack. A chunk in a pack
     /// verification set aside is still read from there: authentication tells its undamaged chunks
-    /// from the damaged ones. The chunk's decoded hash and stored bytes are wiped once it is opened.
+    /// from the damaged ones. The copy of the chunk's hash it is opened with and its stored bytes are
+    /// wiped once it is opened.
     /// </remarks>
     /// <param name="chunkRef">The chunk's reference, with its location.</param>
     /// <param name="onDamagedChunk">
@@ -125,11 +126,11 @@ internal sealed class ChunkReader(
     /// <returns>The verified plaintext of the chunk, which the caller owns and must dispose of.</returns>
     /// <exception cref="MissingChunkException">The chunk's pack is missing.</exception>
     /// <exception cref="InvalidDataException">The chunk has an impossible length, lies past the end of its pack, or decompresses beyond its size.</exception>
-    /// <exception cref="CryptographicException">The hash is malformed, the chunk fails authentication, or its size or hash does not match.</exception>
+    /// <exception cref="CryptographicException">The chunk fails authentication, or its size or hash does not match.</exception>
     /// <exception cref="EndOfStreamException">The pack ended while the chunk was being read.</exception>
     internal async Task<PooledBuffer> OpenChunkAsync(
         ChunkManifestChunkRef chunkRef,
-        Action<string, string>? onDamagedChunk,
+        Action<string, ChunkHash>? onDamagedChunk,
         CancellationToken cancellationToken
     )
     {
@@ -138,11 +139,7 @@ internal sealed class ChunkReader(
 
         try
         {
-            chunkHash = ManifestEntries.DecodeBase64FixedLength(
-                chunkRef.Hash,
-                EncryptionConstants.ChunkHashSize,
-                "Invalid chunk hash."
-            );
+            chunkHash = chunkRef.Hash.ToArray();
 
             if (!cipher.Sealer.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size, chunkRef.Compressed))
             {

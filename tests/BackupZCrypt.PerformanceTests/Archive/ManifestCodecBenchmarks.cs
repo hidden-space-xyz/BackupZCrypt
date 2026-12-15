@@ -192,7 +192,7 @@ public class ManifestCodecBenchmarks
                 var storedLength = (compressed ? size / 2 : size) + overhead;
 
                 chunks[chunkIndex] = new ChunkManifestChunkRef(
-                    Convert.ToBase64String(NextBytes(random, EncryptionConstants.ChunkHashSize)),
+                    ChunkHash.FromBytes(NextBytes(random, EncryptionConstants.ChunkHashSize)),
                     size,
                     packs[random.Next(packs.Length)],
                     random.Next(BackupConstants.MaximumPackSize - storedLength),

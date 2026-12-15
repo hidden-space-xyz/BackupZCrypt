@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
@@ -91,25 +89,6 @@ public sealed class ManifestEntriesTests
     }
 
     [Theory]
-    [InlineData("not base64!")]
-    [InlineData("AAAA")]
-    [InlineData("")]
-    internal void AHashThatIsNotAChunkHashIsRejected(string hash)
-    {
-        _ = Assert.Throws<CryptographicException>(() => ManifestEntries.Validate([Entry("a.txt", Chunk(1) with { Hash = hash })]));
-    }
-
-    [Fact]
-    internal void AHashInANonCanonicalBase64SpellingIsRejected()
-    {
-        var canonical = Hash(0);
-        var variant = canonical[..^2] + "B=";
-
-        Assert.Equal(Convert.FromBase64String(canonical), Convert.FromBase64String(variant));
-        _ = Assert.Throws<CryptographicException>(() => ManifestEntries.Validate([Entry("a.txt", Chunk(0) with { Hash = variant })]));
-    }
-
-    [Theory]
     [InlineData("size")]
     [InlineData("pack")]
     [InlineData("offset")]
@@ -128,29 +107,6 @@ public sealed class ManifestEntriesTests
         };
 
         _ = Assert.Throws<InvalidDataException>(() => ManifestEntries.Validate([Entry("a.txt", first), Entry("b.txt", second)]));
-    }
-
-    [Fact]
-    internal void DecodingReturnsTheBytesOfAValueOfTheExactLength()
-    {
-        Assert.Equal([1, 2, 3], ManifestEntries.DecodeBase64FixedLength("AQID", 3, "bad"));
-    }
-
-    [Fact]
-    internal void DecodingRejectsAValueOfAnotherLength()
-    {
-        var exception = Assert.Throws<CryptographicException>(() => ManifestEntries.DecodeBase64FixedLength("AQID", 4, "bad length"));
-
-        Assert.Equal("bad length", exception.Message);
-    }
-
-    [Fact]
-    internal void DecodingRejectsTextThatIsNotBase64()
-    {
-        var exception = Assert.Throws<CryptographicException>(() => ManifestEntries.DecodeBase64FixedLength("@@@@", 3, "bad text"));
-
-        Assert.Equal("bad text", exception.Message);
-        _ = Assert.IsType<FormatException>(exception.InnerException);
     }
 
     [Fact]
@@ -194,9 +150,9 @@ public sealed class ManifestEntriesTests
         Assert.Same(entry.Chunks, updated.Chunks);
     }
 
-    private static string Hash(byte seed)
+    private static ChunkHash Hash(byte seed)
     {
-        return Convert.ToBase64String(Enumerable.Repeat(seed, EncryptionConstants.ChunkHashSize).ToArray());
+        return ChunkHash.FromBytes(Enumerable.Repeat(seed, EncryptionConstants.ChunkHashSize).ToArray());
     }
 
     private static ChunkManifestChunkRef Chunk(byte seed, int size = 100, int offset = 0, int length = 140)

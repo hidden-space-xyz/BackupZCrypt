@@ -197,7 +197,7 @@ public sealed class ChunkStoreTests : IDisposable
         var content = DeterministicData.RandomBytes(300, 8);
         var path = this.fileSystem.AddFile(Path.Join(Source, "a.bin"), content);
         var failing = ChunkCipherSet.For(this.cipher.Keys, new FailingEncryption(), TestCrypto.Compression, TestCrypto.ChunkHash);
-        var storedChunks = new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal);
+        var storedChunks = new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>();
         using var context = this.Context();
 
         _ = await Assert.ThrowsAsync<CryptographicException>(
@@ -300,7 +300,10 @@ public sealed class ChunkStoreTests : IDisposable
 
         this.store.RemoveUnavailableStoredChunks(cache, files, ChunksDir, this.cipher.Cipher);
 
-        Assert.Equal(good.Select(static chunk => chunk.Hash).Order(), cache.Keys.Order());
+        Assert.Equal(
+            good.Select(static chunk => chunk.Hash.ToString()).Order(StringComparer.Ordinal),
+            cache.Keys.Select(static hash => hash.ToString()).Order(StringComparer.Ordinal)
+        );
         Assert.Equal(1, this.fileSystem.CountOf(FileOperation.GetSize, PackPath(good[0])));
     }
 
@@ -312,7 +315,7 @@ public sealed class ChunkStoreTests : IDisposable
         var relocated = moved with { Pack = "22222222222222222222222222222222", Offset = 4096 };
         var pending = Chunk(3);
         var failed = Chunk(4);
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> cache = new(StringComparer.Ordinal)
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> cache = new()
         {
             [kept.Hash] = new(Task.FromResult(kept)),
             [moved.Hash] = new(Task.FromResult(relocated)),
@@ -331,7 +334,7 @@ public sealed class ChunkStoreTests : IDisposable
     internal void AnEntryWhoseLocationsAllAgreeIsReturnedAsItIs()
     {
         var chunk = Chunk(1);
-        ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>> cache = new(StringComparer.Ordinal)
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> cache = new()
         {
             [chunk.Hash] = new(Task.FromResult(chunk with { })),
         };
@@ -628,7 +631,7 @@ public sealed class ChunkStoreTests : IDisposable
     private static ChunkManifestChunkRef Chunk(byte seed, int offset = 0)
     {
         return new ChunkManifestChunkRef(
-            Convert.ToBase64String(Enumerable.Repeat(seed, EncryptionConstants.ChunkHashSize).ToArray()),
+            ChunkHash.FromBytes(Enumerable.Repeat(seed, EncryptionConstants.ChunkHashSize).ToArray()),
             100,
             "00000000000000000000000000000001",
             offset,
@@ -652,7 +655,7 @@ public sealed class ChunkStoreTests : IDisposable
             ChunksDir,
             this.cipher.Cipher,
             mode,
-            new ConcurrentDictionary<string, Lazy<Task<ChunkManifestChunkRef>>>(StringComparer.Ordinal)
+            new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>()
         );
     }
 
@@ -692,7 +695,7 @@ public sealed class ChunkStoreTests : IDisposable
             .. entry.Chunks.Select(chunk =>
             {
                 var pack = this.fileSystem.ReadFile(PackPath(chunk));
-                var hash = Convert.FromBase64String(chunk.Hash);
+                var hash = chunk.Hash.ToArray();
                 using var plaintext = this.cipher.Sealer.Open(pack.AsSpan(chunk.Offset, chunk.Length), hash, chunk.Size, chunk.Compressed);
                 return plaintext.Span.ToArray();
             }),
