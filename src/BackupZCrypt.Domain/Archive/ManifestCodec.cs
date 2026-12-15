@@ -539,6 +539,11 @@ public static class ManifestCodec
     /// engine, taking the algorithms, the key derivation cost parameters, and the master salt from the
     /// preamble.
     /// </summary>
+    /// <remarks>
+    /// The deserializer reads every pack name the document records into a string of its own, so the
+    /// references to one pack would otherwise hold as many copies of its name as it holds chunks; the
+    /// projection keeps one string per pack instead.
+    /// </remarks>
     /// <param name="preamble">The preamble the document was decrypted under.</param>
     /// <param name="document">The document deserialized from the decrypted manifest payload.</param>
     /// <returns>The equivalent manifest data.</returns>
@@ -548,6 +553,8 @@ public static class ManifestCodec
         ChunkManifestDocument document
     )
     {
+        Dictionary<string, string> packNames = new(StringComparer.Ordinal);
+
         return new ChunkManifestData(
             new ManifestHeader(
                 preamble.Algorithm,
@@ -556,17 +563,46 @@ public static class ManifestCodec
                 document.Compression
             ),
             preamble.MasterSalt,
-            document.Files.ConvertAll(static f => new ChunkManifestFileEntry(
+            document.Files.ConvertAll(f => new ChunkManifestFileEntry(
                 f.OriginalPath,
-                f.Chunks.Any(static chunk => chunk is null)
-                    ? throw new InvalidDataException("Manifest chunk list holds an empty reference.")
-                    : [.. f.Chunks],
+                WithSharedPackNames(f.Chunks, packNames),
                 f.LastWriteTimeUtc,
                 f.Attributes,
                 f.UnixMode
             )),
             document.Directories is { } directories ? [.. directories] : null
         );
+    }
+
+    /// <summary>
+    /// Copies the chunk references of one entry, pointing each at the one string kept for its pack's
+    /// name.
+    /// </summary>
+    /// <param name="chunks">The chunk references the document records for the entry.</param>
+    /// <param name="packNames">The string kept for every pack name read so far, extended with the entry's packs.</param>
+    /// <returns>The entry's chunk references, in order.</returns>
+    /// <exception cref="InvalidDataException">The chunk list holds an empty reference.</exception>
+    private static ChunkManifestChunkRef[] WithSharedPackNames(
+        List<ChunkManifestChunkRef> chunks,
+        Dictionary<string, string> packNames
+    )
+    {
+        var shared = new ChunkManifestChunkRef[chunks.Count];
+
+        for (var index = 0; index < chunks.Count; index++)
+        {
+            var chunk = chunks[index] ?? throw new InvalidDataException("Manifest chunk list holds an empty reference.");
+
+            if (!packNames.TryGetValue(chunk.Pack, out var packName))
+            {
+                packName = chunk.Pack;
+                packNames.Add(packName, packName);
+            }
+
+            shared[index] = ReferenceEquals(packName, chunk.Pack) ? chunk : chunk with { Pack = packName };
+        }
+
+        return shared;
     }
 
     /// <summary>

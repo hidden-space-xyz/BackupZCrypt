@@ -118,6 +118,21 @@ public sealed class ManifestCodecTests
         Assert.Null(decrypted.Directories);
     }
 
+    [Fact]
+    internal void Decrypt_ReadsEveryReferenceToAPackWithOneSharedName()
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        var manifest = SampleManifest(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, null);
+
+        var decrypted = Decrypt(Encrypt(manifest, key), key, EncryptionAlgorithm.Aegis256);
+
+        Assert.NotNull(decrypted);
+        var packNames = decrypted.Files.SelectMany(static f => f.Chunks).Select(static c => c.Pack).ToList();
+        Assert.Equal(3, packNames.Count(static name => name == PackA));
+        Assert.Equal(1, packNames.Count(static name => name == PackB));
+        Assert.All(packNames, name => Assert.Same(packNames.First(other => other == name), name));
+    }
+
     [Theory]
     [InlineData(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, 0, 0)]
     [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, 1, 1)]
