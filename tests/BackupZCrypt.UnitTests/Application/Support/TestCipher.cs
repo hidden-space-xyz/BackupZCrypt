@@ -1,19 +1,31 @@
 using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
+using BackupZCrypt.UnitTests.Domain.Support;
 
 namespace BackupZCrypt.UnitTests.Application.Support;
 
 /// <summary>
-/// A chunk sealer over real keys, which owns the keys and wipes them when disposed of.
+/// A chunk sealer over real keys, expanded from a fixed master key so a test seals and opens real chunks
+/// without running a key derivation function, which owns the keys and wipes them when disposed of.
 /// </summary>
 internal sealed class TestCipher : IDisposable
 {
     public TestCipher(EncryptionAlgorithm algorithm = EncryptionAlgorithm.XChaCha20Poly1305, byte seed = 1)
     {
         this.Algorithm = algorithm;
-        this.Keys = TestCrypto.CreateKeys(algorithm, seed);
-        this.Sealer = TestCrypto.CreateCipher(this.Keys, algorithm);
+
+        Span<byte> masterKey = stackalloc byte[EncryptionConstants.KeySize / 8];
+        masterKey.Fill(seed);
+        this.Keys = ArchiveKeys.FromMasterKey(masterKey, TestCrypto.Encryption(algorithm), TestCrypto.ChunkHash);
+
+        this.Sealer = new ChunkSealer(
+            this.Keys.ChunkEncryptionKey,
+            TestCrypto.Encryption(algorithm),
+            TestCrypto.Compression,
+            this.Keys.ChunkHashKey,
+            TestCrypto.ChunkHash
+        );
     }
 
     public EncryptionAlgorithm Algorithm { get; }

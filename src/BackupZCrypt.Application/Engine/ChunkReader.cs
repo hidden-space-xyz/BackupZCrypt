@@ -112,8 +112,7 @@ internal sealed class ChunkReader(
     /// A chunk whose recorded length is impossible for the size the manifest declares is refused
     /// before anything is read, and so is one that reaches past the end of its pack. A chunk in a pack
     /// verification set aside is still read from there: authentication tells its undamaged chunks
-    /// from the damaged ones. The copy of the chunk's hash it is opened with and its stored bytes are
-    /// wiped once it is opened.
+    /// from the damaged ones. Its stored bytes are wiped once it is opened.
     /// </remarks>
     /// <param name="chunkRef">The chunk's reference, with its location.</param>
     /// <param name="onDamagedChunk">
@@ -133,13 +132,10 @@ internal sealed class ChunkReader(
         CancellationToken cancellationToken
     )
     {
-        byte[]? chunkHash = null;
         string? packPath = null;
 
         try
         {
-            chunkHash = chunkRef.Hash.ToArray();
-
             if (!cipher.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size, chunkRef.Compressed))
             {
                 throw new InvalidDataException("Stored chunk size is invalid.");
@@ -149,7 +145,7 @@ internal sealed class ChunkReader(
 
             using var storedChunk = await this.ReadStoredChunkAsync(chunkRef, cancellationToken).ConfigureAwait(false);
 
-            return cipher.Open(storedChunk.Span, chunkHash, chunkRef.Size, chunkRef.Compressed);
+            return cipher.Open(storedChunk.Span, chunkRef.Hash.ToArray(), chunkRef.Size, chunkRef.Compressed);
         }
         catch (Exception exception)
             when (packPath is not null
@@ -157,13 +153,6 @@ internal sealed class ChunkReader(
         {
             onDamagedChunk?.Invoke(packPath, chunkRef.Hash);
             throw;
-        }
-        finally
-        {
-            if (chunkHash is not null)
-            {
-                CryptographicOperations.ZeroMemory(chunkHash);
-            }
         }
     }
 

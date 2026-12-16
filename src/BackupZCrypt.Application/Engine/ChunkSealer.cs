@@ -23,9 +23,10 @@ namespace BackupZCrypt.Application.Engine;
 /// <see cref="ArchiveKeys"/> owns, so it neither extends the lifetime of the keys nor survives their
 /// disposal: whoever owns the keys still disposes of them. Every buffer it works in, the compressed
 /// copy and the decrypted content included, is a <see cref="PooledBuffer"/> wiped once it is no
-/// longer needed, and compression and decompression write straight into those buffers, so no copy
-/// derived from the plaintext is left behind in memory nobody wipes. The plaintext and the chunk hash
-/// belong to the caller.
+/// longer needed, and compression and decompression write straight into those buffers, so no copy of
+/// the content, compressed or not, is left behind in memory nobody wipes. The plaintext and the chunk
+/// hash belong to the caller. Chunk hashes are not wiped: every hash an archive records is held in
+/// memory as a <see cref="ChunkHash"/> for the whole operation anyway.
 /// </para>
 /// </remarks>
 /// <param name="encryptionKey">The sub-key chunk contents are encrypted with.</param>
@@ -71,8 +72,7 @@ internal sealed class ChunkSealer(
     /// </summary>
     /// <param name="chunk">The plaintext of the chunk, owned by the caller.</param>
     /// <returns>
-    /// The <see cref="EncryptionConstants.ChunkHashSize"/>-byte hash, which the caller owns and should
-    /// wipe once it is no longer needed.
+    /// The <see cref="EncryptionConstants.ChunkHashSize"/>-byte hash, which the caller owns.
     /// </returns>
     internal byte[] Hash(ReadOnlySpan<byte> chunk)
     {
@@ -234,7 +234,7 @@ internal sealed class ChunkSealer(
 
     /// <summary>
     /// Compares the keyed hash of a chunk's plaintext with the one the manifest records, in constant
-    /// time, and wipes the computed hash.
+    /// time.
     /// </summary>
     /// <param name="plaintext">The plaintext of the chunk.</param>
     /// <param name="expectedHash">The hash the manifest records.</param>
@@ -242,19 +242,11 @@ internal sealed class ChunkSealer(
     private void EnsureHashMatches(ReadOnlySpan<byte> plaintext, byte[] expectedHash)
     {
         Span<byte> actualHash = stackalloc byte[EncryptionConstants.ChunkHashSize];
+        hashStrategy.ComputeHash(plaintext, hashKey, actualHash);
 
-        try
+        if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
         {
-            hashStrategy.ComputeHash(plaintext, hashKey, actualHash);
-
-            if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
-            {
-                throw new CryptographicException("Chunk hash does not match the manifest.");
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(actualHash);
+            throw new CryptographicException("Chunk hash does not match the manifest.");
         }
     }
 

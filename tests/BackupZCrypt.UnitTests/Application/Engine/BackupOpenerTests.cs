@@ -6,6 +6,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.TestUtilities.Hosting;
 using BackupZCrypt.UnitTests.Application.Support;
+using BackupZCrypt.UnitTests.Domain.Support;
 
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;

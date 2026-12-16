@@ -157,21 +157,19 @@ internal sealed class ChunkStore(
     )
     {
         var chunkData = chunk.Memory;
-        byte[]? chunkHash = null;
 
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            chunkHash = target.Cipher.Hash(chunkData.Span);
+            var chunkHash = target.Cipher.Hash(chunkData.Span);
             var hash = ChunkHash.FromBytes(chunkHash);
-            var ownedHash = chunkHash;
 
             var chunkOperation = new Lazy<Task<ChunkManifestChunkRef>>(
                 () =>
                     SealAndAppendChunkAsync(
                         chunkData,
-                        ownedHash,
+                        chunkHash,
                         hash,
                         compression,
                         target.Cipher,
@@ -188,11 +186,6 @@ internal sealed class ChunkStore(
         }
         finally
         {
-            if (chunkHash is not null)
-            {
-                CryptographicOperations.ZeroMemory(chunkHash);
-            }
-
             chunk.Dispose();
             context.Chunks.Release(chunkData.Length);
         }
@@ -485,16 +478,7 @@ internal sealed class ChunkStore(
                         return false;
                     }
 
-                    var chunkHash = chunk.Hash.ToArray();
-
-                    try
-                    {
-                        resealed.Add((chunk, target.Cipher.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
-                    }
-                    finally
-                    {
-                        CryptographicOperations.ZeroMemory(chunkHash);
-                    }
+                    resealed.Add((chunk, target.Cipher.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunk.Hash.ToArray())));
                 }
             }
             catch (Exception exception)

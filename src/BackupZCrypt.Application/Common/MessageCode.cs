@@ -195,12 +195,6 @@ public enum MessageCode
     DecryptionErrorFormat = 56,
 
     /// <summary>
-    /// The manifest names an encryption, key derivation, or compression identifier this build does
-    /// not recognize, so the manifest was not written.
-    /// </summary>
-    ManifestUnsupportedAlgorithm = 58,
-
-    /// <summary>
     /// A create was pointed at a folder that holds files which do not belong to a backup.
     /// </summary>
     DestinationNotEmpty = 59,

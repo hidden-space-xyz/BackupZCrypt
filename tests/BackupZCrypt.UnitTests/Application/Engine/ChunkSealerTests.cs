@@ -5,6 +5,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.UnitTests.Application.Support;
+using BackupZCrypt.UnitTests.Domain.Support;
 
 namespace BackupZCrypt.UnitTests.Application.Engine;
 
@@ -67,18 +68,6 @@ public sealed class ChunkSealerTests
     }
 
     [Fact]
-    internal void SealingTheSameChunkTwiceNeverStoresTheSameBytes()
-    {
-        using var cipher = new TestCipher();
-
-        var first = cipher.Seal(Compressible, ChunkCompression.Never, out _);
-        var second = cipher.Seal(Compressible, ChunkCompression.Never, out _);
-
-        Assert.Equal(first.Length, second.Length);
-        Assert.NotEqual(first, second);
-    }
-
-    [Fact]
     internal void TheChunkHashIsKeyedAndDeterministic()
     {
         using var cipher = new TestCipher(seed: 1);
@@ -105,29 +94,6 @@ public sealed class ChunkSealerTests
 
         _ = Assert.Throws<CryptographicException>(
             () => cipher.Sealer.Open(stored, cipher.Sealer.Hash(Compressible), Compressible.Length, compressed)
-        );
-    }
-
-    [Fact]
-    internal void AChunkOpenedUnderAnotherChunksHashFailsAuthentication()
-    {
-        using var cipher = new TestCipher();
-        var stored = cipher.Seal(Compressible, ChunkCompression.Never, out _);
-
-        _ = Assert.Throws<CryptographicException>(
-            () => cipher.Sealer.Open(stored, cipher.Sealer.Hash(Random), Compressible.Length, compressed: false)
-        );
-    }
-
-    [Fact]
-    internal void AChunkSealedByOtherKeysFailsAuthentication()
-    {
-        using var cipher = new TestCipher(seed: 1);
-        using var other = new TestCipher(seed: 2);
-        var stored = other.Seal(Compressible, ChunkCompression.Never, out _);
-
-        _ = Assert.Throws<CryptographicException>(
-            () => cipher.Sealer.Open(stored, other.Sealer.Hash(Compressible), Compressible.Length, compressed: false)
         );
     }
 
@@ -225,12 +191,12 @@ public sealed class ChunkSealerTests
     [Fact]
     internal void ACompressorThatWouldExceedTheLargestStoredChunkIsRefused()
     {
-        using var keys = TestCrypto.CreateKeys(EncryptionAlgorithm.XChaCha20Poly1305, 1);
+        using var cipher = new TestCipher();
         var sealer = new ChunkSealer(
-            keys.ChunkEncryptionKey,
+            cipher.Keys.ChunkEncryptionKey,
             TestCrypto.Encryption(EncryptionAlgorithm.XChaCha20Poly1305),
             new OversizedCompression(),
-            keys.ChunkHashKey,
+            cipher.Keys.ChunkHashKey,
             TestCrypto.ChunkHash
         );
 

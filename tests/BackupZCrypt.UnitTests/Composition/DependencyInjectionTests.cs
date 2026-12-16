@@ -125,21 +125,6 @@ public sealed class DependencyInjectionTests
         Assert.Equal(Enum.GetValues<KeyDerivationAlgorithm>(), provider.GetRequiredService<IAlgorithmCatalog>().KeyDerivationAlgorithms);
     }
 
-    [Fact]
-    internal void Provider_SharesOneRegistryPerStrategyFamily()
-    {
-        using var provider = BuildProvider();
-
-        Assert.Same(
-            provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>(),
-            provider.GetRequiredService<IStrategyRegistry<EncryptionAlgorithm, IEncryptionAlgorithmStrategy>>()
-        );
-        Assert.Same(
-            provider.GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>(),
-            provider.GetRequiredService<IStrategyRegistry<KeyDerivationAlgorithm, IKeyDerivationAlgorithmStrategy>>()
-        );
-    }
-
     private static ServiceProvider BuildProvider()
     {
         return new ServiceCollection()

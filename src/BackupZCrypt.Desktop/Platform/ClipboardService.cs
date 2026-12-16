@@ -14,14 +14,14 @@ namespace BackupZCrypt.Desktop.Platform;
 internal sealed class ClipboardService : IClipboardService, IDisposable
 {
     /// <summary>
-    /// How long a copied secret stays on the clipboard before it is cleared, unless a test shortens it.
-    /// </summary>
-    private static readonly TimeSpan DefaultSensitiveTextLifetime = TimeSpan.FromSeconds(30);
-
-    /// <summary>
     /// How long a copied secret stays on the clipboard before it is cleared.
     /// </summary>
-    private readonly TimeSpan sensitiveTextLifetime;
+    internal static readonly TimeSpan SensitiveTextLifetime = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The clock the secret lifetime is measured with.
+    /// </summary>
+    private readonly TimeProvider timeProvider;
 
     /// <summary>
     /// The pending clear of the last secret copied, cancelled when another secret is copied.
@@ -38,19 +38,26 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// clipboard and clears a copied secret after thirty seconds.
     /// </summary>
     public ClipboardService()
-        : this(GetMainWindowClipboard, DefaultSensitiveTextLifetime) { }
+        : this(GetMainWindowClipboard, TimeProvider.System) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ClipboardService"/> class with the given clipboard and
-    /// secret lifetime.
+    /// clock.
     /// </summary>
     /// <param name="getClipboard">Resolves the clipboard to write to, or <see langword="null"/> when there is none.</param>
-    /// <param name="sensitiveTextLifetime">How long a copied secret stays on the clipboard.</param>
-    internal ClipboardService(Func<IClipboard?> getClipboard, TimeSpan sensitiveTextLifetime)
+    /// <param name="timeProvider">The clock the secret lifetime is measured with.</param>
+    internal ClipboardService(Func<IClipboard?> getClipboard, TimeProvider timeProvider)
     {
         this.getClipboard = getClipboard;
-        this.sensitiveTextLifetime = sensitiveTextLifetime;
+        this.timeProvider = timeProvider;
     }
+
+    /// <summary>
+    /// Gets the clear scheduled when the last secret was copied, or <see langword="null"/> before any
+    /// was: it resolves to <see langword="true"/> once the clipboard has been checked, or to
+    /// <see langword="false"/> when the clear was cancelled first.
+    /// </summary>
+    internal Task<bool>? ScheduledClear { get; private set; }
 
     /// <summary>
     /// Copies the supplied text to the system clipboard.
@@ -91,7 +98,7 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
         }
 
         this.pendingClear = new CancellationTokenSource();
-        _ = ClearLaterAsync(text, this.pendingClear.Token);
+        this.ScheduledClear = this.ClearLaterAsync(text, this.pendingClear.Token);
     }
 
     /// <summary>
@@ -117,7 +124,7 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     {
         try
         {
-            await Task.Delay(this.sensitiveTextLifetime, cancellationToken);
+            await Task.Delay(SensitiveTextLifetime, this.timeProvider, cancellationToken);
 
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {

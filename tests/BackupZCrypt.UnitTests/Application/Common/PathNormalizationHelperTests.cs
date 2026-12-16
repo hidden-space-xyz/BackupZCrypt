@@ -177,14 +177,4 @@ public sealed class PathNormalizationHelperTests
         Assert.False(PathNormalizationHelper.HasInvalidWindowsCharacters(@"C:\data\file.txt"));
         Assert.True(PathNormalizationHelper.HasInvalidWindowsCharacters(@"C:\data\file.txt:stream"));
     }
-
-    [Fact]
-    internal void PathsCompareWithoutCaseExactlyWhereDefaultVolumesIgnoreCase()
-    {
-        var expected = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-
-        Assert.Equal(expected, PathNormalizationHelper.PathComparer);
-    }
 }

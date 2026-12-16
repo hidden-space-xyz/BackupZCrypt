@@ -456,11 +456,8 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
     /// <see cref="ChunkMinSize"/> bytes are skipped without hashing, <see cref="MaskSmall"/> governs
     /// the scan up to <see cref="ChunkTargetSize"/>, and <see cref="MaskLarge"/> governs it beyond.
     /// </summary>
-    /// <param name="source">The buffered bytes to search for a cut point.</param>
-    /// <returns>
-    /// The chunk length in bytes, capped at <see cref="ChunkMaxSize"/> or at the available length
-    /// when no cut point is found.
-    /// </returns>
+    /// <param name="source">The buffered bytes to search for a cut point, at most <see cref="ChunkMaxSize"/> of them.</param>
+    /// <returns>The chunk length in bytes, or the whole length of <paramref name="source"/> when no cut point is found.</returns>
     private static int FindChunkBoundary(ReadOnlySpan<byte> source)
     {
         var remaining = source.Length;
@@ -470,15 +467,7 @@ internal sealed class FastCdcChunkingStrategy : IChunkingStrategy
             return remaining;
         }
 
-        var center = ChunkTargetSize;
-        if (remaining > ChunkMaxSize)
-        {
-            remaining = ChunkMaxSize;
-        }
-        else if (remaining < center)
-        {
-            center = remaining;
-        }
+        var center = Math.Min(remaining, ChunkTargetSize);
 
         var index = ChunkMinSize / 2;
         ulong hash = 0;

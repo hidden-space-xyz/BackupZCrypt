@@ -4,6 +4,7 @@ using BackupZCrypt.Application.Manifest;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.UnitTests.Application.Support;
+using BackupZCrypt.UnitTests.Domain.Support;
 
 namespace BackupZCrypt.UnitTests.Application.Manifest;
 
@@ -108,7 +109,7 @@ public sealed class ManifestServiceTests : IDisposable
 
         var errors = await this.SaveAsync(manifest);
 
-        MessageAssert.Codes([MessageCode.ManifestUnsupportedAlgorithm], errors);
+        MessageAssert.Codes([MessageCode.ManifestWriteFailedFormat], errors);
         Assert.False(this.fileSystem.FileExists(ManifestPath));
     }
 

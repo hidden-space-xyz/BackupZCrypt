@@ -522,9 +522,6 @@
   <data name="ManifestWriteFailedFormat" xml:space="preserve">
     <value>Could not write the manifest: {0}</value>
   </data>
-  <data name="ManifestUnsupportedAlgorithm" xml:space="preserve">
-    <value>Could not write the manifest: it names an algorithm that this version does not support.</value>
-  </data>
   <data name="DecryptionErrorFormat" xml:space="preserve">
     <value>Could not restore {0}: {1}</value>
   </data>

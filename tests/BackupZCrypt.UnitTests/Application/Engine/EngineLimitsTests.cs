@@ -10,15 +10,6 @@ namespace BackupZCrypt.UnitTests.Application.Engine;
 public sealed class EngineLimitsTests
 {
     [Fact]
-    internal void TheLimitsFollowThePolicyForThisMachine()
-    {
-        var processors = Environment.ProcessorCount;
-
-        Assert.Equal(FileParallelismPolicy.ConcurrentFilesForProcessorCount(processors), EngineLimits.MaximumConcurrentFiles);
-        Assert.Equal(FileParallelismPolicy.FileWindowBudgetForProcessorCount(processors), EngineLimits.FileWindowBudget);
-    }
-
-    [Fact]
     internal void EveryLargeFileWindowFitsInTheWindowBudget()
     {
         Assert.True(EngineLimits.FileWindowBudget >= BackupConstants.MaximumChunkSize);

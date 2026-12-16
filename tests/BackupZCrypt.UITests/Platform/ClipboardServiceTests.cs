@@ -4,6 +4,8 @@ using Avalonia.Input.Platform;
 using BackupZCrypt.Desktop.Platform;
 using BackupZCrypt.UITests.Headless;
 
+using Microsoft.Extensions.Time.Testing;
+
 namespace BackupZCrypt.UITests.Platform;
 
 /// <summary>
@@ -12,16 +14,12 @@ namespace BackupZCrypt.UITests.Platform;
 /// clear never runs.
 /// </summary>
 /// <remarks>
-/// The claims that something does not happen are checked for ten times the secret's lifetime, by which time the
-/// clear it would have made has long been due.
+/// The secret's lifetime is measured on a fake clock the tests advance, and every claim that something does not
+/// happen is checked once the clear that would have done it has finished.
 /// </remarks>
 /// <param name="session">The headless session whose clipboard is written.</param>
 public sealed class ClipboardServiceTests(HeadlessSession session)
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMilliseconds(10);
-
-    private static readonly TimeSpan Observation = Lifetime * 10;
-
     [Fact]
     internal async Task SecretIsClearedOnceItsLifetimeHasPassed()
     {
@@ -29,12 +27,19 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         {
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
-            using var service = new ClipboardService(() => clipboard, Lifetime);
+            var time = new FakeTimeProvider();
+            using var service = new ClipboardService(() => clipboard, time);
 
             await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern");
+            time.Advance(ClipboardService.SensitiveTextLifetime - TimeSpan.FromTicks(1));
 
+            Assert.False(service.ScheduledClear?.IsCompleted);
             Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
-            await UiWait.UntilAsync(async () => await clipboard.TryGetTextAsync() is null, "the secret is cleared");
+
+            time.Advance(TimeSpan.FromTicks(1));
+
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Null(await clipboard.TryGetTextAsync());
         });
     }
 
@@ -45,16 +50,15 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         {
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
-            using var service = new ClipboardService(() => clipboard, Lifetime);
+            var time = new FakeTimeProvider();
+            using var service = new ClipboardService(() => clipboard, time);
 
             await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern");
             await clipboard.SetTextAsync("a note the user copied");
+            time.Advance(ClipboardService.SensitiveTextLifetime);
 
-            await UiWait.HoldsForAsync(
-                async () => await clipboard.TryGetTextAsync() == "a note the user copied",
-                Observation,
-                "what the user copied stays on the clipboard"
-            );
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Equal("a note the user copied", await clipboard.TryGetTextAsync());
         });
     }
 
@@ -65,17 +69,18 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         {
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
-            using var service = new ClipboardService(() => clipboard, Lifetime);
+            var time = new FakeTimeProvider();
+            using var service = new ClipboardService(() => clipboard, time);
 
             await service.SetSensitiveTextAsync("first-secret");
+            var firstClear = service.ScheduledClear;
             await service.SetSensitiveTextAsync("second-secret");
             await clipboard.SetTextAsync("first-secret");
+            time.Advance(ClipboardService.SensitiveTextLifetime);
 
-            await UiWait.HoldsForAsync(
-                async () => await clipboard.TryGetTextAsync() == "first-secret",
-                Observation,
-                "the text copied after the second secret is not cleared by the first secret's timer"
-            );
+            Assert.False(await FinishedClearAsync(firstClear));
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Equal("first-secret", await clipboard.TryGetTextAsync());
         });
     }
 
@@ -86,17 +91,16 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         {
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
-            var service = new ClipboardService(() => clipboard, Lifetime);
+            var time = new FakeTimeProvider();
+            var service = new ClipboardService(() => clipboard, time);
 
             await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern");
             service.Dispose();
             service.Dispose();
+            time.Advance(ClipboardService.SensitiveTextLifetime);
 
-            await UiWait.HoldsForAsync(
-                async () => await clipboard.TryGetTextAsync() == "Quartz-Meadow-Lantern",
-                Observation,
-                "the secret stays after the service was disposed"
-            );
+            Assert.False(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
         });
     }
 
@@ -108,15 +112,14 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
             await clipboard.SetTextAsync("untouched");
-            using var service = new ClipboardService(() => null, Lifetime);
+            var time = new FakeTimeProvider();
+            using var service = new ClipboardService(() => null, time);
 
             await service.SetSensitiveTextAsync("secret");
+            time.Advance(ClipboardService.SensitiveTextLifetime);
 
-            await UiWait.HoldsForAsync(
-                async () => await clipboard.TryGetTextAsync() == "untouched",
-                Observation,
-                "the platform clipboard is untouched"
-            );
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Equal("untouched", await clipboard.TryGetTextAsync());
         });
     }
 
@@ -144,5 +147,12 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         Assert.NotNull(clipboard);
         await clipboard.ClearAsync();
         return clipboard;
+    }
+
+    private static async Task<bool> FinishedClearAsync(Task<bool>? clear)
+    {
+        Assert.NotNull(clear);
+        await UiWait.CompletionAsync(clear, "the scheduled clear finishes");
+        return await clear;
     }
 }

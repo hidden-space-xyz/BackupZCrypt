@@ -51,19 +51,6 @@ internal static class UiWait
         }
     }
 
-    public static async Task HoldsForAsync(Func<Task<bool>> condition, TimeSpan duration, string description)
-    {
-        var end = DateTime.UtcNow + duration;
-
-        do
-        {
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(await condition(), "Expected that " + description + " for " + duration.TotalMilliseconds + " ms.");
-            await Task.Delay(PollInterval, TestContext.Current.CancellationToken);
-        }
-        while (DateTime.UtcNow < end);
-    }
-
     public static async Task CompletionAsync(Task task, string description)
     {
         await UntilAsync(() => task.IsCompleted, description);

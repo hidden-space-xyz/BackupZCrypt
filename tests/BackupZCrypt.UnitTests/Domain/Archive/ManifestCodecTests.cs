@@ -433,6 +433,18 @@ public sealed class ManifestCodecTests
         );
     }
 
+    [Fact]
+    internal void Encrypt_WithAnUndefinedCompressionMode_Throws()
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        var manifest = SampleManifest(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, null);
+        manifest = manifest with { Header = manifest.Header with { Compression = (CompressionMode)9 } };
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => Encrypt(manifest, key));
+
+        Assert.Equal("manifestData", exception.ParamName);
+    }
+
     [Theory]
     [InlineData("manifestData")]
     [InlineData("encryptionKey")]

@@ -6,6 +6,7 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.TestUtilities.Hosting;
+using BackupZCrypt.UnitTests.Domain.Support;
 
 namespace BackupZCrypt.UnitTests.Application.Support;
 

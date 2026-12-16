@@ -224,25 +224,10 @@ internal sealed class ManifestService(
 
         try
         {
-            var algorithm = manifestData.Header.EncryptionAlgorithm;
-
-            if (
-                !Enum.IsDefined(algorithm)
-                || !KeyDerivationPolicy.IsAccepted(
-                    manifestData.Header.KeyDerivationAlgorithm,
-                    manifestData.Header.KeyDerivationParameters
-                )
-                || !Enum.IsDefined(manifestData.Header.Compression)
-            )
-            {
-                errors.Add(new LocalizableMessage(MessageCode.ManifestUnsupportedAlgorithm));
-                return errors;
-            }
-
             manifestFile = ManifestCodec.Encrypt(
                 manifestData,
                 encryptionKey,
-                encryptionStrategies.Resolve(algorithm),
+                encryptionStrategies.Resolve(manifestData.Header.EncryptionAlgorithm),
                 compressionStrategy
             );
 

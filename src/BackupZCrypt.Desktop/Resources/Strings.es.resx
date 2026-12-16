@@ -522,9 +522,6 @@
   <data name="ManifestWriteFailedFormat" xml:space="preserve">
     <value>No se pudo escribir el manifiesto: {0}</value>
   </data>
-  <data name="ManifestUnsupportedAlgorithm" xml:space="preserve">
-    <value>No se pudo escribir el manifiesto: indica un algoritmo que esta versión no admite.</value>
-  </data>
   <data name="DecryptionErrorFormat" xml:space="preserve">
     <value>No se pudo restaurar {0}: {1}</value>
   </data>

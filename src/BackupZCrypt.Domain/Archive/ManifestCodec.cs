@@ -214,21 +214,9 @@ public static class ManifestCodec
 
         try
         {
-            if (
-                !Enum.IsDefined(preamble.Algorithm)
-                || !KeyDerivationPolicy.IsAccepted(preamble.KeyDerivation, preamble.KeyDerivationParameters)
-            )
-            {
-                return null;
-            }
-
             var tagSize = EncryptionConstants.GetTagSize(preamble.Algorithm);
 
-            if (
-                preamble.MasterSalt.Length != EncryptionConstants.SaltSize
-                || preamble.Nonce.Length != EncryptionConstants.GetNonceSize(preamble.Algorithm)
-                || preamble.EncryptedPayload.Length < tagSize + PayloadHeaderSize
-            )
+            if (preamble.EncryptedPayload.Length < tagSize + PayloadHeaderSize)
             {
                 return null;
             }
@@ -303,8 +291,8 @@ public static class ManifestCodec
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The master salt is not exactly 16 bytes long.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The header names a cipher that is not defined, or key derivation cost parameters
-    /// <see cref="KeyDerivationPolicy"/> does not accept.
+    /// The header names a cipher or a compression mode that is not defined, or key derivation cost
+    /// parameters <see cref="KeyDerivationPolicy"/> does not accept.
     /// </exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
@@ -317,6 +305,15 @@ public static class ManifestCodec
         ArgumentNullException.ThrowIfNull(encryptionKey);
         ArgumentNullException.ThrowIfNull(encryption);
         ArgumentNullException.ThrowIfNull(compression);
+
+        if (!Enum.IsDefined(manifestData.Header.Compression))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(manifestData),
+                manifestData.Header.Compression,
+                "The compression mode is not defined."
+            );
+        }
 
         var algorithm = manifestData.Header.EncryptionAlgorithm;
         byte[]? manifestBytes = null;
