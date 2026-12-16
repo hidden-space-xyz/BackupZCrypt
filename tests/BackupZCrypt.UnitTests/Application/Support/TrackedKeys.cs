@@ -34,11 +34,9 @@ internal static class TrackedKeys
             && !((Key)keys.ChunkHashKey).IsDisposed;
     }
 
-    internal sealed class Key(EncryptionAlgorithm algorithm) : IEncryptionKey, IChunkHashKey
+    internal sealed class Key : IEncryptionKey, IChunkHashKey
     {
         private int disposed;
-
-        public EncryptionAlgorithm Algorithm { get; } = algorithm;
 
         public bool IsDisposed => Volatile.Read(ref this.disposed) is not 0;
 
@@ -58,7 +56,7 @@ internal static class TrackedKeys
 
         public IEncryptionKey ExpandKey(ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> context)
         {
-            Key key = new(this.Id);
+            Key key = new();
             this.expanded.Enqueue(key);
             return key;
         }
@@ -94,7 +92,7 @@ internal static class TrackedKeys
 
         public IChunkHashKey ExpandKey(ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> context)
         {
-            Key key = new(default);
+            Key key = new();
             this.expanded.Enqueue(key);
             return key;
         }

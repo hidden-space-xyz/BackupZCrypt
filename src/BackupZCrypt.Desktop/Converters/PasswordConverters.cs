@@ -28,11 +28,10 @@ internal static class PasswordConverters
     /// handed down from the ViewModel.
     /// </summary>
     /// <remarks>
-    /// Mapping strength to a class here rather than to an <c>IBrush</c> in the ViewModel is what lets
-    /// the colours stay <c>DynamicResource</c> lookups in <c>AppStyles.axaml</c>: they follow the
-    /// active theme variant, which a brush resolved once in a ViewModel could not. It is bound
-    /// through <c>Classes.name</c>, the one form Avalonia supports — <c>Classes</c> itself is a plain
-    /// collection rather than an <c>AvaloniaProperty</c>, so it cannot be bound as a whole.
+    /// Mapping strength to a class here rather than to an <c>IBrush</c> in the ViewModel keeps the
+    /// colours in <c>AppStyles.axaml</c>, so the ViewModel never reaches into Avalonia's resources. It
+    /// is bound through <c>Classes.name</c>, the one form Avalonia supports — <c>Classes</c> itself is
+    /// a plain collection rather than an <c>AvaloniaProperty</c>, so it cannot be bound as a whole.
     /// </remarks>
     public static readonly IValueConverter StrengthIsBand = new StrengthBandConverter();
 
@@ -42,8 +41,8 @@ internal static class PasswordConverters
     /// <see cref="PasswordStrength.Strong"/>, so each segment of the strength meter lights up through a style class.
     /// </summary>
     /// <remarks>
-    /// A value outside the enum counts as the weakest level, matching how the strength caption treats it: an
-    /// unexpected analysis must never be shown as a strong password.
+    /// A value outside the enum counts as the weakest level, matching how <see cref="StrengthIsBand"/> colours it:
+    /// an unexpected analysis must never be shown as a strong password.
     /// </remarks>
     public static readonly IValueConverter StrengthReaches = new StrengthLevelConverter();
 

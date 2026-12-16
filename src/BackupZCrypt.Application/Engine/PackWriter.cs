@@ -186,7 +186,7 @@ internal sealed class PackWriter(IFileOperationsService fileOperationsService, s
     {
         await this.AwaitPendingWriteAsync().ConfigureAwait(false);
 
-        var packFile = this.buffer!;
+        var packFile = this.buffer;
         var paddedLength = LengthPadding.GetPaddedLength(this.length);
         RandomNumberGenerator.Fill(packFile.AsSpan(this.length, paddedLength - this.length));
 

@@ -14,17 +14,15 @@ public sealed class EngineLimitsTests
     {
         var processors = Environment.ProcessorCount;
 
-        Assert.Equal(FileParallelismPolicy.ForProcessorCount(processors), EngineLimits.MaximumParallelFileOperations);
         Assert.Equal(FileParallelismPolicy.ConcurrentFilesForProcessorCount(processors), EngineLimits.MaximumConcurrentFiles);
         Assert.Equal(FileParallelismPolicy.FileWindowBudgetForProcessorCount(processors), EngineLimits.FileWindowBudget);
-        Assert.Equal(FileParallelismPolicy.ChunksInFlightForProcessorCount(processors), EngineLimits.MaximumChunksInFlight);
     }
 
     [Fact]
     internal void EveryLargeFileWindowFitsInTheWindowBudget()
     {
         Assert.True(EngineLimits.FileWindowBudget >= BackupConstants.MaximumChunkSize);
-        Assert.True(EngineLimits.MaximumParallelFileOperations <= EngineLimits.MaximumConcurrentFiles);
+        Assert.True(FileParallelismPolicy.ForProcessorCount(Environment.ProcessorCount) <= EngineLimits.MaximumConcurrentFiles);
     }
 
     [Theory]
@@ -48,7 +46,7 @@ public sealed class EngineLimitsTests
 
         Assert.NotSame(first, second);
         Assert.Equal(second.Capacity, second.AvailableBytes);
-        Assert.Equal(EngineLimits.MaximumChunksInFlight, second.Items);
+        Assert.Equal(FileParallelismPolicy.ChunksInFlightForProcessorCount(Environment.ProcessorCount), second.Items);
         Assert.Equal(second.Items, second.AvailableItems);
     }
 }

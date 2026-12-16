@@ -15,17 +15,17 @@ public sealed class FileOperationsServiceTests
     private readonly FileOperationsService service = new();
 
     [Fact]
-    internal async Task GetFilesListsMatchingFilesAtEveryDepth()
+    internal async Task GetFilesListsEveryFileAtEveryDepth()
     {
         using TemporaryDirectory directory = new();
         var top = directory.WriteText("top.txt", "1");
         var nested = directory.WriteText(Path.Join("a", "b", "nested.txt"), "2");
-        _ = directory.WriteText(Path.Join("a", "skipped.log"), "3");
+        var log = directory.WriteText(Path.Join("a", "other.log"), "3");
         _ = directory.CreateDirectory(Path.Join("a", "empty"));
 
-        var files = await this.service.GetFilesAsync(directory.FullPath, "*.txt", BackupWorkspace.Token);
+        var files = await this.service.GetFilesAsync(directory.FullPath, BackupWorkspace.Token);
 
-        Assert.Equal([nested, top], files.Order(StringComparer.Ordinal));
+        Assert.Equal([nested, log, top], files.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class FileOperationsServiceTests
         _ = directory.WriteText(Path.Join("outside", "secret.txt"), "2");
         FileSystemLinks.CreateDirectoryLinkOrSkip(Path.Join(root, "linked"), outside);
 
-        var files = await this.service.GetFilesAsync(root, cancellationToken: BackupWorkspace.Token);
+        var files = await this.service.GetFilesAsync(root, BackupWorkspace.Token);
 
         Assert.Equal([kept], files);
         Assert.Multiple(

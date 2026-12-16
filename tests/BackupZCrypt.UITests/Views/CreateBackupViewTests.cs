@@ -177,7 +177,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
 
             copy.MouseClick();
 
-            Assert.Equal([(TestPasswords.Strong, true)], page.Services.Clipboard.Writes);
+            Assert.Equal([TestPasswords.Strong], page.Services.Clipboard.Writes);
         });
     }
 

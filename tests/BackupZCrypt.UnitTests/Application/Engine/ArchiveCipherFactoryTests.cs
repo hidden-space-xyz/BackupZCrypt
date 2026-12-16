@@ -33,7 +33,7 @@ public sealed class ArchiveCipherFactoryTests
         using var first = Derive(factory, TestPasswords.Strong, kdf, cipher);
         using var second = Derive(factory, TestPasswords.Strong, kdf, cipher);
         var (stored, compressed, hash) = Seal(factory.CreateChunkCipher(first, cipher));
-        using var opened = factory.CreateChunkCipher(second, cipher).Sealer.Open(stored, hash, Plaintext.Length, compressed);
+        using var opened = factory.CreateChunkCipher(second, cipher).Open(stored, hash, Plaintext.Length, compressed);
 
         Assert.Equal(Plaintext, opened.Span.ToArray());
         Assert.Equal(kdf is KeyDerivationAlgorithm.Argon2id ? 2 : 0, this.argon.DerivationCount);
@@ -69,7 +69,7 @@ public sealed class ArchiveCipherFactoryTests
         var (stored, compressed, hash) = Seal(factory.CreateChunkCipher(original, EncryptionAlgorithm.XChaCha20Poly1305));
 
         _ = Assert.Throws<CryptographicException>(
-            () => factory.CreateChunkCipher(other, EncryptionAlgorithm.XChaCha20Poly1305).Sealer.Open(stored, hash, Plaintext.Length, compressed)
+            () => factory.CreateChunkCipher(other, EncryptionAlgorithm.XChaCha20Poly1305).Open(stored, hash, Plaintext.Length, compressed)
         );
     }
 
@@ -99,10 +99,10 @@ public sealed class ArchiveCipherFactoryTests
         return factory.DeriveKeys(password, Salt, kdf, KeyDerivationPolicy.GetDefault(kdf), cipher);
     }
 
-    private static (byte[] Stored, bool Compressed, byte[] Hash) Seal(ChunkCipherSet cipher)
+    private static (byte[] Stored, bool Compressed, byte[] Hash) Seal(ChunkSealer cipher)
     {
-        var hash = cipher.Sealer.Hash(Plaintext);
-        var (stored, compressed) = cipher.Sealer.Seal(Plaintext, hash, ChunkCompression.Always);
+        var hash = cipher.Hash(Plaintext);
+        var (stored, compressed) = cipher.Seal(Plaintext, hash, ChunkCompression.Always);
 
         using (stored)
         {

@@ -8,8 +8,6 @@ namespace BackupZCrypt.TestUtilities.Fakes;
 /// <param name="content">The file's content.</param>
 public sealed class MemoryRandomAccessFile(ReadOnlyMemory<byte> content) : IRandomAccessFile
 {
-    private int readCount;
-
     /// <inheritdoc />
     public long Length => content.Length;
 
@@ -18,19 +16,12 @@ public sealed class MemoryRandomAccessFile(ReadOnlyMemory<byte> content) : IRand
     /// </summary>
     public bool IsDisposed { get; private set; }
 
-    /// <summary>
-    /// Gets how many reads were made.
-    /// </summary>
-    public int ReadCount => Volatile.Read(ref this.readCount);
-
     /// <inheritdoc />
     public ValueTask<int> ReadAsync(long offset, Memory<byte> buffer, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(this.IsDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         cancellationToken.ThrowIfCancellationRequested();
-
-        _ = Interlocked.Increment(ref this.readCount);
 
         if (offset >= content.Length)
         {

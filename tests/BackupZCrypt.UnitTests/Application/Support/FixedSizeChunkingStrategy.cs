@@ -12,11 +12,7 @@ namespace BackupZCrypt.UnitTests.Application.Support;
 /// <param name="chunkSize">The size of every chunk but the last.</param>
 internal sealed class FixedSizeChunkingStrategy(int chunkSize) : IChunkingStrategy
 {
-    private int chunksHandedOut;
-
     public Func<int, Exception?>? FailBeforeChunk { get; set; }
-
-    public int ChunksHandedOut => Volatile.Read(ref this.chunksHandedOut);
 
     public async IAsyncEnumerable<IMemoryOwner<byte>> ChunkAsync(
         Stream source,
@@ -55,9 +51,9 @@ internal sealed class FixedSizeChunkingStrategy(int chunkSize) : IChunkingStrate
                 yield break;
             }
 
-            buffer.Shrink(read);
-            _ = Interlocked.Increment(ref this.chunksHandedOut);
-            yield return buffer;
+            var chunk = PooledBuffer.CopyOf(buffer.Span[..read]);
+            buffer.Dispose();
+            yield return chunk;
         }
     }
 }

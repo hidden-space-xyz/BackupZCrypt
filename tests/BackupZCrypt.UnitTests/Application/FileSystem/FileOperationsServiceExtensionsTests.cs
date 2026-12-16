@@ -36,24 +36,11 @@ public sealed class FileOperationsServiceExtensionsTests
     }
 
     [Fact]
-    internal void MeasuringReportsTheSizeOrZeroWhenItCannotBeRead()
-    {
-        var fileSystem = new InMemoryFileSystem();
-        var file = fileSystem.AddFile(Path.Join(Folder, "a.bin"), new byte[42]);
-
-        Assert.True(fileSystem.TryGetFileSize(file, out var size));
-        Assert.Equal(42, size);
-        Assert.False(fileSystem.TryGetFileSize(Path.Join(Folder, "missing.bin"), out var missing));
-        Assert.Equal(0, missing);
-    }
-
-    [Fact]
     internal async Task AMissingServiceIsRejected()
     {
         IFileOperationsService service = null!;
 
         _ = Assert.Throws<ArgumentNullException>(() => service.TryDeleteFile(Folder));
-        _ = Assert.Throws<ArgumentNullException>(() => service.TryGetFileSize(Folder, out _));
         _ = await Assert.ThrowsAsync<ArgumentNullException>(
             () => service.WriteAllBytesAtomicallyAsync(Folder, Array.Empty<byte>(), TestContext.Current.CancellationToken)
         );

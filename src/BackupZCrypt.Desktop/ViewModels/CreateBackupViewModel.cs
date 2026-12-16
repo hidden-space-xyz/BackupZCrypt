@@ -78,8 +78,7 @@ internal sealed partial class CreateBackupViewModel(
     /// </summary>
     /// <remarks>
     /// The View turns this into a colour through a style class. The ViewModel deliberately does not
-    /// resolve a brush itself: that would make it reach into Avalonia's theme resources, and the
-    /// colour would then be fixed at the moment it was resolved rather than following a theme change.
+    /// resolve a brush itself: that would make it reach into Avalonia's theme resources.
     /// </remarks>
     [ObservableProperty]
     public partial PasswordStrength Strength { get; set; } = PasswordStrength.VeryWeak;

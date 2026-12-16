@@ -79,14 +79,13 @@ public class ChunkPipelineBenchmarks
     public void Setup()
     {
         this.keys = ProductionAlgorithms.Keys(this.Algorithm);
-        this.sealer = ChunkCipherSet
-            .For(
-                this.keys,
-                ProductionAlgorithms.Encryption(this.Algorithm),
-                ProductionAlgorithms.Compression,
-                ProductionAlgorithms.ChunkHash
-            )
-            .Sealer;
+        this.sealer = new ChunkSealer(
+            this.keys.ChunkEncryptionKey,
+            ProductionAlgorithms.Encryption(this.Algorithm),
+            ProductionAlgorithms.Compression,
+            this.keys.ChunkHashKey,
+            ProductionAlgorithms.ChunkHash
+        );
 
         var content = this.Scenario is ChunkScenario.TextCompressed ? ChunkContent.Text : ChunkContent.Random;
         this.chunk = content.Generate(ChunkSizes.Average, seed: 8);

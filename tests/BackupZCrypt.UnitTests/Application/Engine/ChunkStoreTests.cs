@@ -196,7 +196,7 @@ public sealed class ChunkStoreTests : IDisposable
     {
         var content = DeterministicData.RandomBytes(300, 8);
         var path = this.fileSystem.AddFile(Path.Join(Source, "a.bin"), content);
-        var failing = ChunkCipherSet.For(this.cipher.Keys, new FailingEncryption(), TestCrypto.Compression, TestCrypto.ChunkHash);
+        var failing = new ChunkSealer(this.cipher.Keys.ChunkEncryptionKey, new FailingEncryption(), TestCrypto.Compression, this.cipher.Keys.ChunkHashKey, TestCrypto.ChunkHash);
         var storedChunks = new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>();
         using var context = this.Context();
 
@@ -207,7 +207,7 @@ public sealed class ChunkStoreTests : IDisposable
         Assert.Empty(storedChunks);
         AssertFull(context.Chunks);
 
-        var entry = await this.ChunkAsync(path, "a.bin", new ChunkTarget(ChunksDir, this.cipher.Cipher, CompressionMode.None, storedChunks), context);
+        var entry = await this.ChunkAsync(path, "a.bin", new ChunkTarget(ChunksDir, this.cipher.Sealer, CompressionMode.None, storedChunks), context);
         await context.Packs.CompleteAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([content], this.OpenAll(entry));
@@ -298,7 +298,7 @@ public sealed class ChunkStoreTests : IDisposable
         ];
         var cache = ChunkStore.BuildStoredChunkCache(files);
 
-        this.store.RemoveUnavailableStoredChunks(cache, files, ChunksDir, this.cipher.Cipher);
+        this.store.RemoveUnavailableStoredChunks(cache, files, ChunksDir, this.cipher.Sealer);
 
         Assert.Equal(
             good.Select(static chunk => chunk.Hash.ToString()).Order(StringComparer.Ordinal),
@@ -653,7 +653,7 @@ public sealed class ChunkStoreTests : IDisposable
     {
         return new ChunkTarget(
             ChunksDir,
-            this.cipher.Cipher,
+            this.cipher.Sealer,
             mode,
             new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>()
         );

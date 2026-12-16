@@ -39,40 +39,6 @@ public sealed class PooledBufferTests
         Assert.Equal([1, 2, 3, 4, 5], buffer.Span.ToArray());
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(4)]
-    [InlineData(10)]
-    internal void ShrinkKeepsTheLeadingBytes(int length)
-    {
-        using var buffer = PooledBuffer.CopyOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-
-        buffer.Shrink(length);
-
-        Assert.Equal(length, buffer.Length);
-        Assert.Equal(Enumerable.Range(0, length).Select(static value => (byte)value), buffer.Span.ToArray());
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(11)]
-    internal void ShrinkRejectsALengthOutsideTheBuffer(int length)
-    {
-        using var buffer = PooledBuffer.Rent(10);
-
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => buffer.Shrink(length));
-        Assert.Equal(10, buffer.Length);
-    }
-
-    [Fact]
-    internal void ShrinkCannotGrowTheBufferBackAfterShrinking()
-    {
-        using var buffer = PooledBuffer.Rent(10);
-        buffer.Shrink(4);
-
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => buffer.Shrink(5));
-    }
-
     [Fact]
     internal void DisposedBufferRefusesEveryAccess()
     {
@@ -81,16 +47,14 @@ public sealed class PooledBufferTests
 
         _ = Assert.Throws<ObjectDisposedException>(() => buffer.Memory);
         _ = Assert.Throws<ObjectDisposedException>(() => buffer.Span.Length);
-        _ = Assert.Throws<ObjectDisposedException>(() => buffer.Shrink(1));
     }
 
     [Fact]
-    internal void DisposeWipesEveryRentedByteEvenAfterShrinking()
+    internal void DisposeWipesEveryRentedByte()
     {
         var buffer = PooledBuffer.Rent(100);
         var array = ArrayOf(buffer);
         buffer.Span.Fill(0xAB);
-        buffer.Shrink(10);
 
         buffer.Dispose();
 

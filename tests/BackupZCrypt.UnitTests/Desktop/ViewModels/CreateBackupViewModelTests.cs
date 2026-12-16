@@ -221,7 +221,7 @@ public sealed class CreateBackupViewModelTests
 
         await page.CopyPasswordCommand.ExecuteAsync(null);
 
-        Assert.Equal([(TestPasswords.Strong, true)], this.harness.Clipboard.Writes);
+        Assert.Equal([TestPasswords.Strong], this.harness.Clipboard.Writes);
     }
 
     [Theory]

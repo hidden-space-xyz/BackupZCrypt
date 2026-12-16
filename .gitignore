@@ -52,8 +52,6 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
-dist/
-
 ScaffoldingReadMe.txt
 
 StyleCopReport.xml
@@ -233,9 +231,6 @@ node_modules/
 *.dsw
 *.dsp
 
-*.ncb
-*.aps
-
 **/*.HTMLClient/GeneratedArtifacts
 **/*.DesktopClient/GeneratedArtifacts
 **/*.DesktopClient/ModelManifest.xml
@@ -305,6 +300,5 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
-example
 
 .claude/settings.local.json

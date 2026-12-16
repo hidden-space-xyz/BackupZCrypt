@@ -35,12 +35,6 @@ internal sealed class BackupRequestValidator(
     private const long FatPackFileLimit = 16_000;
 
     /// <summary>
-    /// The conservative comparison applied to backup paths: case-insensitive on Windows and macOS,
-    /// whose default volumes ignore case, and case-sensitive elsewhere.
-    /// </summary>
-    private static readonly StringComparison PathComparer = PathNormalizationHelper.PathComparer;
-
-    /// <summary>
     /// The source walk done for a request, kept for as long as the request object lives so the
     /// error and warning passes over the same request walk the tree once.
     /// </summary>
@@ -451,17 +445,17 @@ internal sealed class BackupRequestValidator(
             return;
         }
 
-        if (string.Equals(sourcePath, destinationPath, PathComparer))
+        if (string.Equals(sourcePath, destinationPath, PathNormalizationHelper.PathComparer))
         {
             errors.Add(new LocalizableMessage(MessageCode.SourceDestinationSameDirectory));
         }
-        else if (destinationPath.StartsWith(ContainmentPrefixOf(sourcePath), PathComparer))
+        else if (destinationPath.StartsWith(ContainmentPrefixOf(sourcePath), PathNormalizationHelper.PathComparer))
         {
             errors.Add(new LocalizableMessage(MessageCode.DestinationInsideSource));
         }
         else if (
             request is not RestoreBackupRequest
-            && sourcePath.StartsWith(ContainmentPrefixOf(destinationPath), PathComparer)
+            && sourcePath.StartsWith(ContainmentPrefixOf(destinationPath), PathNormalizationHelper.PathComparer)
         )
         {
             errors.Add(new LocalizableMessage(MessageCode.SourceInsideDestination));
@@ -642,7 +636,7 @@ internal sealed class BackupRequestValidator(
             return;
         }
 
-        var existingFiles = await fileOperations.GetFilesAsync(destinationPath, "*", cancellationToken);
+        var existingFiles = await fileOperations.GetFilesAsync(destinationPath, cancellationToken);
 
         if (existingFiles.Length > 0)
         {

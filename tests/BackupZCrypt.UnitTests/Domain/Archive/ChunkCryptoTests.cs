@@ -240,7 +240,7 @@ public sealed class ChunkCryptoTests
     [Fact]
     internal void SealAndOpen_WithAnUndefinedCipher_Throw()
     {
-        using var key = new FakeEncryptionKey((EncryptionAlgorithm)5);
+        using var key = new FakeEncryptionKey();
         var encryption = new FakeEncryptionStrategy((EncryptionAlgorithm)5);
         var hash = new byte[EncryptionConstants.ChunkHashSize];
 

@@ -4,9 +4,9 @@ namespace BackupZCrypt.Infrastructure.FileSystem;
 
 /// <summary>
 /// Queries the local file system for drive/volume information used to validate backup
-/// destinations. Every method swallows any exception other than <see cref="OutOfMemoryException"/>
-/// and returns a sentinel value so callers can treat an unavailable or invalid path as a non-fatal
-/// condition.
+/// destinations. Every query that reads the drive swallows any exception other than
+/// <see cref="OutOfMemoryException"/> and returns a sentinel value so callers can treat an unavailable
+/// or invalid path as a non-fatal condition.
 /// </summary>
 internal sealed class SystemStorageService : ISystemStorageService
 {
@@ -17,14 +17,7 @@ internal sealed class SystemStorageService : ISystemStorageService
     /// <returns>The path root, or <see langword="null"/> if it cannot be determined.</returns>
     public string? GetPathRoot(string fullPath)
     {
-        try
-        {
-            return Path.GetPathRoot(fullPath);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return null;
-        }
+        return Path.GetPathRoot(fullPath);
     }
 
     /// <summary>

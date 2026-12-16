@@ -52,7 +52,9 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
         this.sensitiveTextLifetime = sensitiveTextLifetime;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Copies the supplied text to the system clipboard.
+    /// </summary>
     /// <remarks>
     /// Does nothing when no clipboard can be resolved (with the default constructor, when the application is
     /// not running a classic desktop lifetime or its main window exposes no clipboard); in that case the
@@ -60,7 +62,9 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// The transfer object is disposed only once the clipboard write has completed, by which point the
     /// clipboard holds its own copy of the payload.
     /// </remarks>
-    public async Task SetTextAsync(string text)
+    /// <param name="text">The text to place on the clipboard.</param>
+    /// <returns>A task that completes once the clipboard has been updated.</returns>
+    private async Task SetTextAsync(string text)
     {
         if (this.getClipboard() is { } clipboard)
         {

@@ -1,8 +1,6 @@
 {
   "$schema": "https://xunit.net/schema/current/xunit.runner.schema.json",
   "culture": "invariant",
-  "diagnosticMessages": false,
   "failTestsWithWarnings": true,
-  "longRunningTestSeconds": 10,
-  "methodDisplay": "classAndMethod"
+  "longRunningTestSeconds": 10
 }

@@ -85,45 +85,6 @@ public sealed record class BackupResult
     public IReadOnlyList<LocalizableMessage> Warnings { get; }
 
     /// <summary>
-    /// Gets a value indicating whether any errors were recorded.
-    /// </summary>
-    public bool HasErrors => this.Errors.Count > 0;
-
-    /// <summary>
-    /// Gets a value indicating whether any warnings were recorded.
-    /// </summary>
-    public bool HasWarnings => this.Warnings.Count > 0;
-
-    /// <summary>
-    /// Gets the number of files that failed to process.
-    /// </summary>
-    public int FailedFiles => this.TotalFiles - this.ProcessedFiles;
-
-    /// <summary>
-    /// Gets the fraction of files processed successfully, from 0 to 1; 1 when there were no files.
-    /// </summary>
-    public double SuccessRate =>
-        this.TotalFiles is 0 ? 1.0 : (double)this.ProcessedFiles / this.TotalFiles;
-
-    /// <summary>
-    /// Gets a value indicating whether some, but not all, files were processed successfully.
-    /// </summary>
-    public bool IsPartialSuccess =>
-        this.ProcessedFiles > 0 && this.ProcessedFiles < this.TotalFiles;
-
-    /// <summary>
-    /// Gets the average throughput in bytes per second, or 0 when no time elapsed.
-    /// </summary>
-    public double BytesPerSecond =>
-        this.ElapsedTime.TotalSeconds > 0 ? this.TotalBytes / this.ElapsedTime.TotalSeconds : 0;
-
-    /// <summary>
-    /// Gets the average throughput in files per second, or 0 when no time elapsed.
-    /// </summary>
-    public double FilesPerSecond =>
-        this.ElapsedTime.TotalSeconds > 0 ? this.ProcessedFiles / this.ElapsedTime.TotalSeconds : 0;
-
-    /// <summary>
     /// Guards the constructor arguments, rejecting negative values and a processed file count
     /// that exceeds the total.
     /// </summary>

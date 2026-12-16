@@ -21,7 +21,7 @@ namespace BackupZCrypt.Application.Engine;
 internal sealed class ChunkReader(
     IFileOperationsService fileOperationsService,
     string chunksDirectory,
-    ChunkCipherSet cipher
+    ChunkSealer cipher
 ) : IDisposable
 {
     /// <summary>
@@ -63,8 +63,7 @@ internal sealed class ChunkReader(
     /// pack, or a chunk decompresses beyond the declared size.
     /// </exception>
     /// <exception cref="CryptographicException">
-    /// A recorded hash is malformed, a chunk fails authentication, or a chunk's size or hash does not
-    /// match the manifest.
+    /// A chunk fails authentication, or a chunk's size or hash does not match the manifest.
     /// </exception>
     internal async Task ReadFileAsync(
         ChunkManifestFileEntry fileEntry,
@@ -141,7 +140,7 @@ internal sealed class ChunkReader(
         {
             chunkHash = chunkRef.Hash.ToArray();
 
-            if (!cipher.Sealer.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size, chunkRef.Compressed))
+            if (!cipher.IsPlausibleStoredSize(chunkRef.Length, chunkRef.Size, chunkRef.Compressed))
             {
                 throw new InvalidDataException("Stored chunk size is invalid.");
             }
@@ -150,7 +149,7 @@ internal sealed class ChunkReader(
 
             using var storedChunk = await this.ReadStoredChunkAsync(chunkRef, cancellationToken).ConfigureAwait(false);
 
-            return cipher.Sealer.Open(storedChunk.Span, chunkHash, chunkRef.Size, chunkRef.Compressed);
+            return cipher.Open(storedChunk.Span, chunkHash, chunkRef.Size, chunkRef.Compressed);
         }
         catch (Exception exception)
             when (packPath is not null

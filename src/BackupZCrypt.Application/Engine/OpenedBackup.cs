@@ -14,7 +14,7 @@ internal sealed class OpenedBackup(
     ManifestPreamble preamble,
     ArchiveKeys keys,
     ChunkManifestData manifest,
-    bool ownsKeys = true
+    bool ownsKeys
 ) : IDisposable
 {
     /// <summary>

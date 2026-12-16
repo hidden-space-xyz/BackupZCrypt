@@ -96,7 +96,7 @@ public sealed class ChunkReaderTests : IDisposable
         var fileOperations = Substitute.For<IFileOperationsService>();
         _ = fileOperations.FileExists(PackPath).Returns(true);
         _ = fileOperations.OpenRandomAccess(PackPath).Returns(new TricklingFile(this.packBytes, this.packBytes.Length, 7));
-        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Cipher);
+        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Sealer);
 
         using var plaintext = await reader.OpenChunkAsync(this.refs[1], null, TestContext.Current.CancellationToken);
 
@@ -109,7 +109,7 @@ public sealed class ChunkReaderTests : IDisposable
         var fileOperations = Substitute.For<IFileOperationsService>();
         _ = fileOperations.FileExists(PackPath).Returns(true);
         _ = fileOperations.OpenRandomAccess(PackPath).Returns(new TricklingFile(this.packBytes[..100], this.packBytes.Length, 64));
-        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Cipher);
+        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Sealer);
         List<string> damaged = [];
 
         _ = await Assert.ThrowsAsync<EndOfStreamException>(
@@ -334,7 +334,7 @@ public sealed class ChunkReaderTests : IDisposable
 
     private ChunkReader Reader()
     {
-        return new ChunkReader(this.fileSystem, Chunks, this.cipher.Cipher);
+        return new ChunkReader(this.fileSystem, Chunks, this.cipher.Sealer);
     }
 
     private sealed class TricklingFile(byte[] content, long length, int maximumRead) : IRandomAccessFile

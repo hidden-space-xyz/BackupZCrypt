@@ -23,6 +23,6 @@ internal static class Program
     /// <returns>The configured <see cref="AppBuilder"/>.</returns>
     public static AppBuilder BuildAvaloniaApp()
     {
-        return AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+        return AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
     }
 }

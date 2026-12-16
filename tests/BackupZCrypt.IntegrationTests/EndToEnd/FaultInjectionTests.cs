@@ -99,7 +99,6 @@ public sealed class FaultInjectionTests
             () => Assert.Equal(["FileBackupErrorFormat(b.txt, ReasonFileInUse)"], Messages.Describe(created.Errors)),
             () => Assert.Equal(3, created.TotalFiles),
             () => Assert.Equal(2, created.ProcessedFiles),
-            () => Assert.True(created.IsPartialSuccess),
             () => Assert.Equal(["a.txt", "c.txt"], workspace.RestoreSnapshot().Files.Keys),
             () => Assert.All(workspace.RestoreSnapshot().Files, file => Assert.Equal(workspace.SourceSnapshot().Files[file.Key], file.Value))
         );

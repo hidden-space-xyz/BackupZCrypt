@@ -58,14 +58,10 @@ internal sealed class InterceptingFileOperations(IFileOperationsService inner) :
         return path.StartsWith(Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    public async Task<string[]> GetFilesAsync(
-        string directoryPath,
-        string searchPattern = "*",
-        CancellationToken cancellationToken = default
-    )
+    public async Task<string[]> GetFilesAsync(string directoryPath, CancellationToken cancellationToken = default)
     {
         this.Intercept(nameof(this.GetFilesAsync), directoryPath);
-        return await inner.GetFilesAsync(directoryPath, searchPattern, cancellationToken);
+        return await inner.GetFilesAsync(directoryPath, cancellationToken);
     }
 
     public IReadOnlyList<string> GetDirectoryEntryNames(string directoryPath)

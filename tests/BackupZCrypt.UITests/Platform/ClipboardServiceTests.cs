@@ -7,9 +7,9 @@ using BackupZCrypt.UITests.Headless;
 namespace BackupZCrypt.UITests.Platform;
 
 /// <summary>
-/// Tests the clipboard adapter against the headless platform's clipboard: plain text stays, a copied secret is
-/// cleared once its lifetime has passed, but never when the user has copied something else since, and a cancelled
-/// or superseded clear never runs.
+/// Tests the clipboard adapter against the headless platform's clipboard: a copied secret is cleared once its
+/// lifetime has passed, but never when the user has copied something else since, and a cancelled or superseded
+/// clear never runs.
 /// </summary>
 /// <remarks>
 /// The claims that something does not happen are checked for ten times the secret's lifetime, by which time the
@@ -21,25 +21,6 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
     private static readonly TimeSpan Lifetime = TimeSpan.FromMilliseconds(10);
 
     private static readonly TimeSpan Observation = Lifetime * 10;
-
-    [Fact]
-    internal async Task PlainTextIsPlacedOnTheClipboardAndStaysThere()
-    {
-        await session.RunAsync(async () =>
-        {
-            using var host = TestWindow.Show(new Border(), 200, 200);
-            var clipboard = await EmptyClipboardOfAsync(host.Window);
-            using var service = new ClipboardService(() => clipboard, Lifetime);
-
-            await service.SetTextAsync("C:\\Backups\\Photos");
-
-            await UiWait.HoldsForAsync(
-                async () => await clipboard.TryGetTextAsync() == "C:\\Backups\\Photos",
-                Observation,
-                "the copied path stays on the clipboard"
-            );
-        });
-    }
 
     [Fact]
     internal async Task SecretIsClearedOnceItsLifetimeHasPassed()
@@ -129,7 +110,6 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
             await clipboard.SetTextAsync("untouched");
             using var service = new ClipboardService(() => null, Lifetime);
 
-            await service.SetTextAsync("plain");
             await service.SetSensitiveTextAsync("secret");
 
             await UiWait.HoldsForAsync(
@@ -150,7 +130,7 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
             using var service = new ClipboardService();
 
             Assert.Null(Avalonia.Application.Current?.ApplicationLifetime);
-            await service.SetTextAsync("no main window to copy through");
+            await service.SetSensitiveTextAsync("no main window to copy through");
 
             return await clipboard.TryGetTextAsync();
         });

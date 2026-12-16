@@ -66,7 +66,6 @@ internal sealed class BackupOpener(
                         ManifestKind.Missing or ManifestKind.PathNotFound or ManifestKind.NotADirectory =>
                             missingManifestCode,
                         ManifestKind.Unsupported => MessageCode.ManifestUnsupported,
-                        ManifestKind.Encrypted or ManifestKind.Damaged => MessageCode.ManifestDamaged,
                         _ => MessageCode.ManifestDamaged,
                     }
                 )

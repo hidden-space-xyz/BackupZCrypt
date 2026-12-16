@@ -18,7 +18,7 @@ namespace BackupZCrypt.Application.Engine;
 /// </param>
 internal sealed record class ChunkTarget(
     string ChunksDir,
-    ChunkCipherSet Cipher,
+    ChunkSealer Cipher,
     CompressionMode Compression,
     ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> StoredChunks
 );

@@ -17,11 +17,6 @@ namespace BackupZCrypt.Application.Algorithms;
 public sealed class PooledBuffer : IMemoryOwner<byte>
 {
     /// <summary>
-    /// The number of bytes the buffer was rented with, all of which are wiped on disposal.
-    /// </summary>
-    private readonly int capacity;
-
-    /// <summary>
     /// The rented array, or <see langword="null"/> once the buffer has been disposed of.
     /// </summary>
     private byte[]? array;
@@ -34,14 +29,13 @@ public sealed class PooledBuffer : IMemoryOwner<byte>
     private PooledBuffer(byte[] array, int length)
     {
         this.array = array;
-        this.capacity = length;
         this.Length = length;
     }
 
     /// <summary>
     /// Gets the number of bytes the buffer exposes.
     /// </summary>
-    public int Length { get; private set; }
+    public int Length { get; }
 
     /// <summary>
     /// Gets the bytes the buffer exposes.
@@ -88,25 +82,6 @@ public sealed class PooledBuffer : IMemoryOwner<byte>
     }
 
     /// <summary>
-    /// Shortens the bytes the buffer exposes to its first <paramref name="length"/> bytes, as when
-    /// fewer bytes were written into it than it was rented for. Every byte it was rented with is
-    /// still wiped on disposal.
-    /// </summary>
-    /// <param name="length">The number of bytes the buffer keeps exposing.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="length"/> is negative or longer than the buffer.
-    /// </exception>
-    /// <exception cref="ObjectDisposedException">The buffer has been disposed of.</exception>
-    public void Shrink(int length)
-    {
-        ObjectDisposedException.ThrowIf(this.array is null, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, this.Length);
-
-        this.Length = length;
-    }
-
-    /// <summary>
     /// Zeroes every byte the buffer was rented with and returns the array to the pool. Disposing of
     /// the buffer again does nothing.
     /// </summary>
@@ -119,7 +94,7 @@ public sealed class PooledBuffer : IMemoryOwner<byte>
             return;
         }
 
-        CryptographicOperations.ZeroMemory(rented.AsSpan(0, this.capacity));
+        CryptographicOperations.ZeroMemory(rented.AsSpan(0, this.Length));
         ArrayPool<byte>.Shared.Return(rented);
     }
 }

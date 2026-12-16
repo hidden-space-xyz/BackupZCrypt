@@ -13,16 +13,14 @@ internal sealed class TestCipher : IDisposable
     {
         this.Algorithm = algorithm;
         this.Keys = TestCrypto.CreateKeys(algorithm, seed);
-        this.Cipher = TestCrypto.CreateCipher(this.Keys, algorithm);
+        this.Sealer = TestCrypto.CreateCipher(this.Keys, algorithm);
     }
 
     public EncryptionAlgorithm Algorithm { get; }
 
     public ArchiveKeys Keys { get; }
 
-    public ChunkCipherSet Cipher { get; }
-
-    public ChunkSealer Sealer => this.Cipher.Sealer;
+    public ChunkSealer Sealer { get; }
 
     public int Overhead => ChunkCrypto.GetSealOverhead(this.Algorithm);
 

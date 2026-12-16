@@ -34,8 +34,8 @@ internal static class TestCrypto
         return ArchiveKeys.FromMasterKey(masterKey, Encryption(algorithm), ChunkHash);
     }
 
-    public static ChunkCipherSet CreateCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
+    public static ChunkSealer CreateCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
     {
-        return ChunkCipherSet.For(keys, Encryption(algorithm), Compression, ChunkHash);
+        return new ChunkSealer(keys.ChunkEncryptionKey, Encryption(algorithm), Compression, keys.ChunkHashKey, ChunkHash);
     }
 }

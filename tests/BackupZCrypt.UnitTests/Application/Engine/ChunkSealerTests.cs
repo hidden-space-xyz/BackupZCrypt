@@ -226,12 +226,13 @@ public sealed class ChunkSealerTests
     internal void ACompressorThatWouldExceedTheLargestStoredChunkIsRefused()
     {
         using var keys = TestCrypto.CreateKeys(EncryptionAlgorithm.XChaCha20Poly1305, 1);
-        var sealer = ChunkCipherSet.For(
-            keys,
+        var sealer = new ChunkSealer(
+            keys.ChunkEncryptionKey,
             TestCrypto.Encryption(EncryptionAlgorithm.XChaCha20Poly1305),
             new OversizedCompression(),
+            keys.ChunkHashKey,
             TestCrypto.ChunkHash
-        ).Sealer;
+        );
 
         _ = Assert.Throws<InvalidDataException>(() => sealer.Seal(Compressible, new byte[32], ChunkCompression.Always));
     }

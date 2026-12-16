@@ -26,18 +26,11 @@ concurrency:
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - language: csharp
-            build-mode: manual
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
-        if: matrix.language == 'csharp'
         with:
           dotnet-version: 10.0.x
           cache: true
@@ -47,11 +40,10 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          languages: csharp
+          build-mode: manual
           queries: security-extended,security-and-quality
       - name: Restore and compile application under CodeQL tracing
-        if: matrix.language == 'csharp'
         env:
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
@@ -60,7 +52,7 @@ jobs:
       - name: Analyze code
         uses: github/codeql-action/analyze@v4
         with:
-          category: /language:${{ matrix.language }}
+          category: /language:csharp
           output: ${{ runner.temp }}/codeql-results
           upload: never
       - name: Drop results in build output
@@ -74,10 +66,10 @@ jobs:
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ runner.temp }}/codeql-results
-          category: /language:${{ matrix.language }}
+          category: /language:csharp
       - name: Upload SARIF report
         uses: actions/upload-artifact@v7
         with:
-          name: codeql-sarif-${{ matrix.language }}
+          name: codeql-sarif-csharp
           path: ${{ runner.temp }}/codeql-results/*.sarif
           retention-days: 7

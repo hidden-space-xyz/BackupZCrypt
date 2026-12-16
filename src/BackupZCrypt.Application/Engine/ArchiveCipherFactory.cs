@@ -52,13 +52,16 @@ internal sealed class ArchiveCipherFactory(
     /// </summary>
     /// <param name="keys">The archive's keys, which stay owned by the caller.</param>
     /// <param name="algorithm">The cipher the archive's chunks are encrypted with.</param>
-    /// <returns>The set sharing the caller's chunk encryption and chunk hash keys.</returns>
-    internal ChunkCipherSet CreateChunkCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
+    /// <returns>The sealer sharing the caller's chunk encryption and chunk hash keys.</returns>
+    internal ChunkSealer CreateChunkCipher(ArchiveKeys keys, EncryptionAlgorithm algorithm)
     {
-        return ChunkCipherSet.For(
-            keys,
+        ArgumentNullException.ThrowIfNull(keys);
+
+        return new ChunkSealer(
+            keys.ChunkEncryptionKey,
             encryptionStrategies.Resolve(algorithm),
             compressionStrategy,
+            keys.ChunkHashKey,
             chunkHashStrategy
         );
     }

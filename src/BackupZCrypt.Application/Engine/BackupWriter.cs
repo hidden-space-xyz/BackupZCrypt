@@ -732,7 +732,7 @@ internal sealed class BackupWriter(
     private sealed record class ChunkWorkItem(
         SourceFile File,
         ChunkManifestFileEntry? PreviousEntry,
-        long Size = 0,
+        long Size,
         FileMetadata? Metadata = null
     );
 

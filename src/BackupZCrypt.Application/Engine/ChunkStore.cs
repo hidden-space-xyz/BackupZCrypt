@@ -163,7 +163,7 @@ internal sealed class ChunkStore(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            chunkHash = target.Cipher.Sealer.Hash(chunkData.Span);
+            chunkHash = target.Cipher.Hash(chunkData.Span);
             var hash = ChunkHash.FromBytes(chunkHash);
             var ownedHash = chunkHash;
 
@@ -174,7 +174,7 @@ internal sealed class ChunkStore(
                         ownedHash,
                         hash,
                         compression,
-                        target.Cipher.Sealer,
+                        target.Cipher,
                         context.Packs,
                         cancellationToken
                     ),
@@ -306,7 +306,7 @@ internal sealed class ChunkStore(
         ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks,
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles,
         string chunksDir,
-        ChunkCipherSet cipher
+        ChunkSealer cipher
     )
     {
         HashSet<ChunkHash> inspectedHashes = [];
@@ -489,7 +489,7 @@ internal sealed class ChunkStore(
 
                     try
                     {
-                        resealed.Add((chunk, target.Cipher.Sealer.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
+                        resealed.Add((chunk, target.Cipher.Reseal(packFile.AsSpan(chunk.Offset, chunk.Length), chunkHash)));
                     }
                     finally
                     {
@@ -533,7 +533,7 @@ internal sealed class ChunkStore(
     private bool IsStoredChunkAvailable(
         ChunkManifestChunkRef chunk,
         string chunksDir,
-        ChunkCipherSet cipher,
+        ChunkSealer cipher,
         Dictionary<string, long> packSizes
     )
     {
@@ -544,7 +544,7 @@ internal sealed class ChunkStore(
         }
 
         return packSize >= (long)chunk.Offset + chunk.Length
-            && cipher.Sealer.IsPlausibleStoredSize(chunk.Length, chunk.Size, chunk.Compressed);
+            && cipher.IsPlausibleStoredSize(chunk.Length, chunk.Size, chunk.Compressed);
     }
 
     /// <summary>
@@ -659,7 +659,7 @@ internal sealed class ChunkStore(
             }
 
             var existingFiles = await fileOperationsService
-                .GetFilesAsync(chunksDir, "*", cancellationToken)
+                .GetFilesAsync(chunksDir, cancellationToken)
                 .ConfigureAwait(false);
 
             foreach (var file in existingFiles)

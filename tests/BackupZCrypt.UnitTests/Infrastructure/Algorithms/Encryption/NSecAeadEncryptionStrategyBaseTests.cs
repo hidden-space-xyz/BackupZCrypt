@@ -42,7 +42,7 @@ public sealed class NSecAeadEncryptionStrategyBaseTests
         var ciphertext = new byte[plaintext.Length + EncryptionConstants.GetTagSize(algorithm)];
         strategy.EncryptChunk(plaintext, key, nonce, AssociatedData, ciphertext);
 
-        Assert.Equal(strategy.Id, key.Algorithm);
+        Assert.Equal(strategy.Id, Assert.IsType<NSecEncryptionKey>(key).Algorithm);
         Assert.Equal(algorithm, strategy.Id);
         Assert.Equal(NSecAlgorithm(algorithm).Encrypt(reference, nonce, AssociatedData, plaintext), ciphertext);
     }
@@ -243,7 +243,7 @@ public sealed class NSecAeadEncryptionStrategyBaseTests
             : EncryptionAlgorithm.Aegis256;
         using var key = origin is "other cipher"
             ? Strategy(otherAlgorithm).ExpandKey(MasterKey, "context"u8)
-            : new ForeignKey(algorithm);
+            : new ForeignKey();
         var nonce = Nonce(algorithm, 5);
         var ciphertext = new byte[EncryptionConstants.GetTagSize(algorithm) + 4];
 
@@ -325,10 +325,8 @@ public sealed class NSecAeadEncryptionStrategyBaseTests
         return ciphertext;
     }
 
-    private sealed class ForeignKey(EncryptionAlgorithm algorithm) : IEncryptionKey
+    private sealed class ForeignKey : IEncryptionKey
     {
-        public EncryptionAlgorithm Algorithm { get; } = algorithm;
-
         public void Dispose()
         {
         }

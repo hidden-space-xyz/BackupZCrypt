@@ -150,12 +150,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <ProgressBar Minimum="0"
-                         Maximum="100"
-                         VerticalAlignment="Center"
+            <ProgressBar VerticalAlignment="Center"
                          IsVisible="{Binding IsProgressIndeterminate}"
-                         IsIndeterminate="{Binding IsProgressIndeterminate}"
-                         Value="{Binding ProgressValue, Mode=OneWay}" />
+                         IsIndeterminate="{Binding IsProgressIndeterminate}" />
           </Panel>
 
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2,0,0">

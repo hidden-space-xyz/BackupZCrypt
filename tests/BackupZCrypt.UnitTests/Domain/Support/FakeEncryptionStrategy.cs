@@ -29,7 +29,7 @@ internal sealed class FakeEncryptionStrategy(EncryptionAlgorithm id, int failOnE
             throw this.ExpansionFailure;
         }
 
-        var key = new FakeEncryptionKey(this.Id);
+        var key = new FakeEncryptionKey();
         this.CreatedKeys.Add(key);
         return key;
     }
@@ -60,11 +60,8 @@ internal sealed class FakeEncryptionStrategy(EncryptionAlgorithm id, int failOnE
 /// <summary>
 /// An encryption key that only records whether it was disposed of.
 /// </summary>
-/// <param name="algorithm">The cipher the key claims to belong to.</param>
-internal sealed class FakeEncryptionKey(EncryptionAlgorithm algorithm) : IEncryptionKey
+internal sealed class FakeEncryptionKey : IEncryptionKey
 {
-    public EncryptionAlgorithm Algorithm { get; } = algorithm;
-
     internal bool IsDisposed { get; private set; }
 
     public void Dispose()

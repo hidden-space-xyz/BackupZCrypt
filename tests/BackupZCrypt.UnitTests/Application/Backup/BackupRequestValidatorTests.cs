@@ -482,17 +482,17 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Theory]
-    [InlineData("update", true)]
-    [InlineData("update", false)]
-    internal async Task ATrailingSeparatorStillSpellsTheSameFolder(string operation, bool onDestination)
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task ATrailingSeparatorStillSpellsTheSameFolder(bool onDestination)
     {
         var fixture = new Fixture();
         var withSeparator = Source + Separator;
 
         var errors = await fixture.ErrorsAsync(
             onDestination
-                ? Request(operation, destination: withSeparator)
-                : Request(operation, source: withSeparator, destination: Source)
+                ? Update(destination: withSeparator)
+                : Update(source: withSeparator, destination: Source)
         );
 
         MessageAssert.Codes([MessageCode.SourceDestinationSameDirectory], errors);

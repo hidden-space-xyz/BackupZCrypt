@@ -24,12 +24,4 @@ internal sealed class PropertyChangedRecorder
     /// Gets the names recorded so far.
     /// </summary>
     public IReadOnlyList<string?> Names => [.. this.names];
-
-    /// <summary>
-    /// Forgets the names recorded so far.
-    /// </summary>
-    public void Clear()
-    {
-        this.names.Clear();
-    }
 }

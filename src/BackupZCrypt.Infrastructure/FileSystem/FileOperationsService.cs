@@ -15,21 +15,15 @@ namespace BackupZCrypt.Infrastructure.FileSystem;
 internal sealed class FileOperationsService : IFileOperationsService
 {
     /// <summary>
-    /// Enumerates files recursively under <paramref name="directoryPath"/> that match
-    /// <paramref name="searchPattern"/>, skipping inaccessible entries. Reparse points of
-    /// every kind (symbolic links, junctions, and others) are neither descended into nor returned, so
-    /// traversal cannot cycle, descend outside the source tree, or copy the contents of a file reached
-    /// through a link.
+    /// Enumerates files recursively under <paramref name="directoryPath"/>, skipping inaccessible
+    /// entries. Reparse points of every kind (symbolic links, junctions, and others) are neither
+    /// descended into nor returned, so traversal cannot cycle, descend outside the source tree, or copy
+    /// the contents of a file reached through a link.
     /// </summary>
     /// <param name="directoryPath">The root directory to enumerate.</param>
-    /// <param name="searchPattern">A simple wildcard expression matched against file names; defaults to all files.</param>
     /// <param name="cancellationToken">A token to cancel the enumeration.</param>
-    /// <returns>The full paths of the matching files.</returns>
-    public async Task<string[]> GetFilesAsync(
-        string directoryPath,
-        string searchPattern = "*",
-        CancellationToken cancellationToken = default
-    )
+    /// <returns>The full paths of the files.</returns>
+    public async Task<string[]> GetFilesAsync(string directoryPath, CancellationToken cancellationToken = default)
     {
         return await Task.Run(
             () =>
@@ -45,10 +39,8 @@ internal sealed class FileOperationsService : IFileOperationsService
                     }
                 )
                 {
-                    ShouldIncludePredicate = (ref entry) =>
-                        !entry.IsDirectory
-                        && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint)
-                        && FileSystemName.MatchesSimpleExpression(searchPattern, entry.FileName),
+                    ShouldIncludePredicate = static (ref entry) =>
+                        !entry.IsDirectory && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint),
                     ShouldRecursePredicate = static (ref entry) =>
                         !entry.Attributes.HasFlag(FileAttributes.ReparsePoint),
                 };

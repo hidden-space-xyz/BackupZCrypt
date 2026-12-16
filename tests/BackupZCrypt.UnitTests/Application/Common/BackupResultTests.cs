@@ -24,19 +24,12 @@ public sealed class BackupResultTests
     }
 
     [Theory]
-    [InlineData(0, 0, false, true, 1.0, false)]
-    [InlineData(5, 5, false, true, 1.0, false)]
-    [InlineData(5, 5, true, false, 1.0, false)]
-    [InlineData(3, 4, false, false, 0.75, true)]
-    [InlineData(0, 4, false, false, 0.0, false)]
-    internal void SummarizesTheOutcomeFromItsCounts(
-        int processedFiles,
-        int totalFiles,
-        bool withError,
-        bool isSuccess,
-        double successRate,
-        bool isPartialSuccess
-    )
+    [InlineData(0, 0, false, true)]
+    [InlineData(5, 5, false, true)]
+    [InlineData(5, 5, true, false)]
+    [InlineData(3, 4, false, false)]
+    [InlineData(0, 4, false, false)]
+    internal void SummarizesTheOutcomeFromItsCounts(int processedFiles, int totalFiles, bool withError, bool isSuccess)
     {
         var result = new BackupResult(
             TimeSpan.FromSeconds(1),
@@ -47,28 +40,6 @@ public sealed class BackupResultTests
         );
 
         Assert.Equal(isSuccess, result.IsSuccess);
-        Assert.Equal(withError, result.HasErrors);
-        Assert.Equal(totalFiles - processedFiles, result.FailedFiles);
-        Assert.Equal(successRate, result.SuccessRate);
-        Assert.Equal(isPartialSuccess, result.IsPartialSuccess);
-    }
-
-    [Fact]
-    internal void ThroughputIsBytesAndFilesPerElapsedSecond()
-    {
-        var result = new BackupResult(TimeSpan.FromSeconds(4), 1000, 8, 10);
-
-        Assert.Equal(250.0, result.BytesPerSecond);
-        Assert.Equal(2.0, result.FilesPerSecond);
-    }
-
-    [Fact]
-    internal void ThroughputIsZeroWhenNoTimeElapsed()
-    {
-        var result = new BackupResult(TimeSpan.Zero, 1000, 8, 10);
-
-        Assert.Equal(0.0, result.BytesPerSecond);
-        Assert.Equal(0.0, result.FilesPerSecond);
     }
 
     [Fact]
@@ -83,7 +54,6 @@ public sealed class BackupResultTests
 
         MessageAssert.Codes([MessageCode.AllFilesFailed], result.Errors);
         MessageAssert.Codes([MessageCode.FatFileSystemWarning], result.Warnings);
-        Assert.True(result.HasWarnings);
     }
 
     [Fact]
@@ -93,8 +63,6 @@ public sealed class BackupResultTests
 
         Assert.Empty(result.Errors);
         Assert.Empty(result.Warnings);
-        Assert.False(result.HasErrors);
-        Assert.False(result.HasWarnings);
         Assert.Null(result.Update);
     }
 

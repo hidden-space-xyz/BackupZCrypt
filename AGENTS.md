@@ -28,7 +28,7 @@ Dependency rules, each pinned by an ArchUnitNET rule in `BackupZCrypt.Architectu
 
 The screenshots the README shows live in `docs/screenshots`; refresh them there when the interface changes.
 
-Treat `dist`, `bin`, and `obj` as generated output.
+Treat `bin` and `obj` as generated output.
 
 ## Build, Test, and Development Commands
 

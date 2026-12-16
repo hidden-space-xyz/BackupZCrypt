@@ -146,19 +146,10 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         return this.log.Count(entry => entry.Operation == operation);
     }
 
-    public Task<string[]> GetFilesAsync(
-        string directoryPath,
-        string searchPattern = "*",
-        CancellationToken cancellationToken = default
-    )
+    public Task<string[]> GetFilesAsync(string directoryPath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var normalized = this.Record(FileOperation.ListFiles, directoryPath);
-
-        if (searchPattern is not "*")
-        {
-            throw new NotSupportedException("Only the * pattern is supported.");
-        }
 
         lock (this.gate)
         {

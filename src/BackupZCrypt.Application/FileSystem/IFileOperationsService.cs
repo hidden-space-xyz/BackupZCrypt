@@ -10,19 +10,14 @@ namespace BackupZCrypt.Application.FileSystem;
 public interface IFileOperationsService
 {
     /// <summary>
-    /// Recursively enumerates files under a directory that match a search pattern, skipping
-    /// inaccessible entries and excluding all reparse points (symbolic links or junctions), so
-    /// enumeration cannot cycle, escape the source tree, or copy a linked file target.
+    /// Recursively enumerates the files under a directory, skipping inaccessible entries and excluding
+    /// all reparse points (symbolic links or junctions), so enumeration cannot cycle, escape the source
+    /// tree, or copy a linked file target.
     /// </summary>
     /// <param name="directoryPath">The root directory to search.</param>
-    /// <param name="searchPattern">The wildcard expression matched against file names; defaults to all files.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The full paths of the matching files.</returns>
-    public Task<string[]> GetFilesAsync(
-        string directoryPath,
-        string searchPattern = "*",
-        CancellationToken cancellationToken = default
-    );
+    /// <returns>The full paths of the files.</returns>
+    public Task<string[]> GetFilesAsync(string directoryPath, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Lists the names of the files and folders directly inside a directory.

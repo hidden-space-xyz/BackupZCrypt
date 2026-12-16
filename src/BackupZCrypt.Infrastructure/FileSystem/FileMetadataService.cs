@@ -76,14 +76,10 @@ internal sealed class FileMetadataService : IFileMetadataService
     /// Writes the recorded hidden and read-only flags to a file's attributes, touching them only when
     /// a recorded flag differs from what the file already carries.
     /// </summary>
-    /// <remarks>
-    /// The attributes are portable, so this is exposed to the test assembly and verified on every
-    /// platform even though only Windows records them; Unix honours only the read-only flag.
-    /// </remarks>
     /// <param name="filePath">The path of the restored file.</param>
     /// <param name="isReadOnly">Whether the file should be read-only, or <see langword="null"/> to keep it.</param>
     /// <param name="isHidden">Whether the file should be hidden, or <see langword="null"/> to keep it.</param>
-    internal static void ApplyRecordedFlags(string filePath, bool? isReadOnly, bool? isHidden)
+    private static void ApplyRecordedFlags(string filePath, bool? isReadOnly, bool? isHidden)
     {
         var attributes = File.GetAttributes(filePath);
         var updated = WithRecordedFlags(attributes, isReadOnly, isHidden);
@@ -102,7 +98,7 @@ internal sealed class FileMetadataService : IFileMetadataService
     /// <param name="isReadOnly">Whether the file should be read-only, or <see langword="null"/> to keep it.</param>
     /// <param name="isHidden">Whether the file should be hidden, or <see langword="null"/> to keep it.</param>
     /// <returns>The attributes to apply.</returns>
-    internal static FileAttributes WithRecordedFlags(FileAttributes attributes, bool? isReadOnly, bool? isHidden)
+    private static FileAttributes WithRecordedFlags(FileAttributes attributes, bool? isReadOnly, bool? isHidden)
     {
         var updated = attributes;
 
