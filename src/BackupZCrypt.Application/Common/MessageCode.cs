@@ -130,8 +130,8 @@ public enum MessageCode
 
     /// <summary>
     /// A single file could not be backed up, because of a file-level I/O or access error or a name a
-    /// manifest cannot record; the run continues with the remaining files. Formatted with the
-    /// relative file path and the reason.
+    /// manifest cannot record, or an empty folder could not, because of its name; the run continues with
+    /// the remaining files. Formatted with the relative path and the reason.
     /// </summary>
     FileBackupErrorFormat = 27,
 
@@ -358,13 +358,13 @@ public enum MessageCode
     ManifestRequiredForVerify = 91,
 
     /// <summary>
-    /// Reason detail: the file name cannot be recorded portably in a manifest.
+    /// Reason detail: the name of the file or folder cannot be recorded portably in a manifest.
     /// </summary>
     ReasonNameNotSupported = 92,
 
     /// <summary>
-    /// Files whose names cannot be recorded in a manifest will be skipped; formatted with the count
-    /// and a sample of their paths.
+    /// Files and empty folders whose names cannot be recorded in a manifest will be skipped; formatted
+    /// with the count and a sample of their paths.
     /// </summary>
     SourceUnsupportedNamesFormat = 93,
 

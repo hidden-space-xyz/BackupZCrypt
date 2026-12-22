@@ -736,7 +736,7 @@
     <value>su nombre no se puede guardar en una copia</value>
   </data>
   <data name="SourceUnsupportedNamesFormat" xml:space="preserve">
-    <value>Archivos que se omitirán porque su nombre no se puede guardar en una copia ({0:N0}): {1}</value>
+    <value>Archivos y carpetas vacías que se omitirán porque su nombre no se puede guardar en una copia ({0:N0}): {1}</value>
   </data>
   <data name="DestinationAccessDenied" xml:space="preserve">
     <value>No se puede escribir en la carpeta de destino. Comprueba sus permisos.</value>

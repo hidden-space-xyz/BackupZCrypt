@@ -786,6 +786,27 @@ public sealed class BackupRequestValidatorTests
         );
     }
 
+    [Fact]
+    internal async Task EmptyFoldersAManifestCannotRecordAreReportedWithTheFiles()
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddDirectory(Path.Join(Source, "folder\ud800"));
+        _ = fixture.FileSystem.AddFile(Path.Join(Source, "zfile\ud800.txt"), [1]);
+
+        var warnings = await fixture.WarningsAsync(Create());
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.SourceUnsupportedNamesFormat,
+                    2,
+                    PathSample.Of(["zfile\ud800.txt", "folder\ud800"])
+                ),
+            ],
+            warnings
+        );
+    }
+
     [Theory]
     [InlineData(1199, true)]
     [InlineData(1200, false)]

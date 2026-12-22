@@ -513,13 +513,15 @@ internal sealed class BackupRequestValidator(
             );
         }
 
-        if (snapshot.UnsupportedNames.Count > 0)
+        List<string> unsupportedNames = [.. snapshot.UnsupportedNames, .. snapshot.UnsupportedDirectories];
+
+        if (unsupportedNames.Count > 0)
         {
             warnings.Add(
                 new LocalizableMessage(
                     MessageCode.SourceUnsupportedNamesFormat,
-                    snapshot.UnsupportedNames.Count,
-                    PathSample.Of(snapshot.UnsupportedNames)
+                    unsupportedNames.Count,
+                    PathSample.Of(unsupportedNames)
                 )
             );
         }

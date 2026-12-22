@@ -42,6 +42,7 @@ internal static class SourceScanner
         }
 
         List<LocalizableMessage> errors = [];
+        List<string> leftOut = [.. scan.InaccessibleDirectories.Select(static d => d.Path)];
 
         List<string> inaccessibleDirectories = [];
         foreach (var directory in scan.InaccessibleDirectories.OrderBy(static d => d.Path, StringComparer.Ordinal))
@@ -71,16 +72,36 @@ internal static class SourceScanner
             else
             {
                 unsupportedNames.Add(display);
+                leftOut.Add(file.FullPath);
+            }
+        }
+
+        HashSet<string> emptyDirectories = new(StringComparer.Ordinal);
+        List<string> unsupportedDirectories = [];
+
+        foreach (var directory in scan.EmptyDirectories)
+        {
+            if (TryGetManifestPath(sourcePath, directory, out var manifestPath))
+            {
+                _ = emptyDirectories.Add(manifestPath);
+            }
+            else
+            {
+                unsupportedDirectories.Add(DisplayPath(sourcePath, directory));
+                leftOut.Add(directory);
             }
         }
 
         unsupportedNames.Sort(StringComparer.Ordinal);
+        unsupportedDirectories.Sort(StringComparer.Ordinal);
         errors.AddRange(
-            unsupportedNames.Select(static name => new LocalizableMessage(
-                MessageCode.FileBackupErrorFormat,
-                name,
-                new LocalizableMessage(MessageCode.ReasonNameNotSupported)
-            ))
+            unsupportedNames
+                .Concat(unsupportedDirectories)
+                .Select(static name => new LocalizableMessage(
+                    MessageCode.FileBackupErrorFormat,
+                    name,
+                    new LocalizableMessage(MessageCode.ReasonNameNotSupported)
+                ))
         );
 
         candidates.Sort(
@@ -117,17 +138,6 @@ internal static class SourceScanner
             files.Add(candidate);
         }
 
-        List<string> emptyDirectories =
-        [
-            .. scan
-                .EmptyDirectories.Select(directory =>
-                    TryGetManifestPath(sourcePath, directory, out var manifestPath) ? manifestPath : null
-                )
-                .OfType<string>()
-                .Order(StringComparer.Ordinal)
-                .Distinct(StringComparer.Ordinal),
-        ];
-
         List<string> skippedLinks =
         [
             .. scan
@@ -137,11 +147,18 @@ internal static class SourceScanner
 
         return new SourceSnapshot(
             files,
-            emptyDirectories,
+            [.. emptyDirectories.Order(StringComparer.Ordinal)],
             inaccessibleDirectories,
             skippedLinks,
             collisions,
             unsupportedNames,
+            unsupportedDirectories,
+            [
+                .. leftOut
+                    .Select(path => FindRecordableParent(sourcePath, path))
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal),
+            ],
             errors
         );
     }
@@ -172,6 +189,32 @@ internal static class SourceScanner
             manifestPath = string.Empty;
             return false;
         }
+    }
+
+    /// <summary>
+    /// Finds the nearest folder above an entry that a manifest can record.
+    /// </summary>
+    /// <param name="sourcePath">The source folder.</param>
+    /// <param name="fullPath">The entry below the source folder.</param>
+    /// <returns>
+    /// The folder's canonical manifest path, or <see langword="null"/> when there is none below the source
+    /// folder.
+    /// </returns>
+    private static string? FindRecordableParent(string sourcePath, string fullPath)
+    {
+        var directory = Path.GetDirectoryName(fullPath);
+
+        while (directory is not null && directory.Length > sourcePath.Length)
+        {
+            if (TryGetManifestPath(sourcePath, directory, out var manifestPath))
+            {
+                return manifestPath;
+            }
+
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -228,6 +271,11 @@ internal sealed record class NameCollision(string SkippedPath, string KeptPath);
 /// <param name="SkippedLinks">The relative paths of the links that were not followed.</param>
 /// <param name="Collisions">The files left out because of a name collision.</param>
 /// <param name="UnsupportedNames">The relative paths of the files whose names cannot be recorded.</param>
+/// <param name="UnsupportedDirectories">The relative paths of the empty folders whose names cannot be recorded.</param>
+/// <param name="IncompleteDirectories">
+/// The canonical paths of the folders the walk left something out of, which have to be recreated even
+/// when nothing in them is backed up.
+/// </param>
 /// <param name="Errors">The per-folder and per-file problems found while walking, ready to report.</param>
 internal sealed record class SourceSnapshot(
     IReadOnlyList<SourceFile> Files,
@@ -236,6 +284,8 @@ internal sealed record class SourceSnapshot(
     IReadOnlyList<string> SkippedLinks,
     IReadOnlyList<NameCollision> Collisions,
     IReadOnlyList<string> UnsupportedNames,
+    IReadOnlyList<string> UnsupportedDirectories,
+    IReadOnlyList<string> IncompleteDirectories,
     IReadOnlyList<LocalizableMessage> Errors
 )
 {

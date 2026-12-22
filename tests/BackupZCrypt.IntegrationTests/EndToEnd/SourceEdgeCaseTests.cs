@@ -71,6 +71,54 @@ public sealed class SourceEdgeCaseTests
     }
 
     [Fact]
+    internal async Task FolderHoldingOnlyAnUnreadableFolderIsStillRestored()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 157));
+        _ = workspace.CreateSourceDirectory(Path.Join("holder", "locked"));
+        using var denial = DirectoryAccess.DenyListingOrSkip(workspace.SourceFile(Path.Join("holder", "locked")));
+
+        var created = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(
+                [$"InaccessibleFolderFormat({Path.Join("holder", "locked")}, ReasonAccessDenied)"],
+                Messages.Describe(created.Errors)
+            ),
+            () => Assert.True(Directory.Exists(Path.Join(workspace.RestorePath, "holder"))),
+            () => Assert.Empty(Directory.GetFileSystemEntries(Path.Join(workspace.RestorePath, "holder")))
+        );
+    }
+
+    [Fact]
+    internal async Task EmptyFolderWhoseNameIsNotValidUnicodeIsReportedAndTheFolderAboveItIsRestored()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows file systems keep a name that is not valid Unicode.");
+
+        using BackupWorkspace workspace = new();
+        var invalidName = Path.Join("holder", "bad\uD800name");
+        _ = workspace.WriteSource("good.txt", DeterministicData.CompressibleBytes(1_000, 158));
+        var invalidFolder = workspace.CreateSourceDirectory(invalidName);
+        Assert.SkipUnless(
+            Directory.GetDirectories(workspace.SourceFile("holder")).Contains(invalidFolder, StringComparer.Ordinal),
+            "This file system did not keep the name as written."
+        );
+
+        var pending = (await workspace.CreateAsync()).PendingWarnings();
+        var created = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal([$"SourceUnsupportedNamesFormat(1, [{invalidName}])"], pending),
+            () => Assert.Equal([$"FileBackupErrorFormat({invalidName}, ReasonNameNotSupported)"], Messages.Describe(created.Errors)),
+            () => Assert.Equal(1, created.TotalFiles),
+            () => Assert.Equal(1, created.ProcessedFiles),
+            () => Assert.Empty(Directory.GetFileSystemEntries(Path.Join(workspace.RestorePath, "holder")))
+        );
+    }
+
+    [Fact]
     internal async Task NameThatIsNotValidUnicodeIsSkippedAndReportedWhileTheRestIsBackedUp()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows file systems keep a name that is not valid Unicode.");

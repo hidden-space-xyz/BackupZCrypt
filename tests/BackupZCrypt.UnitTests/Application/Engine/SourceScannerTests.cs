@@ -91,6 +91,7 @@ public sealed class SourceScannerTests
         var snapshot = await ScanAsync(fileSystem);
 
         Assert.Equal(["a/inner", "café", "z-empty"], snapshot.EmptyDirectories);
+        Assert.Empty(snapshot.IncompleteDirectories);
     }
 
     [Fact]
@@ -165,7 +166,9 @@ public sealed class SourceScannerTests
 
         Assert.NotNull(snapshot);
         Assert.Equal([".", Path.Join("..", "outside.txt")], snapshot.UnsupportedNames);
+        Assert.Equal([Path.Join("..", "elsewhere")], snapshot.UnsupportedDirectories);
         Assert.Empty(snapshot.EmptyDirectories);
+        Assert.Empty(snapshot.IncompleteDirectories);
         MessageAssert.Equal(
             [
                 MessageAssert.Message(
@@ -177,6 +180,11 @@ public sealed class SourceScannerTests
                 MessageAssert.Message(
                     MessageCode.FileBackupErrorFormat,
                     Path.Join("..", "outside.txt"),
+                    MessageAssert.Message(MessageCode.ReasonNameNotSupported)
+                ),
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    Path.Join("..", "elsewhere"),
                     MessageAssert.Message(MessageCode.ReasonNameNotSupported)
                 ),
                 MessageAssert.Message(MessageCode.NameCollisionFormat, "café", "cafe\u0301"),
@@ -210,6 +218,47 @@ public sealed class SourceScannerTests
 
         Assert.Equal(["ok.txt"], snapshot.Files.Select(static file => file.RelativePath));
         Assert.Equal(["bad\ud800.txt"], snapshot.UnsupportedNames);
+    }
+
+    [Fact]
+    internal async Task AnEmptyFolderWhoseNameIsNotValidUnicodeIsReportedApartFromTheFiles()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Source, "ok.txt"), [1]);
+        _ = fileSystem.AddDirectory(Path.Join(Source, "bad\ud800"));
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Empty(snapshot.EmptyDirectories);
+        Assert.Empty(snapshot.UnsupportedNames);
+        Assert.Equal(["bad\ud800"], snapshot.UnsupportedDirectories);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    "bad\ud800",
+                    MessageAssert.Message(MessageCode.ReasonNameNotSupported)
+                ),
+            ],
+            snapshot.Errors
+        );
+    }
+
+    [Fact]
+    internal async Task TheNearestRecordableFolderAboveEveryEntryLeftOutIsListed()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Path.Join(Source, "locked")));
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Path.Join(Source, "holder", "locked-a")));
+        fileSystem.MarkInaccessible(fileSystem.AddDirectory(Path.Join(Source, "holder", "locked-b")));
+        _ = fileSystem.AddFile(Path.Join(Source, "files", "bad\ud800.txt"), [1]);
+        _ = fileSystem.AddDirectory(Path.Join(Source, "folders", "bad\ud800"));
+        _ = fileSystem.AddFile(Path.Join(Source, "deep", "er", "bad\ud800", "file.txt"), [1]);
+
+        var snapshot = await ScanAsync(fileSystem);
+
+        Assert.Equal(["deep/er", "files", "folders", "holder"], snapshot.IncompleteDirectories.Order(StringComparer.Ordinal));
+        Assert.Empty(snapshot.EmptyDirectories);
     }
 
     [Fact]
@@ -295,6 +344,6 @@ public sealed class SourceScannerTests
 
     private static SourceSnapshot Snapshot(IReadOnlyList<SourceFile>? files = null, IReadOnlyList<string>? inaccessible = null)
     {
-        return new SourceSnapshot(files ?? [], [], inaccessible ?? [], [], [], [], []);
+        return new SourceSnapshot(files ?? [], [], inaccessible ?? [], [], [], [], [], [], []);
     }
 }

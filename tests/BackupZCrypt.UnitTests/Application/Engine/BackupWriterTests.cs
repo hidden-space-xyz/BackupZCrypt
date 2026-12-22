@@ -415,7 +415,7 @@ public sealed class BackupWriterTests
     [Fact]
     internal void TheFoldersOfAnUpdatedManifestAreTheEmptyOnesFoundPlusThoseHiddenByUnreadableFolders()
     {
-        var snapshot = new SourceSnapshot([], ["new-empty", "now-full"], ["locked"], [], [], [], []);
+        var snapshot = new SourceSnapshot([], ["new-empty", "now-full"], ["locked"], [], [], [], [], [], []);
         ChunkManifestFileEntry[] entries =
         [
             new("now-full/deep/file.txt", [], InMemoryFileSystem.DefaultWriteTime),
@@ -427,19 +427,55 @@ public sealed class BackupWriterTests
         var directories = BackupWriter.MergeDirectories(
             snapshot,
             ["gone", "locked/empty", "locked/kept", "locked/kept/inner"],
-            entries
+            entries,
+            []
         );
 
         Assert.Equal(["locked/empty", "locked/kept/inner", "new-empty"], directories);
     }
 
     [Fact]
+    internal void FoldersSomethingWasLeftOutOfAreRecordedUnlessAnotherRecordedPathRecreatesThem()
+    {
+        var snapshot = new SourceSnapshot([], ["with-empty/empty"], [], [], [], [], [], ["alone", "with-empty", "with-file"], []);
+
+        var directories = BackupWriter.MergeDirectories(
+            snapshot,
+            null,
+            [new("with-file/file.txt", [], InMemoryFileSystem.DefaultWriteTime)],
+            ["failed/deep/file.txt", "with-file/failed.txt", "root.txt"]
+        );
+
+        Assert.Equal(["alone", "failed/deep", "with-empty/empty"], directories);
+    }
+
+    [Fact]
+    internal async Task AFolderWhoseContentsWereAllLeftOutIsRecordedByACreateAndAnUpdate()
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("kept/file.txt", [1]);
+        engine.FileSystem.MarkInaccessible(engine.FileSystem.AddDirectory(EngineHarness.SourceFile("kept/locked")));
+        engine.FileSystem.MarkInaccessible(engine.FileSystem.AddDirectory(EngineHarness.SourceFile("holder/locked")));
+        var failing = engine.AddSourceFile("failing/file.txt", [2]);
+        engine.FileSystem.Fault = (operation, path) =>
+            operation is FileOperation.OpenRead && path == failing ? new UnauthorizedAccessException() : null;
+
+        Assert.True((await engine.CreateAsync()).IsSuccess);
+        var created = await engine.ReadManifestAsync();
+        Assert.True((await engine.UpdateAsync()).IsSuccess);
+        var updated = await engine.ReadManifestAsync();
+
+        Assert.Equal(["failing", "holder"], created.Directories);
+        Assert.Equal(["failing", "holder"], updated.Directories);
+    }
+
+    [Fact]
     internal void AnUpdateWithoutEmptyFoldersRecordsNone()
     {
-        var snapshot = new SourceSnapshot([], [], [], [], [], [], []);
+        var snapshot = new SourceSnapshot([], [], [], [], [], [], [], [], []);
 
-        Assert.Empty(BackupWriter.MergeDirectories(snapshot, null, []));
-        Assert.Empty(BackupWriter.MergeDirectories(snapshot, ["previously-empty"], []));
+        Assert.Empty(BackupWriter.MergeDirectories(snapshot, null, [], []));
+        Assert.Empty(BackupWriter.MergeDirectories(snapshot, ["previously-empty"], [], []));
     }
 
     private static async Task<EngineHarness> CreatedAsync(params (string Path, byte[] Content)[] files)

@@ -209,6 +209,6 @@ public sealed class OperationScopeTests
 
     private static SourceSnapshot EmptySnapshot()
     {
-        return new SourceSnapshot([], [], [], [], [], [], []);
+        return new SourceSnapshot([], [], [], [], [], [], [], [], []);
     }
 }

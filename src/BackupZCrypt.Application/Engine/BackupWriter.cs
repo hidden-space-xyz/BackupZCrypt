@@ -142,7 +142,7 @@ internal sealed class BackupWriter(
                 algorithms,
                 masterSalt,
                 [.. run.Entries.OrderBy(static f => f.OriginalPath, StringComparer.Ordinal)],
-                snapshot.EmptyDirectories
+                MergeDirectories(snapshot, null, run.Entries, FailedPaths(run))
             );
 
             ManifestEntries.Validate(manifestData.Files);
@@ -390,7 +390,7 @@ internal sealed class BackupWriter(
                 ),
                 existingManifest.MasterSalt,
                 entries,
-                MergeDirectories(snapshot, existingManifest.Directories, entries)
+                MergeDirectories(snapshot, existingManifest.Directories, entries, FailedPaths(run))
             );
             ManifestEntries.Validate(newManifest.Files);
 
@@ -531,25 +531,30 @@ internal sealed class BackupWriter(
     }
 
     /// <summary>
-    /// Builds the folder list of an updated manifest: the empty folders found in the source, plus the
-    /// recorded ones below a folder that could not be read, minus any that now hold a file.
+    /// Builds the folder list of a manifest: the empty folders found in the source and the ones something
+    /// was left out of, plus, in an update, the recorded ones below a folder that could not be read, minus
+    /// any that restoring a file or another folder of the list creates anyway.
     /// </summary>
     /// <remarks>
-    /// A folder holds a file when it is one of the folders above that file, so the folders above
-    /// every entry are gathered once and each candidate is looked up among them, which keeps the merge
+    /// Restoring a file or folder creates every folder above it, so the folders above every entry and
+    /// candidate are gathered once and each candidate is looked up among them, which keeps the merge
     /// linear in the number of entries however many empty folders the source has.
     /// </remarks>
     /// <param name="snapshot">The walked source.</param>
     /// <param name="previousDirectories">The folders the previous manifest recorded, if any.</param>
     /// <param name="entries">The file entries of the new manifest.</param>
+    /// <param name="failedPaths">The canonical paths of the files that could not be backed up.</param>
     /// <returns>The folders to record.</returns>
     internal static List<string> MergeDirectories(
         SourceSnapshot snapshot,
         IReadOnlyList<string>? previousDirectories,
-        IReadOnlyList<ChunkManifestFileEntry> entries
+        IReadOnlyList<ChunkManifestFileEntry> entries,
+        IEnumerable<string> failedPaths
     )
     {
         HashSet<string> directories = new(snapshot.EmptyDirectories, StringComparer.Ordinal);
+        directories.UnionWith(snapshot.IncompleteDirectories);
+        directories.UnionWith(FoldersAbove(failedPaths));
         directories.UnionWith((previousDirectories ?? []).Where(snapshot.IsInsideInaccessibleDirectory));
 
         if (directories.Count is 0)
@@ -557,29 +562,37 @@ internal sealed class BackupWriter(
             return [];
         }
 
-        var occupied = FoldersHoldingFiles(entries);
-        _ = directories.RemoveWhere(occupied.Contains);
+        var created = FoldersAbove(entries.Select(static entry => entry.OriginalPath).Concat(directories));
+        _ = directories.RemoveWhere(created.Contains);
 
         return [.. directories.Order(StringComparer.Ordinal)];
     }
 
     /// <summary>
-    /// Gathers every folder that holds at least one of the given entries, at any depth.
+    /// Lists the files a run could not back up.
+    /// </summary>
+    /// <param name="run">The outcome of the run.</param>
+    /// <returns>The canonical paths of the files.</returns>
+    private static IEnumerable<string> FailedPaths(ChunkRunOutcome run)
+    {
+        return run.FailedItems.Select(static item => item.File.RelativePath);
+    }
+
+    /// <summary>
+    /// Gathers every folder that holds at least one of the given files and folders, at any depth.
     /// </summary>
     /// <remarks>
-    /// The folders of an entry are added from the deepest up, and the walk up stops at the first
+    /// The folders of a path are added from the deepest up, and the walk up stops at the first
     /// folder already gathered, because every folder above it was gathered with it.
     /// </remarks>
-    /// <param name="entries">The file entries, whose paths use <c>/</c> as the separator.</param>
-    /// <returns>The folders holding a file.</returns>
-    private static HashSet<string> FoldersHoldingFiles(IReadOnlyList<ChunkManifestFileEntry> entries)
+    /// <param name="paths">The canonical paths, which use <c>/</c> as the separator.</param>
+    /// <returns>The folders above the paths.</returns>
+    private static HashSet<string> FoldersAbove(IEnumerable<string> paths)
     {
         HashSet<string> folders = new(StringComparer.Ordinal);
 
-        foreach (var entry in entries)
+        foreach (var path in paths)
         {
-            var path = entry.OriginalPath;
-
             for (var end = path.LastIndexOf('/'); end > 0; end = path.LastIndexOf('/', end - 1))
             {
                 if (!folders.Add(path[..end]))

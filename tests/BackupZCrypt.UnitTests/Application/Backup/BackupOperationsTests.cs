@@ -557,7 +557,7 @@ public sealed class BackupOperationsTests
     internal async Task EveryStepOfACallSharesOneScopeHoldingTheValidatedWalk()
     {
         var fixture = new Fixture();
-        var snapshot = new SourceSnapshot([], [], [], [], [], [], []);
+        var snapshot = new SourceSnapshot([], [], [], [], [], [], [], [], []);
         var scan = Substitute.For<IDirectoryScanService>();
         SourceSnapshot? seenByRun = null;
         var request = Create();

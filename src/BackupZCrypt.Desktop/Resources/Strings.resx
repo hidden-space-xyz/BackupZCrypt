@@ -736,7 +736,7 @@
     <value>its name cannot be stored in a backup</value>
   </data>
   <data name="SourceUnsupportedNamesFormat" xml:space="preserve">
-    <value>Files that will be skipped because their name cannot be stored in a backup ({0:N0}): {1}</value>
+    <value>Files and empty folders that will be skipped because their name cannot be stored in a backup ({0:N0}): {1}</value>
   </data>
   <data name="DestinationAccessDenied" xml:space="preserve">
     <value>The destination folder cannot be written to. Check its permissions.</value>
