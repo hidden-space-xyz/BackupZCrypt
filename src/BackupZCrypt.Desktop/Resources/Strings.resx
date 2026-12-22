@@ -376,7 +376,7 @@
     <value>Maximize</value>
   </data>
   <data name="WindowRestore" xml:space="preserve">
-    <value>Restore window size</value>
+    <value>Restore</value>
   </data>
   <data name="WindowClose" xml:space="preserve">
     <value>Close</value>
