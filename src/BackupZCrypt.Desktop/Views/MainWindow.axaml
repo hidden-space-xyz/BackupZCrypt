@@ -94,7 +94,8 @@
                   AutomationProperties.Name="{x:Static res:Strings.WindowMinimize}">
             <Path Data="M0,5 H10" />
           </Button>
-          <Button Classes="chrome"
+          <Button x:Name="MaximizeButton"
+                  Classes="chrome"
                   Click="OnMaximizeRestore"
                   ToolTip.Tip="{x:Static res:Strings.WindowMaximize}"
                   AutomationProperties.AutomationId="MaximizeWindowButton"

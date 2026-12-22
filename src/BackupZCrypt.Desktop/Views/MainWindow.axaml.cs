@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+
+using BackupZCrypt.Desktop.Resources;
 
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -83,8 +86,8 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Reacts to window-state changes, padding the content in when maximized and swapping the
-    /// maximize/restore title-bar glyphs.
+    /// Reacts to window-state changes, padding the content in when maximized and swapping the glyph,
+    /// tooltip, and accessible name of the maximize/restore title-bar button.
     /// </summary>
     /// <param name="change">The property change notification.</param>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -107,6 +110,13 @@ internal sealed partial class MainWindow : Window
             if (this.FindControl<Path>("RestoreGlyph") is { } restoreGlyph)
             {
                 restoreGlyph.IsVisible = maximized;
+            }
+
+            if (this.FindControl<Button>("MaximizeButton") is { } maximizeButton)
+            {
+                var action = maximized ? Strings.WindowRestore : Strings.WindowMaximize;
+                ToolTip.SetTip(maximizeButton, action);
+                AutomationProperties.SetName(maximizeButton, action);
             }
         }
     }

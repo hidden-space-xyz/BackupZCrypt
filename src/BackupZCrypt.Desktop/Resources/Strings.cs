@@ -581,6 +581,11 @@ internal static class Strings
     public static string WindowMaximize => Get();
 
     /// <summary>
+    /// Gets the tooltip the maximize-window button shows while the window is maximized.
+    /// </summary>
+    public static string WindowRestore => Get();
+
+    /// <summary>
     /// Gets the close-window tooltip.
     /// </summary>
     public static string WindowClose => Get();

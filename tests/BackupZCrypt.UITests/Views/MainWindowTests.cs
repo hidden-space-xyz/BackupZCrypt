@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -129,6 +130,24 @@ public sealed class MainWindowTests(HeadlessSession session)
             Assert.Equal(WindowState.Normal, shell.Window.WindowState);
             Assert.Equal((true, false), shell.Glyphs);
             Assert.Equal(default, shell.Window.Padding);
+        });
+    }
+
+    [Fact]
+    internal async Task MaximizeButtonIsNamedAfterWhatItDoesNext()
+    {
+        await session.RunAsync(() =>
+        {
+            using var shell = new Shell();
+            var maximize = shell.Window.ByAutomationId<Button>("MaximizeWindowButton");
+
+            Assert.Equal((Strings.WindowMaximize, Strings.WindowMaximize), (ToolTip.GetTip(maximize), AutomationProperties.GetName(maximize)));
+
+            maximize.MouseClick();
+            Assert.Equal((Strings.WindowRestore, Strings.WindowRestore), (ToolTip.GetTip(maximize), AutomationProperties.GetName(maximize)));
+
+            maximize.MouseClick();
+            Assert.Equal((Strings.WindowMaximize, Strings.WindowMaximize), (ToolTip.GetTip(maximize), AutomationProperties.GetName(maximize)));
         });
     }
 
