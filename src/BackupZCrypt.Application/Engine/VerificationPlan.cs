@@ -70,6 +70,7 @@ internal sealed class VerificationPlan
         this.failedFiles = new int[chunksOfFile.Length];
         this.failures = new Exception?[chunks.Count];
         this.TotalBytes = chunks.Sum(static chunk => (long)chunk.Size);
+        this.EmptyFileCount = chunksOfFile.Count(static fileChunks => fileChunks.Length is 0);
     }
 
     /// <summary>
@@ -90,7 +91,7 @@ internal sealed class VerificationPlan
     /// <summary>
     /// Gets the number of files that list no chunk at all, which are intact without reading anything.
     /// </summary>
-    internal int EmptyFileCount => this.chunksOfFile.Count(static fileChunks => fileChunks.Length is 0);
+    internal int EmptyFileCount { get; }
 
     /// <summary>
     /// Builds the plan for the files of a validated manifest, in which every reference to a chunk
