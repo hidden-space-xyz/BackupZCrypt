@@ -614,7 +614,7 @@
     </Setter>
     <Setter Property="Template">
       <ControlTemplate TargetType="ListBox">
-        <ItemsPresenter Name="PART_ItemsPresenter"
+        <ItemsPresenter x:Name="PART_ItemsPresenter"
                         ItemsPanel="{TemplateBinding ItemsPanel}"
                         Margin="{TemplateBinding Padding}" />
       </ControlTemplate>

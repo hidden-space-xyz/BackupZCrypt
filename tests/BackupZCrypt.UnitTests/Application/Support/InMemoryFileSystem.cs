@@ -496,6 +496,11 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
             .ToList();
     }
 
+    /// <summary>
+    /// A file held in memory, with its content and metadata.
+    /// </summary>
+    /// <param name="content">The content of the file.</param>
+    /// <param name="lastWriteTimeUtc">The time the file was last written, in UTC.</param>
     private sealed class FileNode(byte[] content, DateTime lastWriteTimeUtc)
     {
         public byte[] Content { get; set; } = content;

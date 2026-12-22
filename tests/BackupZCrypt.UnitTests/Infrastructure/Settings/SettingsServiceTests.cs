@@ -165,7 +165,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task GetOrCreateAsync_OfAFileAnEditorSavedAsUtf16_ReturnsTheDefaultsAndLeavesTheFileAsItWas()
     {
-        this.StoreFile(BackupCreationPath, Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("""{ "CompressionMode": "Full" }""")).ToArray());
+        this.StoreFile(BackupCreationPath, [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("""{ "CompressionMode": "Full" }""")]);
 
         var settings = await this.service.GetOrCreateAsync<BackupCreationSettings>(TestContext.Current.CancellationToken);
 
@@ -309,10 +309,7 @@ public sealed class SettingsServiceTests
         where T : class, ISettings<T>
     {
         Assert.NotNull(json);
-        return JsonSerializer.Deserialize<T>(
-            json,
-            EnumsByNameOnly
-        );
+        return JsonSerializer.Deserialize<T>(json, EnumsByNameOnly);
     }
 
     private void StoreFile(string path, byte[] content)

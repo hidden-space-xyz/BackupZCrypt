@@ -22,7 +22,7 @@ public sealed class BackupWriterTests
         _ = engine.AddSourceFile("b/two.txt", DeterministicData.CompressibleBytes(3000, 1));
         _ = engine.AddSourceFile("a.bin", DeterministicData.RandomBytes(100, 2));
         _ = engine.AddSourceFile("café.txt", [1]);
-        _ = engine.AddSourceFile("café.txt", [2]);
+        _ = engine.AddSourceFile("cafe\u0301.txt", [2]);
         _ = engine.FileSystem.AddDirectory(EngineHarness.SourceFile("empty/inner"));
         engine.FileSystem.MarkReparsePoint(engine.AddSourceFile("link", [3]));
         engine.FileSystem.SetAttributes(EngineHarness.SourceFile("a.bin"), isReadOnly: true, isHidden: true, unixMode: null);

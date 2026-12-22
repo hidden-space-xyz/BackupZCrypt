@@ -89,11 +89,11 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
-                         AutomationProperties.AutomationId="UpdatePassword"
-                         AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
-                         Text="{Binding Password}"
-                         PasswordChar="●"
-                         PlaceholderText="{x:Static res:Strings.BackupPasswordHint}">
+                                          AutomationProperties.AutomationId="UpdatePassword"
+                                          AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
+                                          Text="{Binding Password}"
+                                          PasswordChar="●"
+                                          PlaceholderText="{x:Static res:Strings.BackupPasswordHint}">
                   <TextBox.InnerRightContent>
                     <StackPanel Classes="fieldActions">
                       <ToggleButton Classes="ghost"

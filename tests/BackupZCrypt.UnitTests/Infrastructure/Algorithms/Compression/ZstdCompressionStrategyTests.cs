@@ -122,7 +122,7 @@ public sealed class ZstdCompressionStrategyTests
     [Fact]
     internal void CompressAndDecompress_FromManyThreadsAtOnce_KeepEveryResultIntact()
     {
-        var inputs = Enumerable.Range(0, 64).Select(static i => DeterministicData.CompressibleBytes(8 * 1024 + i, i)).ToArray();
+        var inputs = Enumerable.Range(0, 64).Select(static i => DeterministicData.CompressibleBytes((8 * 1024) + i, i)).ToArray();
         var outputs = new byte[inputs.Length][];
 
         Parallel.For(

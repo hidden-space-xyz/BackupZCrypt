@@ -40,8 +40,7 @@ internal sealed partial class SettingsViewModel : ViewModelBase
     private BackupCreationSettings savedDefaults = BackupCreationSettings.DefaultValue;
 
     /// <summary>
-    /// The language code as last persisted, used to tell whether the page holds unsaved changes and
-    /// whether the user changed the language and therefore needs to restart.
+    /// The language code as last persisted, used to tell whether the page holds unsaved changes.
     /// </summary>
     private string? savedLanguageCode;
 
@@ -120,7 +119,7 @@ internal sealed partial class SettingsViewModel : ViewModelBase
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsViewModel"/> class, building the selectable
-    /// algorithm and language option lists from the algorithm catalog.
+    /// algorithm option lists from the algorithm catalog, and the language option list.
     /// </summary>
     /// <param name="settingsStore">The store the algorithm defaults and the language preference are loaded and saved through.</param>
     /// <param name="algorithmCatalog">The catalog of algorithms a new archive can be written with.</param>

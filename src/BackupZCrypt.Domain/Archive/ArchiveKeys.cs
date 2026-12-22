@@ -86,6 +86,7 @@ public sealed class ArchiveKeys : IDisposable
     /// <see cref="KeyDerivationPolicy"/> does not accept <paramref name="parameters"/> for the
     /// function, or the cipher is not a defined one.
     /// </exception>
+    /// <exception cref="CryptographicException">Key derivation fails.</exception>
     public static ArchiveKeys Derive(
         string password,
         byte[] masterSalt,

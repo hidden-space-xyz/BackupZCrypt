@@ -14,9 +14,9 @@ namespace BackupZCrypt.Application.Engine;
 /// <param name="restorer">The part that restores and verifies archives.</param>
 /// <param name="previewer">The part that previews updates and restores.</param>
 /// <param name="scope">
-/// The scope every operation shares the walk of the source and the derived keys through, or
-/// <see langword="null"/> for an engine whose operations each walk the source and derive the keys
-/// themselves.
+/// The scope every operation but a verification shares the walk of the source and the derived keys
+/// through, or <see langword="null"/> for an engine whose operations each walk the source and derive
+/// the keys themselves.
 /// </param>
 internal sealed class ChunkedBackupService(
     BackupWriter writer,

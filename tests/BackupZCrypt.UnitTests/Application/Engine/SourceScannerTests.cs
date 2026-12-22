@@ -63,16 +63,16 @@ public sealed class SourceScannerTests
     {
         var fileSystem = new InMemoryFileSystem();
         var composed = fileSystem.AddFile(Path.Join(Source, "café.txt"), [1]);
-        var decomposed = fileSystem.AddFile(Path.Join(Source, "café.txt"), [2]);
+        var decomposed = fileSystem.AddFile(Path.Join(Source, "cafe\u0301.txt"), [2]);
 
         var snapshot = await ScanAsync(fileSystem);
 
         var kept = Assert.Single(snapshot.Files);
         Assert.Equal(decomposed, kept.FullPath);
         Assert.Equal("café.txt", kept.RelativePath);
-        Assert.Equal([new NameCollision("café.txt", "café.txt")], snapshot.Collisions);
+        Assert.Equal([new NameCollision("café.txt", "cafe\u0301.txt")], snapshot.Collisions);
         MessageAssert.Equal(
-            [MessageAssert.Message(MessageCode.NameCollisionFormat, "café.txt", "café.txt")],
+            [MessageAssert.Message(MessageCode.NameCollisionFormat, "café.txt", "cafe\u0301.txt")],
             snapshot.Errors
         );
         Assert.NotEqual(composed, kept.FullPath);
@@ -85,7 +85,7 @@ public sealed class SourceScannerTests
         _ = fileSystem.AddDirectory(Path.Join(Source, "z-empty"));
         _ = fileSystem.AddDirectory(Path.Join(Source, "a", "inner"));
         _ = fileSystem.AddDirectory(Path.Join(Source, "café"));
-        _ = fileSystem.AddDirectory(Path.Join(Source, "café"));
+        _ = fileSystem.AddDirectory(Path.Join(Source, "cafe\u0301"));
         _ = fileSystem.AddFile(Path.Join(Source, "a", "file.txt"), [1]);
 
         var snapshot = await ScanAsync(fileSystem);
@@ -153,7 +153,7 @@ public sealed class SourceScannerTests
                     new ScannedFile(Path.Join(TestPaths.Root, "outside.txt"), 1, Time),
                     new ScannedFile(Source, 1, Time),
                     new ScannedFile(Path.Join(Source, "café"), 1, Time),
-                    new ScannedFile(Path.Join(Source, "café"), 1, Time),
+                    new ScannedFile(Path.Join(Source, "cafe\u0301"), 1, Time),
                 ],
                 [Path.Join(TestPaths.Root, "elsewhere")],
                 [new InaccessibleDirectory(Path.Join(Source, "locked"), new IOException("bad sector"))],
@@ -179,7 +179,7 @@ public sealed class SourceScannerTests
                     Path.Join("..", "outside.txt"),
                     MessageAssert.Message(MessageCode.ReasonNameNotSupported)
                 ),
-                MessageAssert.Message(MessageCode.NameCollisionFormat, "café", "café"),
+                MessageAssert.Message(MessageCode.NameCollisionFormat, "café", "cafe\u0301"),
             ],
             snapshot.Errors
         );

@@ -18,6 +18,7 @@ internal sealed class ThroughputAttribute : Attribute
     /// always process the same number of bytes.
     /// </summary>
     /// <param name="bytesPerOperation">The bytes one invocation processes.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytesPerOperation"/> is not positive.</exception>
     public ThroughputAttribute(long bytesPerOperation)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytesPerOperation);
@@ -30,6 +31,7 @@ internal sealed class ThroughputAttribute : Attribute
     /// bytes per invocation are the value of one of their parameters.
     /// </summary>
     /// <param name="parameterName">The name of the integer parameter that holds the bytes one invocation processes.</param>
+    /// <exception cref="ArgumentException"><paramref name="parameterName"/> is <see langword="null"/> or whitespace.</exception>
     public ThroughputAttribute(string parameterName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);

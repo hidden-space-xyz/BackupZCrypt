@@ -44,7 +44,8 @@ internal static class OnDiskFormatFixtures
     /// <summary>
     /// The source tree every fixture was created from: a nested folder, two files with identical
     /// content so deduplication is pinned, a repetitive log that compresses, and a photo whose extension
-    /// keeps it uncompressed in automatic mode, so that fixture holds both kinds of chunk.
+    /// keeps it uncompressed in automatic mode, so the fixtures written in that mode hold both kinds of
+    /// chunk.
     /// </summary>
     internal static readonly (string RelativePath, string Content)[] SourceTree =
     [

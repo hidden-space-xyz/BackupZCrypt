@@ -20,7 +20,7 @@ public interface ISettingsService
     /// </summary>
     /// <typeparam name="T">The settings type to load.</typeparam>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The loaded settings, or freshly created defaults.</returns>
+    /// <returns>The loaded settings, or the defaults.</returns>
     public Task<T> GetOrCreateAsync<T>(CancellationToken cancellationToken = default)
         where T : class, ISettings<T>;
 

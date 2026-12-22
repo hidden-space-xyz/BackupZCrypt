@@ -76,12 +76,12 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
-                         AutomationProperties.AutomationId="CreatePassword"
-                         AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
-                         Text="{Binding Password}"
-                         PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
-                         RevealPassword="{Binding RevealPassword}"
-                         PlaceholderText="{x:Static res:Strings.PasswordHint}">
+                                          AutomationProperties.AutomationId="CreatePassword"
+                                          AutomationProperties.Name="{x:Static res:Strings.PasswordLabel}"
+                                          Text="{Binding Password}"
+                                          PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
+                                          RevealPassword="{Binding RevealPassword}"
+                                          PlaceholderText="{x:Static res:Strings.PasswordHint}">
                   <TextBox.InnerRightContent>
                     <StackPanel Classes="fieldActions">
                       <ToggleButton Classes="ghost"
@@ -92,17 +92,17 @@
                         <PathIcon Data="{x:Static assets:Icons.Eye}" />
                       </ToggleButton>
                       <Button Classes="ghost"
-                              Command="{Binding GeneratePasswordCommand}"
                               ToolTip.Tip="{x:Static res:Strings.GenerateButton}"
                               AutomationProperties.AutomationId="CreateGeneratePassword"
-                              AutomationProperties.Name="{x:Static res:Strings.GenerateButton}">
+                              AutomationProperties.Name="{x:Static res:Strings.GenerateButton}"
+                              Command="{Binding GeneratePasswordCommand}">
                         <PathIcon Data="{x:Static assets:Icons.Sparkle}" />
                       </Button>
                       <Button Classes="ghost"
-                              Command="{Binding CopyPasswordCommand}"
                               ToolTip.Tip="{x:Static res:Strings.CopyPasswordTooltip}"
                               AutomationProperties.AutomationId="CreateCopyPassword"
-                              AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}">
+                              AutomationProperties.Name="{x:Static res:Strings.CopyPasswordTooltip}"
+                              Command="{Binding CopyPasswordCommand}">
                         <PathIcon Data="{x:Static assets:Icons.Clipboard}" />
                       </Button>
                     </StackPanel>
@@ -134,13 +134,13 @@
               <StackPanel Classes="field">
                 <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmPasswordLabel}" />
                 <controls:PasswordTextBox Classes="field"
-                         AutomationProperties.AutomationId="CreateConfirmPassword"
-                         AutomationProperties.Name="{x:Static res:Strings.ConfirmPasswordLabel}"
-                         Classes.mismatch="{Binding ShowPasswordMismatch}"
-                         Text="{Binding ConfirmPassword}"
-                         PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
-                         RevealPassword="{Binding RevealPassword}"
-                         PlaceholderText="{x:Static res:Strings.ConfirmPasswordHint}" />
+                                          AutomationProperties.AutomationId="CreateConfirmPassword"
+                                          AutomationProperties.Name="{x:Static res:Strings.ConfirmPasswordLabel}"
+                                          Classes.mismatch="{Binding ShowPasswordMismatch}"
+                                          Text="{Binding ConfirmPassword}"
+                                          PasswordChar="{Binding RevealPassword, Converter={x:Static conv:PasswordConverters.RevealToPasswordChar}}"
+                                          RevealPassword="{Binding RevealPassword}"
+                                          PlaceholderText="{x:Static res:Strings.ConfirmPasswordHint}" />
                 <TextBlock Classes="caption reveal"
                            Foreground="{StaticResource DangerBrush}"
                            IsVisible="{Binding ShowPasswordMismatch}"

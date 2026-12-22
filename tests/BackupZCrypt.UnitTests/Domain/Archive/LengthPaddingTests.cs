@@ -21,9 +21,9 @@ public sealed class LengthPaddingTests
     [InlineData(257, 272)]
     [InlineData(1000, 1024)]
     [InlineData(1025, 1088)]
-    [InlineData(16 * 1024 * 1024 - 1, 16 * 1024 * 1024)]
+    [InlineData((16 * 1024 * 1024) - 1, 16 * 1024 * 1024)]
     [InlineData(16 * 1024 * 1024, 16 * 1024 * 1024)]
-    [InlineData(16 * 1024 * 1024 + 1, (16 * 1024 * 1024) + (512 * 1024))]
+    [InlineData((16 * 1024 * 1024) + 1, (16 * 1024 * 1024) + (512 * 1024))]
     [InlineData(2_113_929_216, 2_113_929_216)]
     internal void GetPaddedLength_RoundsUpToTheNextLengthWithOnlyTheTopBitsFree(int length, int expected)
     {
@@ -70,7 +70,7 @@ public sealed class LengthPaddingTests
     [InlineData(8 * 1024 * 1024)]
     [InlineData((8 * 1024 * 1024) + 1)]
     [InlineData((12 * 1024 * 1024) + 12_345)]
-    [InlineData(16 * 1024 * 1024 - 3)]
+    [InlineData((16 * 1024 * 1024) - 3)]
     internal void GetPaddedLength_OfAPackOfAtLeastEightMebibytes_CostsAtMostAboutThreePercentWithoutPassingTheMaximumPackSize(
         int length
     )

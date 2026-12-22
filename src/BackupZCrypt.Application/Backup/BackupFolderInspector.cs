@@ -31,25 +31,33 @@ internal static class BackupFolderInspector
         {
             var fullPath = Path.Join(directoryPath, name);
 
-            if (string.Equals(name, BackupConstants.ManifestFileName, StringComparison.OrdinalIgnoreCase)
-                && fileOperationsService.FileExists(fullPath))
+            if (
+                string.Equals(name, BackupConstants.ManifestFileName, StringComparison.OrdinalIgnoreCase)
+                && fileOperationsService.FileExists(fullPath)
+            )
             {
                 containsManifest = true;
                 continue;
             }
 
-            if (string.Equals(name, BackupConstants.ChunksDirectoryName, StringComparison.OrdinalIgnoreCase)
+            if (
+                string.Equals(name, BackupConstants.ChunksDirectoryName, StringComparison.OrdinalIgnoreCase)
                 && fileOperationsService.DirectoryExists(fullPath)
                 && !fileOperationsService.IsReparsePoint(fullPath)
-                && ContainsOnlyPackFiles(fileOperationsService, fullPath))
+                && ContainsOnlyPackFiles(fileOperationsService, fullPath)
+            )
             {
                 continue;
             }
 
-            if ((string.Equals(name, BackupConstants.LockFileName, StringComparison.OrdinalIgnoreCase)
-                    || BackupLayout.IsTemporaryFileName(name))
+            if (
+                (
+                    string.Equals(name, BackupConstants.LockFileName, StringComparison.OrdinalIgnoreCase)
+                    || BackupLayout.IsTemporaryFileName(name)
+                )
                 && fileOperationsService.FileExists(fullPath)
-                && !fileOperationsService.IsReparsePoint(fullPath))
+                && !fileOperationsService.IsReparsePoint(fullPath)
+            )
             {
                 continue;
             }

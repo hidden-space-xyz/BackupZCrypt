@@ -284,8 +284,8 @@ public enum MessageCode
     UpdateSourceMismatchFormat = 76,
 
     /// <summary>
-    /// A file could not be restored because its name is not valid on this system; formatted with the
-    /// relative path.
+    /// A file or folder could not be restored because its name is not valid on this system; formatted
+    /// with the relative path.
     /// </summary>
     RestoreNameNotSupportedFormat = 77,
 
@@ -296,14 +296,14 @@ public enum MessageCode
     RestoreNameConflictFormat = 78,
 
     /// <summary>
-    /// A file was not restored because its target lies inside the backup folder being read;
+    /// A file or folder was not restored because its target lies inside the backup folder being read;
     /// formatted with the relative path.
     /// </summary>
     RestoreTargetInsideBackupFormat = 79,
 
     /// <summary>
-    /// Verification set damaged chunk files aside so the next update regenerates them; formatted with
-    /// the number of chunk files.
+    /// Verification set the packs holding damaged chunks aside so the next update regenerates them;
+    /// formatted with the number of damaged chunks.
     /// </summary>
     DamagedChunksSetAsideFormat = 80,
 
@@ -343,7 +343,7 @@ public enum MessageCode
     ReasonDataCorrupted = 87,
 
     /// <summary>
-    /// Reason detail: a chunk file the manifest references is missing.
+    /// Reason detail: the pack holding a chunk the manifest references is missing.
     /// </summary>
     ReasonChunkMissing = 88,
 

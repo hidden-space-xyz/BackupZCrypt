@@ -206,7 +206,7 @@ public sealed class MainWindowTests(HeadlessSession session)
         {
             using var shell = new Shell();
             using var files = new TemporaryDirectory();
-            _ = files.WriteText(System.IO.Path.Join("source", "notes.txt"), "kept safe");
+            _ = files.WriteText(Path.Join("source", "notes.txt"), "kept safe");
             var create = shell.Window.Descendants<CreateBackupView>().Single();
             create.ByAutomationId<TextBox>("CreateSourcePath").TypeText(files.Combine("source"));
             create.ByAutomationId<TextBox>("CreateDestinationPath").TypeText(files.CreateDirectory("archive"));
@@ -241,6 +241,9 @@ public sealed class MainWindowTests(HeadlessSession session)
         ];
     }
 
+    /// <summary>
+    /// The main window shown over the real shell view model, with the parts of it the tests act on and read.
+    /// </summary>
     private sealed class Shell : IDisposable
     {
         private readonly TestWindow host;

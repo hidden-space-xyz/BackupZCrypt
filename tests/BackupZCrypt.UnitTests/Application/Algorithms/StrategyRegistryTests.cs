@@ -27,7 +27,7 @@ public sealed class StrategyRegistryTests
             [Strategy(EncryptionAlgorithm.Aegis256)]
         );
 
-        var list = Assert.IsAssignableFrom<IList<EncryptionAlgorithm>>(registry.Ids);
+        var list = Assert.IsType<IList<EncryptionAlgorithm>>(registry.Ids, exactMatch: false);
 
         _ = Assert.Throws<NotSupportedException>(() => list[0] = EncryptionAlgorithm.XChaCha20Poly1305);
         Assert.Equal([EncryptionAlgorithm.Aegis256], registry.Ids);

@@ -23,9 +23,9 @@ namespace BackupZCrypt.Application.Engine;
 /// and written straight from its buffer, so no pack is ever copied or allocated again. A failed pack
 /// write holds chunks of many files, so it is reported as an <see cref="InvalidOperationException"/>,
 /// which the engine treats as fatal for the run rather than as a failure of whichever file came next,
-/// and every later call reports it again. Pack writes are never cancelled half-way: cancellation is
-/// observed between packs, and <see cref="SettleAsync"/> lets a run that stops wait for the write in
-/// flight before it deletes what it wrote.
+/// and every later call that closes a pack or completes the run reports it again. Pack writes are
+/// never cancelled half-way: cancellation is observed between packs, and <see cref="SettleAsync"/>
+/// lets a run that stops wait for the write in flight before it deletes what it wrote.
 /// </para>
 /// </remarks>
 /// <param name="fileOperationsService">The service pack files are written with.</param>
@@ -48,8 +48,8 @@ internal sealed class PackWriter(IFileOperationsService fileOperationsService, s
     private byte[]? buffer;
 
     /// <summary>
-    /// The buffer of the pack written last, which the next pack fills once that write has finished;
-    /// allocated when the second pack opens.
+    /// The buffer of the pack written last, which the next pack fills once that write has finished, or
+    /// <see langword="null"/> until the first pack is closed.
     /// </summary>
     private byte[]? spareBuffer;
 

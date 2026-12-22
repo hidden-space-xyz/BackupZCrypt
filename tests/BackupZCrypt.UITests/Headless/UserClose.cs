@@ -14,7 +14,7 @@ internal static class UserClose
 {
     public static bool IsRefused(Window window, WindowCloseReason reason = WindowCloseReason.WindowClosing)
     {
-        var platformWindow = Assert.IsAssignableFrom<IWindowImpl>(window.PlatformImpl);
+        var platformWindow = Assert.IsType<IWindowImpl>(window.PlatformImpl, exactMatch: false);
         var closing = typeof(IWindowImpl).GetProperty("Closing")?.GetValue(platformWindow);
         var callback = Assert.IsType<Func<WindowCloseReason, bool>>(closing);
 

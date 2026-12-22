@@ -109,7 +109,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
             var strong = MeterReading(meter, page.ViewModel.Strength);
 
             Assert.True(meter.IsEffectivelyShown());
-            Assert.True(strong.Lit > weak.Lit, $"The strong password lights {strong.Lit} segments, the weak one {weak.Lit}.");
+            Assert.True(strong > weak, $"The strong password lights {strong} segments, the weak one {weak}.");
         });
     }
 
@@ -359,7 +359,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
         return border.Classes.Contains("meterSegment");
     }
 
-    private static (int Lit, string Band) MeterReading(Grid meter, PasswordStrength strength)
+    private static int MeterReading(Grid meter, PasswordStrength strength)
     {
         string[] bands = ["strength-danger", "strength-warning", "strength-good", "strength-strong"];
         var expectedBand = strength switch
@@ -373,6 +373,6 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
 
         Assert.Equal([expectedBand], bands.Where(meter.Classes.Contains));
         Assert.Equal([.. Enumerable.Range(1, 5).Select(level => level <= (int)strength + 1)], lit);
-        return (lit.Count(isLit => isLit), expectedBand);
+        return lit.Count(isLit => isLit);
     }
 }

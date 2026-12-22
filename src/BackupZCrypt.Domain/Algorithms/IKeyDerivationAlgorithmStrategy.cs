@@ -11,7 +11,7 @@ public interface IKeyDerivationAlgorithmStrategy : IAlgorithmStrategy<KeyDerivat
     /// </summary>
     /// <param name="password">The user-supplied password.</param>
     /// <param name="salt">The salt that makes the derivation unique.</param>
-    /// <param name="parameters">The memory, iteration, and parallelism costs of the derivation.</param>
+    /// <param name="parameters">The memory and iteration costs of the derivation.</param>
     /// <param name="key">
     /// The buffer that receives the derived key, exactly as long as the key to derive. It is zeroed
     /// if derivation fails.

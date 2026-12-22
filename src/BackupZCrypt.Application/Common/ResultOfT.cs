@@ -21,7 +21,7 @@ public class Result<T> : Result
     protected Result([AllowNull] T value, bool isSuccess, IReadOnlyList<LocalizableMessage> errors)
         : base(isSuccess, errors)
     {
-        Value = value;
+        this.Value = value;
     }
 
     /// <summary>

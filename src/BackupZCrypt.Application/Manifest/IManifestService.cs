@@ -36,7 +36,10 @@ internal interface IManifestService
     /// </summary>
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The parsed preamble, or <see langword="null"/> if the manifest is missing or malformed.</returns>
+    /// <returns>
+    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, unreadable, malformed,
+    /// or not supported by this version.
+    /// </returns>
     public Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
         string sourceRoot,
         CancellationToken cancellationToken

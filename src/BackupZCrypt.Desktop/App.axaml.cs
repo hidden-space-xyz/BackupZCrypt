@@ -111,7 +111,8 @@ internal sealed class App : Avalonia.Application
     /// </summary>
     /// <param name="services">The provider used to resolve the settings store.</param>
     /// <returns>
-    /// The preferred culture, or <see langword="null"/> when no preference is stored or it cannot be read.
+    /// The preferred culture, or <see langword="null"/> when no preference is stored, it cannot be read, or it
+    /// names no valid culture.
     /// </returns>
     private static CultureInfo? TryResolvePreferredCulture(ServiceProvider services)
     {

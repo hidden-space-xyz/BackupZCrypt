@@ -41,7 +41,7 @@
             <Image Source="{StaticResource AppLogoImage}"
                    Width="30" Height="30"
                    VerticalAlignment="Center" />
-            <StackPanel Spacing="0" VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center">
               <TextBlock FontSize="15"
                          FontWeight="SemiBold"
                          LetterSpacing="-0.1"

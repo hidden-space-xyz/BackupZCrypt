@@ -751,7 +751,7 @@ public sealed class BackupRequestValidatorTests
         fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddFile(Path.Join(Source, "link-b"), [1]));
         fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddDirectory(Path.Join(Source, "link-a")));
         fixture.FileSystem.MarkInaccessible(fixture.FileSystem.AddDirectory(Path.Join(Source, "locked")));
-        _ = fixture.FileSystem.AddFile(Path.Join(Source, "café.txt"), [1]);
+        _ = fixture.FileSystem.AddFile(Path.Join(Source, "cafe\u0301.txt"), [1]);
         _ = fixture.FileSystem.AddFile(Path.Join(Source, "café.txt"), [2]);
 
         var warnings = await fixture.WarningsAsync(Request(operation));
@@ -1053,6 +1053,10 @@ public sealed class BackupRequestValidatorTests
         return scan;
     }
 
+    /// <summary>
+    /// The validator under test over an in-memory file system and substituted collaborators, set up so that a
+    /// request has no errors or warnings unless a test says otherwise.
+    /// </summary>
     private sealed class Fixture
     {
         public Fixture(bool withSourceFile = true, IDirectoryScanService? scan = null)
@@ -1064,11 +1068,6 @@ public sealed class BackupRequestValidatorTests
             else
             {
                 _ = this.FileSystem.AddDirectory(TestPaths.Root);
-            }
-
-            if (scan is not null)
-            {
-                _ = this.FileSystem.AddDirectory(Source);
             }
 
             _ = this.Storage.GetPathRoot(Arg.Any<string>()).Returns(TestPaths.SystemRoot);

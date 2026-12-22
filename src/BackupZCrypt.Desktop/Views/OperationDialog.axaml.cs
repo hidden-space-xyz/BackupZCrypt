@@ -288,11 +288,6 @@ internal sealed partial class OperationDialog : UserControl
     /// <returns>A task that completes once the overlay has faded out.</returns>
     private async Task CloseAsync()
     {
-        if (closing)
-        {
-            return;
-        }
-
         closing = true;
         Classes.Add("closing");
 

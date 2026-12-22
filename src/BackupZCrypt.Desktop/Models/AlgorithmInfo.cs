@@ -9,7 +9,7 @@ namespace BackupZCrypt.Desktop.Models;
 internal sealed record class AlgorithmInfo(string Name, string Summary, string Description)
 {
     /// <summary>
-    /// Returns the display name, which is also what screen readers announce for the option.
+    /// Returns the display name.
     /// </summary>
     /// <returns>The display name.</returns>
     public override string ToString()

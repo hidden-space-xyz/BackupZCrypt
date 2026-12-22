@@ -484,9 +484,9 @@ internal sealed class BackupWriter(
         foreach (var file in snapshot.Files)
         {
             _ = seen.Add(file.RelativePath);
-            existingFileIndex.TryGetValue(file.RelativePath, out var existing);
+            _ = existingFileIndex.TryGetValue(file.RelativePath, out var existing);
 
-            FileMetadata? metadata = null;
+            FileMetadata? metadata;
             try
             {
                 metadata = fileMetadataService.GetFileMetadata(file.FullPath);
@@ -558,7 +558,7 @@ internal sealed class BackupWriter(
         }
 
         var occupied = FoldersHoldingFiles(entries);
-        directories.RemoveWhere(occupied.Contains);
+        _ = directories.RemoveWhere(occupied.Contains);
 
         return [.. directories.Order(StringComparer.Ordinal)];
     }
@@ -668,8 +668,7 @@ internal sealed class BackupWriter(
                                 .ConfigureAwait(false);
                             tracker.CompleteFile();
                         }
-                        catch (Exception ex)
-                            when (ex is not OperationCanceledException && FileFailures.IsConfinedToOneFile(ex))
+                        catch (Exception ex) when (FileFailures.IsConfinedToOneFile(ex))
                         {
                             failures[index] = new LocalizableMessage(
                                 MessageCode.FileBackupErrorFormat,

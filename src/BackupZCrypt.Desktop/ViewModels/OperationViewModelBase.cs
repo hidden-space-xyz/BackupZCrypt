@@ -84,8 +84,8 @@ internal abstract partial class OperationViewModelBase : ViewModelBase
     protected virtual bool RequiresDestination => true;
 
     /// <summary>
-    /// Gets the result title shown when the operation completes successfully. Overridable so each
-    /// page can phrase success in its own terms (for example, "Backup is intact" for verification).
+    /// Gets the result title shown when the operation completes successfully. Overridable so each page can
+    /// phrase success in its own terms (for example, "The backup is complete and intact" for verification).
     /// </summary>
     protected virtual string SuccessResultTitle => Strings.ResultSuccessTitle;
 

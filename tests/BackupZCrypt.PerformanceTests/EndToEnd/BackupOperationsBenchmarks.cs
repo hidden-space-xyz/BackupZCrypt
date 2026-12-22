@@ -83,6 +83,9 @@ public class BackupOperationsBenchmarks
     /// <summary>
     /// Writes the dataset and creates the archive the update and the restore read.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The dataset does not have its declared size, or creating the archive was not a complete success.
+    /// </exception>
     [GlobalSetup]
     public void Setup()
     {
@@ -133,6 +136,7 @@ public class BackupOperationsBenchmarks
     /// Creates a new archive of the dataset in an empty folder.
     /// </summary>
     /// <returns>The number of bytes backed up.</returns>
+    /// <exception cref="InvalidOperationException">The create was not a complete success.</exception>
     [Benchmark]
     public async Task<long> Create()
     {
@@ -146,7 +150,9 @@ public class BackupOperationsBenchmarks
     /// every file's size and time with the manifest, and saves the manifest again.
     /// </summary>
     /// <returns>The number of files carried over.</returns>
-    /// <exception cref="InvalidOperationException">The update read a file again instead of carrying it over.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The update was not a complete success, or read a file again instead of carrying it over.
+    /// </exception>
     [Benchmark]
     public async Task<int> UpdateUnchanged()
     {
@@ -166,6 +172,7 @@ public class BackupOperationsBenchmarks
     /// Restores the archive into an empty folder.
     /// </summary>
     /// <returns>The number of bytes restored.</returns>
+    /// <exception cref="InvalidOperationException">The restore was not a complete success.</exception>
     [Benchmark]
     public async Task<long> Restore()
     {

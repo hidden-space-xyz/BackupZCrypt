@@ -73,5 +73,8 @@ public sealed class ViewLocatorTests(HeadlessSession session)
         Assert.False(new ViewLocator().Match(data));
     }
 
+    /// <summary>
+    /// A view model that has no view.
+    /// </summary>
     private sealed class OrphanViewModel : ViewModelBase;
 }

@@ -10,25 +10,15 @@ namespace BackupZCrypt.UnitTests.Desktop.Support;
 /// An operation that answers each call with the next scripted outcome, cancelling the wait for it when the
 /// session cancels, and records how it was called.
 /// </summary>
-internal sealed class RecordingExecution
+/// <param name="outcomes">The outcome of each call, in call order; a pending task keeps the call running.</param>
+internal sealed class RecordingExecution(params Task<Result<BackupOutcome>>[] outcomes)
 {
-    private readonly Task<Result<BackupOutcome>>[] outcomes;
-
-    private readonly TaskCompletionSource<ExecutionCall>[] calls;
+    private readonly TaskCompletionSource<ExecutionCall>[] calls =
+        [.. outcomes.Select(static _ => new TaskCompletionSource<ExecutionCall>(TaskCreationOptions.RunContinuationsAsynchronously))];
 
     private readonly ConcurrentQueue<ExecutionCall> received = new();
 
     private int callCount;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RecordingExecution"/> class.
-    /// </summary>
-    /// <param name="outcomes">The outcome of each call, in call order; a pending task keeps the call running.</param>
-    public RecordingExecution(params Task<Result<BackupOutcome>>[] outcomes)
-    {
-        this.outcomes = outcomes;
-        this.calls = [.. outcomes.Select(static _ => new TaskCompletionSource<ExecutionCall>(TaskCreationOptions.RunContinuationsAsynchronously))];
-    }
 
     /// <summary>
     /// Gets the delegate a session runs.
@@ -65,13 +55,13 @@ internal sealed class RecordingExecution
         ExecutionCall call = new(proceedOnWarnings, progress, cancellationToken);
         this.received.Enqueue(call);
 
-        if (index >= this.outcomes.Length)
+        if (index >= outcomes.Length)
         {
-            throw new InvalidOperationException($"The operation was run {index + 1} times; only {this.outcomes.Length} were scripted.");
+            throw new InvalidOperationException($"The operation was run {index + 1} times; only {outcomes.Length} were scripted.");
         }
 
         this.calls[index].SetResult(call);
-        return this.outcomes[index].WaitAsync(cancellationToken);
+        return outcomes[index].WaitAsync(cancellationToken);
     }
 }
 

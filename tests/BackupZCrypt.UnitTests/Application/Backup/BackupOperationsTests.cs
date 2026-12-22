@@ -201,8 +201,7 @@ public sealed class BackupOperationsTests
     [Fact]
     internal async Task TheLockIsReleasedWhenTheEngineThrows()
     {
-        var fixture = new Fixture();
-        fixture.OnRun = () => throw new InvalidOperationException("engine failure");
+        var fixture = new Fixture { OnRun = () => throw new InvalidOperationException("engine failure") };
 
         var result = await fixture.RunAsync("create");
 
@@ -376,8 +375,7 @@ public sealed class BackupOperationsTests
     [Fact]
     internal async Task CancellationPropagatesAndStillRemovesTheFolderTheCreateMade()
     {
-        var fixture = new Fixture();
-        fixture.OnRun = () => throw new OperationCanceledException();
+        var fixture = new Fixture { OnRun = () => throw new OperationCanceledException() };
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(() => fixture.RunAsync("create"));
 
@@ -797,6 +795,10 @@ public sealed class BackupOperationsTests
         return new RestoreBackupRequest(Source, Destination, TestPasswords.Strong, proceed);
     }
 
+    /// <summary>
+    /// The operations under test over an in-memory file system and substituted collaborators, set up so that
+    /// every step succeeds unless a test says otherwise.
+    /// </summary>
     private sealed class Fixture
     {
         public Fixture(bool withSource = true)

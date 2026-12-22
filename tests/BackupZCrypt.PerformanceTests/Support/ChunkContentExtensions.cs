@@ -14,6 +14,7 @@ internal static class ChunkContentExtensions
     /// <param name="length">The number of bytes.</param>
     /// <param name="seed">The seed that fixes the bytes.</param>
     /// <returns>The bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="content"/> is not a defined kind of bytes.</exception>
     internal static byte[] Generate(this ChunkContent content, int length, int seed)
     {
         return content switch

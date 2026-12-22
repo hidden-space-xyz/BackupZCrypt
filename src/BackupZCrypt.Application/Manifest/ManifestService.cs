@@ -24,8 +24,8 @@ internal sealed class ManifestService(
 {
     /// <summary>
     /// Classifies the location a user picked as a backup: a missing path, a file instead of the backup
-    /// folder, a folder without a manifest, or a folder whose manifest is readable, damaged, or names an
-    /// algorithm this version does not support.
+    /// folder, a folder without a manifest, or a folder whose manifest is readable, damaged, or in a
+    /// format or with an algorithm this version does not support.
     /// </summary>
     /// <param name="backupPath">The path the user picked as the backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -57,8 +57,8 @@ internal sealed class ManifestService(
 
     /// <summary>
     /// Inspects the manifest in a backup folder without decrypting it: its presence, the signature,
-    /// format version, and algorithm identifiers of its preamble, and whether it is long enough to
-    /// hold the nonce and authentication tag of the cipher it names.
+    /// format version, algorithm identifiers, and key derivation cost parameters of its preamble, and
+    /// whether it is long enough for the cipher it names.
     /// </summary>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -121,11 +121,14 @@ internal sealed class ManifestService(
 
     /// <summary>
     /// Reads and parses the unencrypted preamble of a chunked manifest, validating its signature,
-    /// format version, and algorithm identifiers.
+    /// format version, algorithm identifiers, and key derivation cost parameters.
     /// </summary>
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The parsed preamble, or <see langword="null"/> if the manifest is missing, malformed, or unreadable.</returns>
+    /// <returns>
+    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, unreadable, malformed,
+    /// or not supported by this version.
+    /// </returns>
     /// <exception cref="ArgumentException"><paramref name="sourceRoot"/> is <see langword="null"/> or whitespace.</exception>
     public async Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
         string sourceRoot,

@@ -4,7 +4,7 @@ namespace BackupZCrypt.Application.FileSystem;
 /// Shared atomic byte-array writes plus best-effort housekeeping probes.
 /// </summary>
 /// <remarks>
-/// Removing a temporary file and pruning an orphaned chunk are housekeeping: the archive is already
+/// Removing a temporary file and pruning an orphaned pack are housekeeping: the archive is already
 /// consistent without them, so a locked or vanished file has to leave a harmless leftover rather than
 /// fail a backup the user cannot cheaply retry. Centralizing the swallow here keeps that decision in
 /// one reviewable place instead of scattering bare <see langword="catch"/> blocks through the engine,

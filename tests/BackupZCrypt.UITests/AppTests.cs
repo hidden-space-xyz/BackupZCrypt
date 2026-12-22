@@ -159,6 +159,10 @@ public sealed class AppTests(HeadlessSession session)
         Assert.False(built);
     }
 
+    /// <summary>
+    /// An application under a desktop lifetime of its own, with the test seams in place, started when the test asks
+    /// for it. Disposing it closes the main window and restores the languages the start-up changed.
+    /// </summary>
     private sealed class Startup : IDisposable
     {
         private readonly App app;
@@ -199,6 +203,9 @@ public sealed class AppTests(HeadlessSession session)
         }
     }
 
+    /// <summary>
+    /// A settings store that fails to load the language settings and holds all the others in memory.
+    /// </summary>
     private sealed class UnreadableLanguageStore : ISettingsStore
     {
         private readonly InMemorySettingsStore inner = new();

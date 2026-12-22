@@ -16,7 +16,7 @@ public sealed class ManifestKindDetectionTests
     /// <summary>
     /// Gets the name of every committed fixture.
     /// </summary>
-    public static TheoryData<string> FixtureNames => new(OnDiskFormatFixtures.All.Select(static fixture => fixture.Name));
+    public static TheoryData<string> FixtureNames => [.. OnDiskFormatFixtures.All.Select(static fixture => fixture.Name)];
 
     [Theory]
     [MemberData(nameof(FixtureNames))]

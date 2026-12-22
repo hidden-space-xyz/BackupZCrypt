@@ -132,6 +132,9 @@ public sealed class Blake2bChunkHashStrategyTests
         return hash;
     }
 
+    /// <summary>
+    /// A chunk hash key of another implementation, which the strategy must refuse.
+    /// </summary>
     private sealed class ForeignKey : IChunkHashKey
     {
         public void Dispose()

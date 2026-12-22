@@ -18,6 +18,9 @@ internal static class TypeSets
     /// </summary>
     private const string CoverageInstrumentationNamespace = "Microsoft.CodeCoverage.Instrumentation";
 
+    /// <summary>
+    /// How long a match may run before it is given up.
+    /// </summary>
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>

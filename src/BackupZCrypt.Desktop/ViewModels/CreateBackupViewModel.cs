@@ -21,7 +21,7 @@ namespace BackupZCrypt.Desktop.ViewModels;
 /// <param name="operations">The backup operations the page runs.</param>
 /// <param name="settingsStore">The store that loads and saves the recently used paths and the settings for new backups.</param>
 /// <param name="filePicker">The folder picker service.</param>
-/// <param name="clipboardService">The clipboard service used to copy a generated password.</param>
+/// <param name="clipboardService">The clipboard service used to copy the password.</param>
 /// <param name="passwordService">The service that generates passwords and analyzes their strength.</param>
 /// <param name="algorithmCatalog">The catalog of algorithms a new archive can be written with.</param>
 internal sealed partial class CreateBackupViewModel(
@@ -286,7 +286,8 @@ internal sealed partial class CreateBackupViewModel(
     }
 
     /// <summary>
-    /// Re-evaluates the confirmation match and refreshes the strength meter for the new password.
+    /// Re-evaluates the copy command, the confirmation match, and the broken-rule hint, and refreshes the
+    /// strength meter for the new password.
     /// </summary>
     /// <param name="value">The new password.</param>
     protected override void OnPasswordUpdated(string value)

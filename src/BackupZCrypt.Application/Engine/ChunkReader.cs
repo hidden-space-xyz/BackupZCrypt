@@ -65,6 +65,7 @@ internal sealed class ChunkReader(
     /// <exception cref="CryptographicException">
     /// A chunk fails authentication, or a chunk's size or hash does not match the manifest.
     /// </exception>
+    /// <exception cref="EndOfStreamException">A pack ended while a chunk was being read.</exception>
     internal async Task ReadFileAsync(
         ChunkManifestFileEntry fileEntry,
         Stream destination,

@@ -3,7 +3,7 @@ using System.Text;
 namespace BackupZCrypt.Application.Backup;
 
 /// <summary>
-/// Describes a read-only integrity check of an existing archive. It writes nothing, so it names no
+/// Describes an integrity check of an existing archive. It restores nothing, so it names no
 /// destination, and it reads its algorithms from the archive, so it chooses none.
 /// </summary>
 /// <param name="BackupPath">The folder holding the archive to verify.</param>

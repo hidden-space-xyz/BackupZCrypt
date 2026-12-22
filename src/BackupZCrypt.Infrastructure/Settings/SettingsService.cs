@@ -9,7 +9,7 @@ namespace BackupZCrypt.Infrastructure.Settings;
 /// <summary>
 /// Persists strongly typed settings as indented JSON files under a per-user application data
 /// directory, creating the defaults when a file is missing and falling back to them, without
-/// overwriting anything, when a file cannot be read.
+/// overwriting anything, when a file cannot be read as settings.
 /// </summary>
 /// <param name="fileOperationsService">The service used to read and write settings files.</param>
 /// <param name="baseDirectoryPath">

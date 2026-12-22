@@ -11,7 +11,8 @@ namespace BackupZCrypt.IntegrationTests.EndToEnd;
 /// <summary>
 /// Restores archives into folders that already hold data, into places near the backup itself, through
 /// links, and from manifests crafted with the archive's own keys, checking that nothing is ever
-/// written outside the chosen folder.
+/// written outside the chosen folder, and updates archives whose chunks folder or lock file was
+/// replaced by a link, checking that nothing is written through it.
 /// </summary>
 public sealed class RestoreSafetyTests
 {

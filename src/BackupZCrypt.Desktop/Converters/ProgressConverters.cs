@@ -10,7 +10,7 @@ namespace BackupZCrypt.Desktop.Converters;
 internal static class ProgressConverters
 {
     /// <summary>
-    /// Gets a converter from a percentage to one flag per segment of the meter, set once the progress has
+    /// The converter from a percentage to one flag per segment of the meter, set once the progress has
     /// filled that segment; the converter parameter is the number of segments.
     /// </summary>
     public static readonly FuncValueConverter<double, string?, IReadOnlyList<bool>> ToSegments = new(

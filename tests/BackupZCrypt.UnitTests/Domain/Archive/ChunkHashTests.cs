@@ -58,7 +58,7 @@ public sealed class ChunkHashTests
     internal void TryParse_OfTextThatIsNotTheCanonicalFormOfAHash_Fails(string text)
     {
         Assert.False(ChunkHash.TryParse(text, out var hash));
-        Assert.Equal(default(ChunkHash), hash);
+        Assert.Equal(default, hash);
     }
 
     [Fact]

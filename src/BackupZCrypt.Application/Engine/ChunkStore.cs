@@ -11,9 +11,9 @@ namespace BackupZCrypt.Application.Engine;
 /// <summary>
 /// The chunk store of a backup folder on the write side: it splits files into content-defined
 /// chunks, compresses them as the archive's compression mode decides for each file, encrypts, and
-/// appends each chunk once to the run's packs, deduplicating
-/// identical content, rewrites packs that hold mostly chunks no file needs any more, and prunes or
-/// deletes pack files a run no longer needs.
+/// appends each chunk once to the run's packs, deduplicating identical content, rewrites the packs
+/// that waste the most space on chunks no file needs any more, and prunes or deletes pack files a
+/// run no longer needs.
 /// </summary>
 /// <param name="fileOperationsService">The service used to read source files and pack files.</param>
 /// <param name="chunkingStrategy">The strategy used to split file streams into content-defined chunks.</param>
@@ -61,6 +61,7 @@ internal sealed class ChunkStore(
     /// <param name="tracker">The progress tracker that is told about every chunk read.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The manifest entry describing the file and its ordered chunk references.</returns>
+    /// <exception cref="InvalidOperationException">A pack of the run could not be written.</exception>
     internal async Task<ChunkManifestFileEntry> ChunkAndEncryptFileAsync(
         string filePath,
         string relativePath,
@@ -678,6 +679,7 @@ internal sealed class ChunkStore(
     /// <param name="destinationPath">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The full path of the chunks directory.</returns>
+    /// <exception cref="InvalidDataException">The chunks directory is a link.</exception>
     internal async Task<string> PrepareChunksDirectoryAsync(
         string destinationPath,
         CancellationToken cancellationToken

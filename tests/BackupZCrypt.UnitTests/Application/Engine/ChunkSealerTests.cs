@@ -242,6 +242,9 @@ public sealed class ChunkSealerTests
         Assert.False(cipher.Sealer.IsPlausibleStoredSize(largest + 1, 10, compressed: true));
     }
 
+    /// <summary>
+    /// A compressor whose output is always one byte longer than the largest compressed chunk allowed.
+    /// </summary>
     private sealed class OversizedCompression : ICompressionStrategy
     {
         public int GetMaximumCompressedLength(int length)

@@ -337,6 +337,12 @@ public sealed class ChunkReaderTests : IDisposable
         return new ChunkReader(this.fileSystem, Chunks, this.cipher.Sealer);
     }
 
+    /// <summary>
+    /// A random-access file that returns only a few bytes per read and can report a length other than its own.
+    /// </summary>
+    /// <param name="content">The bytes the file really holds.</param>
+    /// <param name="length">The length the file reports.</param>
+    /// <param name="maximumRead">The most bytes one read returns.</param>
     private sealed class TricklingFile(byte[] content, long length, int maximumRead) : IRandomAccessFile
     {
         public long Length => length;

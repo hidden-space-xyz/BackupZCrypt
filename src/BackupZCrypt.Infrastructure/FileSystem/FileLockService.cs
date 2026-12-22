@@ -19,6 +19,7 @@ internal sealed class FileLockService : IFileLockService
     /// </remarks>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns>The open lock file, which releases the lock when disposed.</returns>
+    /// <exception cref="IOException">Another process holds the lock.</exception>
     /// <exception cref="InvalidDataException">The path holds a symbolic link, junction, or other reparse point.</exception>
     public IDisposable AcquireExclusiveLock(string lockFilePath)
     {

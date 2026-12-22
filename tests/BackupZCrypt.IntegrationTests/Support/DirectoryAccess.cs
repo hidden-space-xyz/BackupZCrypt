@@ -65,6 +65,10 @@ internal static class DirectoryAccess
         return new Restorer(() => File.SetUnixFileMode(directoryPath, mode));
     }
 
+    /// <summary>
+    /// Gives the directory its access back the first time it is disposed.
+    /// </summary>
+    /// <param name="restore">Undoes the denial.</param>
     private sealed class Restorer(Action restore) : IDisposable
     {
         private int disposed;

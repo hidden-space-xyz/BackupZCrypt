@@ -11,7 +11,7 @@ namespace BackupZCrypt.Infrastructure.Algorithms.Chunking;
 /// hash places cut points at data-dependent boundaries so that unchanged regions produce
 /// stable chunks (enabling deduplication), with chunk sizes constrained to a fixed
 /// minimum/target/maximum range. Reads are buffered through a pooled window no larger than the
-/// stream needs, and every chunk is handed over in a pooled buffer, so chunking allocates nothing
+/// stream needs, and every chunk is handed over in a pooled buffer, so chunking allocates no array
 /// per chunk and holds little memory for a small file.
 /// </summary>
 internal sealed class FastCdcChunkingStrategy : IChunkingStrategy

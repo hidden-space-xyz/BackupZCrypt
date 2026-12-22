@@ -325,6 +325,9 @@ public sealed class NSecAeadEncryptionStrategyBaseTests
         return ciphertext;
     }
 
+    /// <summary>
+    /// An encryption key of another implementation, which the strategies must refuse.
+    /// </summary>
     private sealed class ForeignKey : IEncryptionKey
     {
         public void Dispose()

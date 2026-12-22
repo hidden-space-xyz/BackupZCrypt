@@ -144,12 +144,12 @@ internal static class Strings
     public static string HelpVerifyText => Get();
 
     /// <summary>
-    /// Gets the title of the help entry about choosing the algorithms of new backups.
+    /// Gets the title of the help entry about configuring new backups.
     /// </summary>
     public static string HelpSettingsTitle => Get();
 
     /// <summary>
-    /// Gets the text of the help entry about choosing the algorithms of new backups.
+    /// Gets the text of the help entry about configuring new backups.
     /// </summary>
     public static string HelpSettingsText => Get();
 
@@ -375,7 +375,7 @@ internal static class Strings
     public static string DetectDamaged => Get();
 
     /// <summary>
-    /// Gets the message shown when the backup uses an algorithm this version does not support.
+    /// Gets the message shown when the backup uses a format or an algorithm this version does not support.
     /// </summary>
     public static string DetectUnsupported => Get();
 
@@ -430,7 +430,7 @@ internal static class Strings
     public static string ChunkHashDescription => Get();
 
     /// <summary>
-    /// Gets the heading of the settings section that turns the password breach check on or off.
+    /// Gets the heading of the password breach check section on the settings page and the help page.
     /// </summary>
     public static string BreachCheckSection => Get();
 

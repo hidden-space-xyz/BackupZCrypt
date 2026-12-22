@@ -3,14 +3,14 @@ using BackupZCrypt.Domain.Archive;
 namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
-/// The bounds every create, update, restore, and verify run under: the largest chunk file the
+/// The bounds every create, update, restore, and verify run under: the largest compressed chunk the
 /// reader accepts and how much work runs at once on this machine.
 /// </summary>
 internal static class EngineLimits
 {
     /// <summary>
-    /// The largest compressed chunk the writer seals and the reader accepts; a stored chunk file adds
-    /// the cipher's nonce and tag to it. Zstandard's bounded overhead is well below 64 KiB for a 4 MiB
+    /// The largest compressed chunk the writer seals and the reader accepts; a stored chunk adds the
+    /// cipher's nonce and tag to it. Zstandard's bounded overhead is well below 64 KiB for a 4 MiB
     /// input; the margin rejects unbounded allocations without constraining any chunk the writer can
     /// produce.
     /// </summary>

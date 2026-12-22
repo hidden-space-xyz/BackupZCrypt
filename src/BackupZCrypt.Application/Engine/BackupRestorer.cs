@@ -10,7 +10,7 @@ namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
 /// The read path of the backup engine: restores an archive into a folder and verifies it without
-/// writing anything, decrypting chunks in parallel and checking every chunk against the manifest.
+/// restoring any file, decrypting chunks in parallel and checking every chunk against the manifest.
 /// </summary>
 /// <param name="cipherFactory">The factory of the chunk cipher an archive is read with.</param>
 /// <param name="fileOperationsService">The service used to read chunks and write restored files.</param>
@@ -144,8 +144,7 @@ internal sealed class BackupRestorer(
                                 tracker.CompleteFile();
                             }
                             catch (Exception ex)
-                                when (ex is not OperationCanceledException
-                                    && (ex is CryptographicException || FileFailures.IsConfinedToOneFile(ex)))
+                                when (ex is CryptographicException || FileFailures.IsConfinedToOneFile(ex))
                             {
                                 errors.Add(
                                     new LocalizableMessage(
@@ -380,7 +379,6 @@ internal sealed class BackupRestorer(
             .ConfigureAwait(false);
     }
 
-
     /// <summary>
     /// Decides where each recorded file is restored, reporting the files that cannot be restored on
     /// this system instead of letting one of them fail the whole restore.
@@ -498,8 +496,7 @@ internal sealed class BackupRestorer(
                     .ConfigureAwait(false);
                 RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, targetPath);
             }
-            catch (Exception exception)
-                when (exception is not OperationCanceledException && FileFailures.IsConfinedToOneFile(exception))
+            catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
             {
                 errors.Add(
                     new LocalizableMessage(

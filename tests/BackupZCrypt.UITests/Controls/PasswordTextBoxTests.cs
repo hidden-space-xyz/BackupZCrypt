@@ -145,7 +145,7 @@ public sealed class PasswordTextBoxTests(HeadlessSession session)
             var box = new PasswordTextBox { PasswordChar = '●', PlaceholderText = "Enter the password" };
             using var host = TestWindow.Show(box, 400, 200);
             var peer = ControlAutomationPeer.CreatePeerForElement(box);
-            var provider = Assert.IsAssignableFrom<IValueProvider>(peer);
+            var provider = Assert.IsType<IValueProvider>(peer, exactMatch: false);
 
             var editable = provider.IsReadOnly;
             box.IsReadOnly = true;
@@ -158,6 +158,6 @@ public sealed class PasswordTextBoxTests(HeadlessSession session)
 
     private static IValueProvider ValueProviderOf(PasswordTextBox box)
     {
-        return Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(box));
+        return Assert.IsType<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(box), exactMatch: false);
     }
 }

@@ -107,7 +107,7 @@ public sealed class UpdateBackupViewTests(HeadlessSession session)
             await UiWait.UntilAsync(() => page.ViewModel.IsBackupDetected, "the backup is detected");
             var password = page.Find<PasswordTextBox>("UpdatePassword");
             password.TypeText("typed secret");
-            var value = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(password));
+            var value = Assert.IsType<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(password), exactMatch: false);
 
             Assert.Equal(new string('●', "typed secret".Length), value.Value);
             page.Find<ToggleButton>("UpdateRevealPassword").MouseClick();

@@ -165,6 +165,12 @@ internal sealed class InterceptingFileOperations(IFileOperationsService inner) :
         }
     }
 
+    /// <summary>
+    /// An action a test wants run before the calls it chooses are passed on.
+    /// </summary>
+    /// <param name="match">Chooses the calls the rule applies to.</param>
+    /// <param name="action">Runs before a chosen call is passed on, and can fail the call by throwing.</param>
+    /// <param name="once">Whether the rule applies to the first chosen call only.</param>
     private sealed class Rule(Func<FileCall, bool> match, Action<FileCall> action, bool once)
     {
         private int fired;

@@ -18,14 +18,14 @@ public sealed class OnDiskFormatCompatibilityTests
     /// <summary>
     /// Gets the name of every committed fixture.
     /// </summary>
-    public static TheoryData<string> FixtureNames => new(OnDiskFormatFixtures.All.Select(static fixture => fixture.Name));
+    public static TheoryData<string> FixtureNames => [.. OnDiskFormatFixtures.All.Select(static fixture => fixture.Name)];
 
     /// <summary>
     /// Gets one committed fixture for each key derivation function, enough to show a wrong password is
     /// refused by each without paying for a slow derivation per fixture.
     /// </summary>
     public static TheoryData<string> OneFixturePerKeyDerivation =>
-        new(OnDiskFormatFixtures.All.GroupBy(static fixture => fixture.KeyDerivation).Select(static group => group.First().Name));
+        [.. OnDiskFormatFixtures.All.GroupBy(static fixture => fixture.KeyDerivation).Select(static group => group.First().Name)];
 
     [Theory]
     [MemberData(nameof(FixtureNames))]

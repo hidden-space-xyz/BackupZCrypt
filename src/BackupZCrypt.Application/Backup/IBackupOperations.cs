@@ -55,7 +55,9 @@ public interface IBackupOperations
     );
 
     /// <summary>
-    /// Verifies the integrity of an existing archive without writing anything.
+    /// Verifies the integrity of an existing archive without restoring any file. The only change it can
+    /// make to the archive is to rename the packs holding damaged chunks, so the next update regenerates
+    /// their chunks from the source.
     /// </summary>
     /// <param name="request">The archive and its password.</param>
     /// <param name="progress">A sink that receives incremental status updates, or <see langword="null"/> to discard them.</param>

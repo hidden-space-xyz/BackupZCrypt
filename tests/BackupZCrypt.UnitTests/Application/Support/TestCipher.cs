@@ -6,8 +6,8 @@ using BackupZCrypt.UnitTests.Domain.Support;
 namespace BackupZCrypt.UnitTests.Application.Support;
 
 /// <summary>
-/// A chunk sealer over real keys, expanded from a fixed master key so a test seals and opens real chunks
-/// without running a key derivation function, which owns the keys and wipes them when disposed of.
+/// A chunk sealer over real keys, which it owns and wipes when disposed of. The keys are expanded from a
+/// fixed master key, so a test seals and opens real chunks without running a key derivation function.
 /// </summary>
 internal sealed class TestCipher : IDisposable
 {

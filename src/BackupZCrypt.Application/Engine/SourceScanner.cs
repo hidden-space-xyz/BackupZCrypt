@@ -124,7 +124,8 @@ internal static class SourceScanner
                     TryGetManifestPath(sourcePath, directory, out var manifestPath) ? manifestPath : null
                 )
                 .OfType<string>()
-                .Order(StringComparer.Ordinal),
+                .Order(StringComparer.Ordinal)
+                .Distinct(StringComparer.Ordinal),
         ];
 
         List<string> skippedLinks =
@@ -136,7 +137,7 @@ internal static class SourceScanner
 
         return new SourceSnapshot(
             files,
-            emptyDirectories.Distinct(StringComparer.Ordinal).ToList(),
+            emptyDirectories,
             inaccessibleDirectories,
             skippedLinks,
             collisions,

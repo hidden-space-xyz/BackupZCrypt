@@ -179,6 +179,10 @@ public sealed class ModalInputScopeTests(HeadlessSession session)
         Assert.Equal(PageWithOverlay.OverlayBoxName, (focused as Control)?.Name);
     }
 
+    /// <summary>
+    /// A window that shows a page, with a text box and a default button whose clicks it counts, and an overlay with
+    /// a text box of its own.
+    /// </summary>
     private sealed class PageWithOverlay : IDisposable
     {
         public const string PageBoxName = "PageBox";

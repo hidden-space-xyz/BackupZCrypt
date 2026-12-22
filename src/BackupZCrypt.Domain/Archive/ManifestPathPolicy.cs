@@ -123,6 +123,7 @@ public static class ManifestPathPolicy
     /// </summary>
     /// <param name="relativePath">The entry path taken from the manifest.</param>
     /// <returns><see langword="true"/> when Windows can create the path.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="relativePath"/> is <see langword="null"/>.</exception>
     public static bool IsValidWindowsPath(string relativePath)
     {
         ArgumentNullException.ThrowIfNull(relativePath);
@@ -184,6 +185,7 @@ public static class ManifestPathPolicy
     /// </summary>
     /// <param name="manifestPath">The manifest path to canonicalize.</param>
     /// <returns>The path with forward slashes and Unicode normalization form C.</returns>
+    /// <exception cref="ArgumentException"><paramref name="manifestPath"/> is not valid Unicode.</exception>
     public static string Canonicalize(string manifestPath)
     {
         return manifestPath.Replace('\\', '/').Normalize(NormalizationForm.FormC);

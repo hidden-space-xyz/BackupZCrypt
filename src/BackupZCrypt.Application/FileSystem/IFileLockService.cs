@@ -12,6 +12,9 @@ public interface IFileLockService
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns>A handle that releases the lock when disposed.</returns>
     /// <exception cref="IOException">Another process holds the lock.</exception>
+    /// <exception cref="UnauthorizedAccessException">
+    /// The lock file cannot be created or opened for writing.
+    /// </exception>
     /// <exception cref="InvalidDataException">
     /// The path holds a symbolic link, junction, or other reparse point, which is never opened.
     /// </exception>

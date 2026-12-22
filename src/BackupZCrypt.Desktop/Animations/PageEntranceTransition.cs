@@ -71,10 +71,7 @@ internal sealed class PageEntranceTransition : IPageTransition
     /// <returns>A task that completes once the incoming page has settled or the transition was superseded.</returns>
     public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken)
     {
-        if (from is not null)
-        {
-            from.IsVisible = false;
-        }
+        from?.IsVisible = false;
 
         if (to is null || cancellationToken.IsCancellationRequested)
         {

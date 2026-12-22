@@ -105,9 +105,9 @@ internal static class ManifestEntries
     }
 
     /// <summary>
-    /// Attaches the metadata read from the source file to the entry produced for it.
+    /// Attaches the metadata read from the source file to the entry that describes it.
     /// </summary>
-    /// <param name="entry">The entry produced by chunking the file.</param>
+    /// <param name="entry">The entry produced by chunking the file, or the recorded one an update carries over.</param>
     /// <param name="metadata">The file's metadata, read before its content.</param>
     /// <returns>The entry carrying the file's modification time and attributes.</returns>
     internal static ChunkManifestFileEntry WithMetadata(ChunkManifestFileEntry entry, FileMetadata metadata)

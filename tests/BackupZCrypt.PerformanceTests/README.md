@@ -25,8 +25,9 @@ programs first: other work on the machine shows up in the numbers, above all in 
 
 ## Categories
 
-The `Throughput (MiB/s)` column divides the payload bytes of one operation by its mean time. Per-chunk
-benchmarks run at the chunker's minimum, average, and maximum chunk sizes (256 KiB, 1 MiB, 4 MiB).
+The `Throughput (MiB/s)` column divides the payload bytes of one operation by its mean time. The
+`Hashing` and `Encryption` benchmarks run at the chunker's minimum, average, and maximum chunk sizes
+(256 KiB, 1 MiB, 4 MiB).
 
 | Category | Class | What it measures |
 | --- | --- | --- |
@@ -36,8 +37,8 @@ benchmarks run at the chunker's minimum, average, and maximum chunk sizes (256 K
 | `Compression` | `CompressionBenchmarks` | Zstandard on a 1 MiB chunk of text and of incompressible bytes. |
 | `Pipeline` | `ChunkPipelineBenchmarks` | The engine's `ChunkSealer` on a 1 MiB chunk: hash, compress, and seal; open, decompress, and verify. |
 | `Manifest` | `ManifestCodecBenchmarks` | Encoding and decoding the encrypted manifest of 1,000 and 50,000 files. |
-| `KeyDerivation` | `KeyDerivationBenchmarks` | Argon2id and scrypt at the default cost of new archives; five samples each. |
+| `KeyDerivation` | `KeyDerivationBenchmarks` | Argon2id and Scrypt at the default cost of new archives; five samples each. |
 | `EndToEnd` | `BackupOperationsBenchmarks` | Create, update with nothing changed, and restore of a 10 MiB folder of 387 files on disk, through `IBackupOperations` with the fast test key derivation. |
 
-Every benchmark checks its own result: a round trip that does not give back its input, or an
-operation that does not complete for every file, fails the run instead of timing a broken path.
+The benchmarks with a result to compare check it: a round trip that does not give back its input, or
+an operation that does not complete for every file, fails the run instead of timing a broken path.

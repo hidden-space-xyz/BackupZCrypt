@@ -9,7 +9,7 @@ namespace BackupZCrypt.Desktop.ViewModels;
 
 /// <summary>
 /// Adds automatic backup detection on top of the operation engine: whenever the backup path changes,
-/// the manifest is inspected to tell the user whether a password is required before the operation starts.
+/// the manifest is inspected to tell the user whether a usable backup is there before the operation starts.
 /// </summary>
 /// <param name="operations">The backup operations the page runs, which also inspect the backup path.</param>
 /// <param name="settingsStore">The store that loads and saves the recently used paths.</param>
@@ -38,7 +38,7 @@ internal abstract partial class ExistingBackupViewModelBase(
     public partial bool IsBackupDetected { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the no-backup-found warning is shown.
+    /// Gets or sets a value indicating whether <see cref="DetectionMessage"/> is shown.
     /// </summary>
     [ObservableProperty]
     public partial bool HasDetection { get; set; }
@@ -50,7 +50,8 @@ internal abstract partial class ExistingBackupViewModelBase(
     public partial string DetectionMessage { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets the path that points at the existing backup (the source for a restore, the destination for an update).
+    /// Gets the path that points at the existing backup (the source for a restore or a verification, the
+    /// destination for an update).
     /// </summary>
     protected abstract string BackupPath { get; }
 
@@ -72,8 +73,8 @@ internal abstract partial class ExistingBackupViewModelBase(
     }
 
     /// <summary>
-    /// Inspects the manifest at <see cref="BackupPath"/> and updates the detection state, requiring a
-    /// password when an encrypted manifest is found and reporting no backup otherwise.
+    /// Inspects the manifest at <see cref="BackupPath"/> and updates the detection state: a usable backup,
+    /// the warning that explains why there is none, or nothing while the path is empty.
     /// </summary>
     /// <remarks>
     /// The backup operations absorb a probe that fails into no backup found, since detection only

@@ -1,13 +1,11 @@
-using System.Text;
-
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.Data;
 
 namespace BackupZCrypt.IntegrationTests.EndToEnd;
 
 /// <summary>
-/// Backs up sources the real file system makes awkward: links, folders the user cannot read, and
-/// names that differ only in their Unicode normalization.
+/// Backs up sources the real file system makes awkward: links, folders the user cannot read, names
+/// that are not valid Unicode, and names that differ only in their Unicode normalization.
 /// </summary>
 public sealed class SourceEdgeCaseTests
 {
@@ -103,7 +101,7 @@ public sealed class SourceEdgeCaseTests
     internal async Task NamesThatDifferOnlyInUnicodeNormalizationAreBackedUpOnceAndTheOtherIsReported()
     {
         using BackupWorkspace workspace = new();
-        var decomposed = "café.txt";
+        var decomposed = "cafe\u0301.txt";
         var composed = "café.txt";
         var decomposedContent = DeterministicData.CompressibleBytes(1_000, 153);
         _ = workspace.WriteSource(decomposed, decomposedContent);
@@ -122,10 +120,7 @@ public sealed class SourceEdgeCaseTests
             () => Assert.Equal([$"NameCollisionFormat({composed}, {decomposed})"], Messages.Describe(created.Errors)),
             () => Assert.Equal(2, created.TotalFiles),
             () => Assert.Equal(1, created.ProcessedFiles),
-            () => Assert.Equal(
-                [composed.Normalize(NormalizationForm.FormC)],
-                Directory.GetFiles(workspace.RestorePath).Select(static path => Path.GetFileName(path))
-            ),
+            () => Assert.Equal([composed], Directory.GetFiles(workspace.RestorePath).Select(static path => Path.GetFileName(path))),
             () => Assert.Equal(decomposedContent, File.ReadAllBytes(Path.Join(workspace.RestorePath, composed)))
         );
     }

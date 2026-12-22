@@ -1,14 +1,14 @@
 namespace BackupZCrypt.Domain.Archive;
 
 /// <summary>
-/// Well-known names and extensions used by the backup file format and layout.
+/// Well-known names, extensions, and size limits used by the backup file format and layout.
 /// </summary>
 public static class BackupConstants
 {
     /// <summary>
     /// The maximum plaintext size of one content-defined chunk (4 MiB). This is part of the
-    /// on-disk format: readers use it to reject impossible manifest entries and oversized chunk
-    /// files before allocating memory for them.
+    /// on-disk format: readers use it to reject impossible manifest entries and oversized stored
+    /// chunks before allocating memory for them.
     /// </summary>
     public const int MaximumChunkSize = 4 * 1024 * 1024;
 

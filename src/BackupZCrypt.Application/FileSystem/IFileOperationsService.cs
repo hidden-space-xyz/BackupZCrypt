@@ -1,11 +1,11 @@
 namespace BackupZCrypt.Application.FileSystem;
 
 /// <summary>
-/// Abstracts the file and folder I/O used by backup and restore operations so the
-/// lower layers do not depend directly on platform I/O APIs. Walking a source tree, reading and
-/// applying file metadata, and the backup lock live in <see cref="IDirectoryScanService"/>,
-/// <see cref="IFileMetadataService"/>, and <see cref="IFileLockService"/>; path arithmetic is
-/// <see cref="Path"/>'s job and needs no abstraction.
+/// Abstracts the file and folder I/O used by backup and restore operations so the lower layers do not
+/// depend directly on platform I/O APIs. Walking a source tree, reading and applying file metadata,
+/// and the backup lock live in <see cref="IDirectoryScanService"/>, <see cref="IFileMetadataService"/>,
+/// and <see cref="IFileLockService"/>; path arithmetic is <see cref="Path"/>'s job and needs no
+/// abstraction.
 /// </summary>
 public interface IFileOperationsService
 {

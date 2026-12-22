@@ -11,8 +11,8 @@ namespace BackupZCrypt.IntegrationTests.EndToEnd;
 
 /// <summary>
 /// Checks what guards an archive across operations on the real file system: the lock a running create
-/// or update holds, the refusal to write into a folder holding other data, and the single key
-/// derivation each operation pays for.
+/// or update holds, the refusal to write into a folder holding other data, to back up a folder without
+/// files, or to restore one without a backup, and the single key derivation each operation pays for.
 /// </summary>
 public sealed class OperationGuardTests
 {

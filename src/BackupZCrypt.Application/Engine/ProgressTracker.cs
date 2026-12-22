@@ -9,7 +9,7 @@ namespace BackupZCrypt.Application.Engine;
 /// is capped at the total measured before the run, so a file that grows while it is read never
 /// produces an impossible report.
 /// </summary>
-/// <param name="progress">The sink that receives status updates.</param>
+/// <param name="progress">The sink that receives status updates, or <see langword="null"/> to discard them.</param>
 /// <param name="stopwatch">The running timer of the operation.</param>
 /// <param name="totalFiles">The number of files in the run.</param>
 /// <param name="totalBytes">The size of the files measured before the run.</param>

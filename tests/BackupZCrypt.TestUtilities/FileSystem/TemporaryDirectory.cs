@@ -8,7 +8,7 @@ namespace BackupZCrypt.TestUtilities.FileSystem;
 /// </summary>
 public sealed class TemporaryDirectory : IDisposable
 {
-    private static readonly string RootPath = System.IO.Path.Join(System.IO.Path.GetTempPath(), "BackupZCrypt.Tests");
+    private static readonly string RootPath = Path.Join(Path.GetTempPath(), "BackupZCrypt.Tests");
 
     private bool disposed;
 
@@ -17,7 +17,7 @@ public sealed class TemporaryDirectory : IDisposable
     /// </summary>
     public TemporaryDirectory()
     {
-        this.FullPath = System.IO.Path.Join(RootPath, Guid.NewGuid().ToString("N"));
+        this.FullPath = Path.Join(RootPath, Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(this.FullPath);
     }
 
@@ -33,7 +33,7 @@ public sealed class TemporaryDirectory : IDisposable
     /// <returns>The absolute path.</returns>
     public string Combine(params string[] segments)
     {
-        return System.IO.Path.Join([this.FullPath, .. segments]);
+        return Path.Join([this.FullPath, .. segments]);
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public sealed class TemporaryDirectory : IDisposable
     public string WriteFile(string relativePath, ReadOnlySpan<byte> content)
     {
         var path = this.Combine(relativePath);
-        _ = Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, content);
         return path;
     }
@@ -75,7 +75,8 @@ public sealed class TemporaryDirectory : IDisposable
 
     /// <summary>
     /// Deletes the directory and everything below it, clearing read-only attributes first and retrying
-    /// briefly when another process, such as an antivirus scanner, still holds a file open.
+    /// briefly when another process, such as an antivirus scanner, still holds a file open. A directory that
+    /// still cannot be deleted is left behind rather than failing the test.
     /// </summary>
     public void Dispose()
     {

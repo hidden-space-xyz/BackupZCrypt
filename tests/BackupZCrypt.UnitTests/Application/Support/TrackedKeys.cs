@@ -34,6 +34,9 @@ internal static class TrackedKeys
             && !((Key)keys.ChunkHashKey).IsDisposed;
     }
 
+    /// <summary>
+    /// A sub-key without key material that records whether it was disposed of.
+    /// </summary>
     internal sealed class Key : IEncryptionKey, IChunkHashKey
     {
         private int disposed;
@@ -46,6 +49,10 @@ internal static class TrackedKeys
         }
     }
 
+    /// <summary>
+    /// A cipher that encrypts nothing and only expands tracked keys, listed in the order they were asked for.
+    /// </summary>
+    /// <param name="id">The algorithm this strategy stands in for.</param>
     internal sealed class EncryptionStrategy(EncryptionAlgorithm id) : IEncryptionAlgorithmStrategy
     {
         private readonly ConcurrentQueue<Key> expanded = new();
@@ -84,6 +91,9 @@ internal static class TrackedKeys
         }
     }
 
+    /// <summary>
+    /// A chunk hash that hashes nothing and only expands tracked keys, listed in the order they were asked for.
+    /// </summary>
     internal sealed class ChunkHashStrategy : IChunkHashStrategy
     {
         private readonly ConcurrentQueue<Key> expanded = new();

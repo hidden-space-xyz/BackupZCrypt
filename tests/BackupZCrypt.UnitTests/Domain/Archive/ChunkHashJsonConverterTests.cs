@@ -100,6 +100,9 @@ public sealed class ChunkHashJsonConverterTests
         return new ChunkHashJsonConverter().Read(ref reader, typeof(ChunkHash), JsonSerializerOptions.Default);
     }
 
+    /// <summary>
+    /// One segment of a JSON text split across buffers.
+    /// </summary>
     private sealed class Segment : ReadOnlySequenceSegment<byte>
     {
         public Segment(ReadOnlyMemory<byte> memory)

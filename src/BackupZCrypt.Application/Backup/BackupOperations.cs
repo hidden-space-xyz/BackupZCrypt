@@ -9,8 +9,8 @@ namespace BackupZCrypt.Application.Backup;
 /// <summary>
 /// Runs the backup use cases through one shared pipeline: it validates the request, previews what an
 /// update or restore will do so its consequences can be confirmed, normalizes paths, takes the
-/// backup's lock, and dispatches to the chunk-based backup service. Verification is read-only and
-/// takes a dedicated path that skips request validation.
+/// backup's lock, and dispatches to the chunk-based backup service. Verification has no destination
+/// and takes a dedicated path that skips request validation.
 /// </summary>
 /// <remarks>
 /// Nothing in this pipeline deletes user data. A create into a folder that holds anything other than
@@ -56,7 +56,7 @@ internal sealed class BackupOperations(
         CancellationToken cancellationToken = default
     )
     {
-        return RunAsync(
+        return this.RunAsync(
             request,
             (engine, sourcePath, destinationPath, sink, token) =>
                 engine.CreateAsync(
@@ -84,7 +84,7 @@ internal sealed class BackupOperations(
         CancellationToken cancellationToken = default
     )
     {
-        return RunAsync(
+        return this.RunAsync(
             request,
             (engine, sourcePath, destinationPath, sink, token) =>
                 engine.UpdateAsync(
@@ -106,7 +106,7 @@ internal sealed class BackupOperations(
         CancellationToken cancellationToken = default
     )
     {
-        return RunAsync(
+        return this.RunAsync(
             request,
             (engine, sourcePath, destinationPath, sink, token) =>
                 engine.RestoreAsync(
@@ -122,8 +122,8 @@ internal sealed class BackupOperations(
     }
 
     /// <summary>
-    /// Runs the read-only verify path, which requires a password and an existing source directory but
-    /// never creates or writes to a destination.
+    /// Runs the verify path, which requires a password and an existing source directory but never creates
+    /// or writes to a destination.
     /// </summary>
     /// <param name="request">The request identifying the archive to verify and its password.</param>
     /// <param name="progress">A sink that receives incremental status updates, or <see langword="null"/> to discard them.</param>
@@ -131,7 +131,7 @@ internal sealed class BackupOperations(
     /// <returns>
     /// A successful result carrying the completed verification outcome, or a failure result when the
     /// password is missing, the source path cannot be normalized, the source directory is absent, the
-    /// backup is being modified, or an unexpected error occurs.
+    /// backup is being modified or cannot be opened, or an unexpected error occurs.
     /// </returns>
     public async Task<Result<BackupOutcome>> VerifyAsync(
         VerifyBackupRequest request,
@@ -157,13 +157,13 @@ internal sealed class BackupOperations(
                 return Result<BackupOutcome>.Failure(normalizeError);
             }
 
-            var sourceError = CheckSourceDirectory(sourcePath);
+            var sourceError = this.CheckSourceDirectory(sourcePath);
             if (sourceError is not null)
             {
                 return Result<BackupOutcome>.Failure(sourceError.Value);
             }
 
-            if (IsBackupLocked(sourcePath))
+            if (this.IsBackupLocked(sourcePath))
             {
                 return Result<BackupOutcome>.Failure(MessageCode.BackupInUse);
             }
@@ -266,7 +266,7 @@ internal sealed class BackupOperations(
         {
             var (sourcePath, destinationPath) = NormalizePaths(request);
 
-            var sourceError = CheckSourceDirectory(sourcePath);
+            var sourceError = this.CheckSourceDirectory(sourcePath);
             if (sourceError is not null)
             {
                 return Result<BackupOutcome>.Failure(sourceError.Value);
@@ -350,7 +350,7 @@ internal sealed class BackupOperations(
     {
         if (request is RestoreBackupRequest)
         {
-            return IsBackupLocked(sourcePath)
+            return this.IsBackupLocked(sourcePath)
                 ? Result<BackupResult>.Failure(MessageCode.BackupInUse)
                 : await engineRun(engine, sourcePath, destinationPath, progress, cancellationToken);
         }
@@ -443,7 +443,7 @@ internal sealed class BackupOperations(
     {
         return fileOperationsService.DirectoryExists(sourcePath)
             ? null
-            : ClassifyMissingSourceDirectory(sourcePath);
+            : this.ClassifyMissingSourceDirectory(sourcePath);
     }
 
     /// <summary>
@@ -522,7 +522,7 @@ internal sealed class BackupOperations(
 
         if (preview is { IsSuccess: true })
         {
-            warnings.AddRange(BuildPreviewWarnings(request, preview.Value));
+            warnings.AddRange(this.BuildPreviewWarnings(request, preview.Value));
         }
 
         return warnings.Count > 0

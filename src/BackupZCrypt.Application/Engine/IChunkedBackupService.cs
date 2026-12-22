@@ -4,15 +4,15 @@ using BackupZCrypt.Domain.Archive;
 namespace BackupZCrypt.Application.Engine;
 
 /// <summary>
-/// Performs chunk-based backup operations: splitting files into content-defined chunks
-/// that are individually compressed, encrypted, and recorded in an encrypted manifest.
+/// Performs chunk-based backup operations: splitting files into content-defined chunks that are
+/// optionally compressed, individually encrypted, and recorded in an encrypted manifest.
 /// </summary>
 internal interface IChunkedBackupService
 {
     /// <summary>
-    /// Returns the engine with every operation sharing what the given scope holds: the walk of the
-    /// source and the keys derived from the password, so a preview and the operation it previews walk
-    /// the source and derive the keys once.
+    /// Returns the engine with every operation but a verification sharing what the given scope holds:
+    /// the walk of the source and the keys derived from the password, so a preview and the operation it
+    /// previews walk the source and derive the keys once.
     /// </summary>
     /// <param name="operationScope">The scope of the operation, owned and disposed of by the caller.</param>
     /// <returns>The engine bound to <paramref name="operationScope"/>.</returns>
@@ -38,7 +38,8 @@ internal interface IChunkedBackupService
     );
 
     /// <summary>
-    /// Updates an existing chunked backup, re-chunking only changed files and pruning orphaned chunks.
+    /// Updates an existing chunked backup, re-chunking only new or changed files and pruning the packs
+    /// no file references any more.
     /// </summary>
     /// <param name="sourcePath">The source directory whose current state is compared against the backup.</param>
     /// <param name="destinationPath">The directory containing the existing backup to update.</param>
@@ -72,10 +73,11 @@ internal interface IChunkedBackupService
     );
 
     /// <summary>
-    /// Verifies the integrity of a chunked backup without writing any files: it decrypts the
+    /// Verifies the integrity of a chunked backup without restoring any file: it decrypts the
     /// manifest, then decrypts, authenticates, and re-hashes every distinct chunk the files list, once
     /// each and pack by pack, reporting any file whose chunks are missing, corrupted, or do not match
-    /// the manifest.
+    /// the manifest. A pack holding a damaged chunk is renamed, so the next update regenerates its
+    /// chunks from the source.
     /// </summary>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="password">The password the archive's keys are derived from.</param>

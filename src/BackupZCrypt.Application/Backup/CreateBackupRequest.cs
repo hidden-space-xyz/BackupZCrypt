@@ -19,8 +19,8 @@ namespace BackupZCrypt.Application.Backup;
 /// <param name="CheckPasswordBreach">
 /// Whether to check the password against known data breaches before the archive is written: a breached
 /// password is refused, and a check that cannot be completed raises a warning the user may proceed past.
-/// Every call checks again, so a request that proceeds past that warning still refuses a password the
-/// service now reports as breached.
+/// The check is made once per request object, so the copy that proceeds past that warning is checked
+/// again and still refused when the service now reports the password as breached.
 /// </param>
 public sealed record class CreateBackupRequest(
     string SourcePath,

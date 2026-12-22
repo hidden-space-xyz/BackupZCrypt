@@ -67,6 +67,7 @@ public static class BackupLayout
     /// </summary>
     /// <param name="fileName">The file name to test.</param>
     /// <returns><see langword="true"/> for a pack file name.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="fileName"/> is <see langword="null"/>.</exception>
     public static bool IsPackFileName(string fileName)
     {
         ArgumentNullException.ThrowIfNull(fileName);
@@ -81,6 +82,7 @@ public static class BackupLayout
     /// </summary>
     /// <param name="fileName">The file name to test.</param>
     /// <returns><see langword="true"/> for a quarantined pack file name.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="fileName"/> is <see langword="null"/>.</exception>
     public static bool IsQuarantinedPackFileName(string fileName)
     {
         ArgumentNullException.ThrowIfNull(fileName);
@@ -94,6 +96,7 @@ public static class BackupLayout
     /// </summary>
     /// <param name="fileName">The file name to test.</param>
     /// <returns><see langword="true"/> for a temporary file name.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="fileName"/> is <see langword="null"/>.</exception>
     public static bool IsTemporaryFileName(string fileName)
     {
         ArgumentNullException.ThrowIfNull(fileName);

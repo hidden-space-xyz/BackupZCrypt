@@ -467,6 +467,10 @@ public sealed class OperationDialogTests(HeadlessSession session)
         Assert.Equal("Card", focused?.Name);
     }
 
+    /// <summary>
+    /// The operation overlay shown over a page with a text box and a default button whose clicks it counts, with the
+    /// parts of the overlay the tests act on and read.
+    /// </summary>
     private sealed class DialogOverPage : IDisposable
     {
         private readonly OverlayLayer layer;

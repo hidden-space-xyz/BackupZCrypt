@@ -35,8 +35,9 @@ internal sealed class BackupRequestValidator(
     private const long FatPackFileLimit = 16_000;
 
     /// <summary>
-    /// The source walk done for a request, kept for as long as the request object lives so the
-    /// error and warning passes over the same request walk the tree once.
+    /// The source walk done for a request, kept until <see cref="TakeSourceSnapshot"/> hands it over or
+    /// the request object is collected, so the error and warning passes over the same request walk the
+    /// tree once.
     /// </summary>
     private static readonly ConditionalWeakTable<BackupRequest, CachedScan> ScanCache = [];
 
@@ -96,7 +97,7 @@ internal sealed class BackupRequestValidator(
         this.ValidateDestination(request, destinationPath, errors);
         ValidatePassword(request, errors);
         ValidateConfirmPassword(request, errors);
-        ValidateAlgorithms(request, errors);
+        this.ValidateAlgorithms(request, errors);
         this.ValidatePathOverlap(request, sourcePath, destinationPath, errors);
 
         if (

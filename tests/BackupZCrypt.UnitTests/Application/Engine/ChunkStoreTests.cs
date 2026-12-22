@@ -703,6 +703,9 @@ public sealed class ChunkStoreTests : IDisposable
         ];
     }
 
+    /// <summary>
+    /// A cipher that fails to encrypt every chunk.
+    /// </summary>
     private sealed class FailingEncryption : IEncryptionAlgorithmStrategy
     {
         public EncryptionAlgorithm Id => EncryptionAlgorithm.XChaCha20Poly1305;

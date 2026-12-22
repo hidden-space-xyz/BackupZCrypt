@@ -21,8 +21,7 @@ namespace BackupZCrypt.PerformanceTests.Archive;
 /// The manifest is shaped like a real one: paths a few folders deep, one chunk per file with an
 /// occasional large file of several, two in three chunks stored compressed, a pack per two hundred
 /// files, modification times to the tick as file systems record them, and an occasional read-only
-/// file. It is encrypted with the cipher recommended on this
-/// machine, as a new archive is.
+/// file. It is encrypted with the cipher recommended on this machine, as a new archive is.
 /// </remarks>
 [MemoryDiagnoser]
 [BenchmarkCategory(BenchmarkCategories.Manifest)]

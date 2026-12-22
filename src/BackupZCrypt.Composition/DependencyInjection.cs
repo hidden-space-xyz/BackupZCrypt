@@ -25,10 +25,10 @@ namespace BackupZCrypt.Composition;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers every service the application is built from: the strategy registry, the
-    /// encryption / key-derivation / compression / chunk hash / chunking strategies, the file-system, settings, and
-    /// password adapters, the backup engine, and the use-case services a front end calls with the validators
-    /// behind them.
+    /// Registers every service the application is built from: the strategy registry, the encryption /
+    /// key-derivation / compression / chunk hash / chunking strategies, the file-system, settings, and
+    /// password adapters, the backup engine, and the use-case services a front end calls with the
+    /// validator behind them.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -54,8 +54,7 @@ public static class DependencyInjection
     /// <para>
     /// A front end depends only on the use-case services: <see cref="IBackupOperations"/>,
     /// <see cref="ISettingsStore"/>, <see cref="IPasswordService"/>, and
-    /// <see cref="IAlgorithmCatalog"/>. Every other
-    /// registration is a collaborator of these.
+    /// <see cref="IAlgorithmCatalog"/>. Every other registration is a collaborator of these.
     /// </para>
     /// </remarks>
     /// <param name="services">The service collection to add the registrations to.</param>
