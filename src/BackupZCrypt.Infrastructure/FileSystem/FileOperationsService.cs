@@ -12,8 +12,33 @@ namespace BackupZCrypt.Infrastructure.FileSystem;
 /// sequential-scan hints, using the caller's buffer size or the shared
 /// <see cref="StreamConstants.CopyBufferSize"/>.
 /// </summary>
-internal sealed class FileOperationsService : IFileOperationsService
+/// <param name="timeProvider">
+/// An optional clock the waits between the attempts of a rename are measured with; defaults to the
+/// system one.
+/// </param>
+internal sealed class FileOperationsService(TimeProvider? timeProvider = null) : IFileOperationsService
 {
+    /// <summary>
+    /// The number of times the rename that publishes a file is attempted while another program holds it.
+    /// </summary>
+    private const int MaximumRenameAttempts = 5;
+
+    /// <summary>
+    /// The Windows HRESULT raised when another process holds the file open without sharing it.
+    /// </summary>
+    private const int SharingViolation = unchecked((int)0x80070020);
+
+    /// <summary>
+    /// The Windows HRESULT raised when another process holds a lock on a region of the file.
+    /// </summary>
+    private const int LockViolation = unchecked((int)0x80070021);
+
+    /// <summary>
+    /// The wait after the first failed rename. Each later wait is twice as long as the one before, so
+    /// the attempts span a second and a half in total.
+    /// </summary>
+    private static readonly TimeSpan FirstRenameDelay = TimeSpan.FromMilliseconds(100);
+
     /// <summary>
     /// Enumerates files recursively under <paramref name="directoryPath"/>, skipping inaccessible
     /// entries. Reparse points of every kind (symbolic links, junctions, and others) are neither
@@ -206,9 +231,15 @@ internal sealed class FileOperationsService : IFileOperationsService
     /// the target only after the stream has closed successfully.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The temporary file is flushed to the storage device before it is renamed. Without that, a
     /// crash or power loss could persist the rename ahead of the data, leaving the target empty or
     /// garbled instead of holding either its old or its new contents.
+    /// </para>
+    /// <para>
+    /// On Windows the rename fails while another program, such as an antivirus or a synchronization
+    /// client, holds either file open, so it is attempted a few times before the write fails.
+    /// </para>
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
@@ -249,13 +280,57 @@ internal sealed class FileOperationsService : IFileOperationsService
 
             cancellationToken.ThrowIfCancellationRequested();
             ClearReadOnlyAttribute(finalPath);
-            File.Move(tempPath, finalPath, overwrite: true);
+            await this.RenameIntoPlaceAsync(tempPath, finalPath, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             _ = TryDeleteTemporaryFile(tempPath);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Renames a complete temporary file to its final path, trying again after a wait while another
+    /// program holds either file on Windows.
+    /// </summary>
+    /// <param name="tempPath">The complete temporary file.</param>
+    /// <param name="finalPath">The path the file is published at.</param>
+    /// <param name="cancellationToken">A token to stop trying.</param>
+    /// <returns>A task that completes once the file has been renamed.</returns>
+    /// <exception cref="IOException">The rename failed, or a file was still held at the last attempt.</exception>
+    /// <exception cref="UnauthorizedAccessException">
+    /// Access was denied, or the target was still held, at the last attempt.
+    /// </exception>
+    private async Task RenameIntoPlaceAsync(string tempPath, string finalPath, CancellationToken cancellationToken)
+    {
+        var delay = FirstRenameDelay;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, finalPath, overwrite: true);
+                return;
+            }
+            catch (Exception exception)
+                when (attempt < MaximumRenameAttempts && OperatingSystem.IsWindows() && MayBeHeld(exception))
+            {
+                await Task.Delay(delay, timeProvider ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                delay *= 2;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a rename failed the way it does on Windows while another program holds one of
+    /// the files. A target held open is reported as a denied access, whatever it is shared for.
+    /// </summary>
+    /// <param name="exception">The exception the rename failed with.</param>
+    /// <returns><see langword="true"/> if the rename may succeed once the file is let go.</returns>
+    private static bool MayBeHeld(Exception exception)
+    {
+        return exception is UnauthorizedAccessException or IOException { HResult: SharingViolation or LockViolation };
     }
 
     /// <summary>

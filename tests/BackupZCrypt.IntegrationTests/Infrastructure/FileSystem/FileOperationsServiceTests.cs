@@ -217,6 +217,114 @@ public sealed class FileOperationsServiceTests
     }
 
     [Fact]
+    internal async Task WriteFileAtomicallyWaitsForAProgramReadingTheTarget()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
+
+        using TemporaryDirectory directory = new();
+        var path = directory.WriteText("target.txt", "old");
+        using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        InstantClock clock = new(wait =>
+        {
+            if (wait is 2)
+            {
+                holder.Dispose();
+            }
+        });
+
+        await new FileOperationsService(clock).WriteFileAtomicallyAsync(
+            path,
+            async (stream, token) => await stream.WriteAsync("new"u8.ToArray(), token),
+            BackupWorkspace.Token
+        );
+
+        Assert.Equal("new", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
+        Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+        Assert.Equal([100, 200], clock.Waits);
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyWaitsForAProgramReadingTheTemporaryFile()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a file another program holds.");
+
+        using TemporaryDirectory directory = new();
+        var path = directory.Combine("target.txt");
+        FileStream? holder = null;
+        InstantClock clock = new(_ => holder!.Dispose());
+
+        await new FileOperationsService(clock).WriteFileAtomicallyAsync(
+            path,
+            async (stream, token) =>
+            {
+                await stream.WriteAsync("new"u8.ToArray(), token);
+                holder = File.Open(
+                    Assert.Single(Directory.GetFiles(directory.FullPath)),
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite
+                );
+            },
+            BackupWorkspace.Token
+        );
+
+        Assert.Equal("new", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
+        Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+        Assert.Equal([100], clock.Waits);
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyGivesUpOnATargetThatStaysHeldAndKeepsIt()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
+
+        using TemporaryDirectory directory = new();
+        var path = directory.WriteText("target.txt", "previous");
+        using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        InstantClock clock = new(static _ => { });
+
+        _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
+                path,
+                async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
+                BackupWorkspace.Token
+            )
+        );
+
+        Assert.Equal([100, 200, 400, 800], clock.Waits);
+        Assert.Equal("previous", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
+        Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyCancelledWhileItWaitsForTheTargetNeverPublishes()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
+
+        using TemporaryDirectory directory = new();
+        var path = directory.WriteText("target.txt", "previous");
+        using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
+        InstantClock clock = new(_ =>
+        {
+            holder.Dispose();
+            cancellation.Cancel();
+        });
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
+                path,
+                async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
+                cancellation.Token
+            )
+        );
+
+        Assert.Equal([100], clock.Waits);
+        Assert.Equal("previous", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
+        Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+    }
+
+    [Fact]
     internal async Task WriteFileAtomicallyRefusesAPathWithoutAParentFolder()
     {
         var root = Path.GetPathRoot(Path.GetTempPath())!;
@@ -283,5 +391,23 @@ public sealed class FileOperationsServiceTests
         );
 
         Assert.True(BackupLayout.IsTemporaryFileName(Path.GetFileName(temporary!)));
+    }
+
+    /// <summary>
+    /// A clock whose waits end at once, which records how many milliseconds each one was asked to last.
+    /// </summary>
+    /// <param name="onWait">Runs when a wait starts, given how many have started so far.</param>
+    private sealed class InstantClock(Action<int> onWait) : TimeProvider
+    {
+        private readonly List<double> waits = [];
+
+        public IReadOnlyList<double> Waits => this.waits;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            this.waits.Add(dueTime.TotalMilliseconds);
+            onWait(this.waits.Count);
+            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 }
