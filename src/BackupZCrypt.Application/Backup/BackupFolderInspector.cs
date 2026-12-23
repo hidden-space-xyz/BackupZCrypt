@@ -15,17 +15,19 @@ internal static class BackupFolderInspector
     /// </summary>
     /// <param name="fileOperationsService">The service used to list the folder.</param>
     /// <param name="directoryPath">The folder to inspect.</param>
-    /// <param name="containsManifest">Receives whether the folder holds a manifest.</param>
+    /// <param name="containsBackup">
+    /// Receives whether the folder holds a manifest or pack files, which a new backup written there deletes.
+    /// </param>
     /// <returns><see langword="true"/> when every entry belongs to a backup.</returns>
     internal static bool ContainsOnlyBackupFiles(
         this IFileOperationsService fileOperationsService,
         string directoryPath,
-        out bool containsManifest
+        out bool containsBackup
     )
     {
         ArgumentNullException.ThrowIfNull(fileOperationsService);
 
-        containsManifest = false;
+        containsBackup = false;
 
         foreach (var name in fileOperationsService.GetDirectoryEntryNames(directoryPath))
         {
@@ -36,7 +38,7 @@ internal static class BackupFolderInspector
                 && fileOperationsService.FileExists(fullPath)
             )
             {
-                containsManifest = true;
+                containsBackup = true;
                 continue;
             }
 
@@ -44,9 +46,10 @@ internal static class BackupFolderInspector
                 string.Equals(name, BackupConstants.ChunksDirectoryName, StringComparison.OrdinalIgnoreCase)
                 && fileOperationsService.DirectoryExists(fullPath)
                 && !fileOperationsService.IsReparsePoint(fullPath)
-                && ContainsOnlyPackFiles(fileOperationsService, fullPath)
+                && ContainsOnlyPackFiles(fileOperationsService, fullPath, out var containsPacks)
             )
             {
+                containsBackup |= containsPacks;
                 continue;
             }
 
@@ -73,18 +76,28 @@ internal static class BackupFolderInspector
     /// </summary>
     /// <param name="fileOperationsService">The service used to list the folder.</param>
     /// <param name="chunksDirectory">The chunks directory to inspect.</param>
+    /// <param name="containsPacks">Receives whether the directory holds a pack file, quarantined or not.</param>
     /// <returns><see langword="true"/> when every entry is a file this program writes there.</returns>
     private static bool ContainsOnlyPackFiles(
         IFileOperationsService fileOperationsService,
-        string chunksDirectory
+        string chunksDirectory,
+        out bool containsPacks
     )
     {
-        return fileOperationsService
-            .GetDirectoryEntryNames(chunksDirectory)
-            .All(static name =>
-                BackupLayout.IsPackFileName(name)
-                || BackupLayout.IsQuarantinedPackFileName(name)
-                || BackupLayout.IsTemporaryFileName(name)
-            );
+        containsPacks = false;
+
+        foreach (var name in fileOperationsService.GetDirectoryEntryNames(chunksDirectory))
+        {
+            if (BackupLayout.IsPackFileName(name) || BackupLayout.IsQuarantinedPackFileName(name))
+            {
+                containsPacks = true;
+            }
+            else if (!BackupLayout.IsTemporaryFileName(name))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -259,6 +259,28 @@ public sealed class RoundTripTests
     }
 
     [Fact]
+    internal async Task CreatingOverPacksLeftWithoutAManifestAsksFirstThenDeletesThem()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("first.txt", DeterministicData.CompressibleBytes(5_000, 24));
+        _ = (await workspace.CreateAsync()).Completed();
+        var oldPacks = workspace.PackFiles();
+        File.Delete(workspace.ManifestPath);
+        var remains = workspace.BackupSnapshot();
+
+        var pending = (await workspace.CreateAsync()).PendingWarnings();
+        DirectorySnapshot.AssertEquivalent(remains, workspace.BackupSnapshot());
+
+        _ = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(["DestinationContainsBackup"], pending),
+            () => Assert.Single(workspace.PackFiles()),
+            () => Assert.Empty(workspace.PackFiles().Intersect(oldPacks))
+        );
+    }
+
+    [Fact]
     internal async Task RestoreReappliesModificationTimesAndTheReadOnlyFlag()
     {
         using BackupWorkspace workspace = new();

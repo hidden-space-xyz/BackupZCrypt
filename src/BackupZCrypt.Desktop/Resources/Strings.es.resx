@@ -172,7 +172,7 @@
     <value>Crear una copia</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Selecciona la carpeta de origen, con los archivos que se van a copiar, y una carpeta de destino vacía. Introduce una contraseña y confírmala; «Generar contraseña» crea una aleatoria de 50 caracteres. Sin la contraseña no es posible recuperar los archivos, así que guárdala en un lugar seguro. Si la carpeta de destino ya contiene una copia, la anterior solo se sustituye cuando la nueva se ha escrito por completo.</value>
+    <value>Selecciona la carpeta de origen, con los archivos que se van a copiar, y una carpeta de destino vacía. Introduce una contraseña y confírmala; «Generar contraseña» crea una aleatoria de 50 caracteres. Sin la contraseña no es posible recuperar los archivos, así que guárdala en un lugar seguro. Si la carpeta de destino ya contiene una copia, al crear otra se borra la anterior, una vez escrita la nueva.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Actualizar una copia</value>
@@ -646,7 +646,7 @@
     <value>La carpeta de destino contiene archivos que no pertenecen a una copia. Selecciona una carpeta vacía o una que contenga una copia anterior, que se sustituirá. No se modificó nada.</value>
   </data>
   <data name="DestinationContainsBackup" xml:space="preserve">
-    <value>La carpeta de destino ya contiene una copia. Se sustituirá cuando la nueva se haya escrito por completo; hasta entonces se conserva intacta.</value>
+    <value>La carpeta de destino contiene una copia anterior o los restos de una. Al crear la nueva se borrará, incluidos los archivos guardados en ella que ya no están en la carpeta de origen o que ahora no se pueden leer. Una copia anterior se conserva hasta que la nueva se haya escrito.</value>
   </data>
   <data name="DestinationIsFile" xml:space="preserve">
     <value>El destino debe ser una carpeta, no un archivo.</value>

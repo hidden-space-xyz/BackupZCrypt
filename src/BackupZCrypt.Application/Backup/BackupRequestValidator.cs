@@ -254,7 +254,7 @@ internal sealed class BackupRequestValidator(
     /// <summary>
     /// Reports an empty destination path, a destination whose drive cannot be reached, a destination
     /// that is a file, and — for a create — a destination folder that holds anything other than a
-    /// backup, which a create must never overwrite.
+    /// backup, which a create must never overwrite, or that cannot be listed to find out.
     /// </summary>
     /// <remarks>
     /// A root that cannot be determined at all is not an error on its own; only a known root that
@@ -318,9 +318,9 @@ internal sealed class BackupRequestValidator(
         {
             errors.Add(new LocalizableMessage(MessageCode.DestinationAccessDenied));
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            return;
+            errors.Add(new LocalizableMessage(MessageCode.DestinationInvalidFormat, FailureReason.From(ex)));
         }
     }
 
@@ -528,7 +528,8 @@ internal sealed class BackupRequestValidator(
     }
 
     /// <summary>
-    /// Warns when a create is about to replace a backup already in the destination folder.
+    /// Warns when a create is about to delete a backup in the destination folder, or the pack files left
+    /// of one, and when that folder cannot be listed to find out.
     /// </summary>
     /// <param name="destinationPath">The normalized destination path.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
@@ -538,8 +539,8 @@ internal sealed class BackupRequestValidator(
         {
             if (
                 fileOperations.DirectoryExists(destinationPath)
-                && fileOperations.ContainsOnlyBackupFiles(destinationPath, out var containsManifest)
-                && containsManifest
+                && fileOperations.ContainsOnlyBackupFiles(destinationPath, out var containsBackup)
+                && containsBackup
             )
             {
                 warnings.Add(new LocalizableMessage(MessageCode.DestinationContainsBackup));
@@ -547,7 +548,7 @@ internal sealed class BackupRequestValidator(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return;
+            warnings.Add(new LocalizableMessage(MessageCode.DestinationInvalidFormat, FailureReason.From(exception)));
         }
     }
 

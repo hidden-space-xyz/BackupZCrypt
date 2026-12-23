@@ -22,8 +22,8 @@ public sealed class BackupFolderInspectorTests
         var fileSystem = new InMemoryFileSystem();
         _ = fileSystem.AddDirectory(Folder);
 
-        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsManifest));
-        Assert.False(containsManifest);
+        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsBackup));
+        Assert.False(containsBackup);
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class BackupFolderInspectorTests
         _ = fileSystem.AddFile(Path.Join(Folder, "chunks", Pack + BackupConstants.QuarantineExtension), [1]);
         _ = fileSystem.AddFile(Path.Join(Folder, "chunks", Temporary), [1]);
 
-        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsManifest));
-        Assert.True(containsManifest);
+        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsBackup));
+        Assert.True(containsBackup);
     }
 
     [Fact]
@@ -49,8 +49,33 @@ public sealed class BackupFolderInspectorTests
         _ = fileSystem.AddFile(Path.Join(Folder, "Backup.Lock"), []);
         _ = fileSystem.AddFile(Path.Join(Folder, "CHUNKS", "0123456789ABCDEF0123456789ABCDEF.BZC"), [1]);
 
-        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsManifest));
-        Assert.True(containsManifest);
+        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsBackup));
+        Assert.True(containsBackup);
+    }
+
+    [Theory]
+    [InlineData(BackupConstants.ManifestFileName)]
+    [InlineData("chunks/" + Pack)]
+    [InlineData("chunks/" + Pack + BackupConstants.QuarantineExtension)]
+    internal void AManifestOrAPackOnItsOwnIsABackup(string relativePath)
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Folder, ManifestPathPolicy.ToPlatformPath(relativePath)), [1]);
+
+        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsBackup));
+        Assert.True(containsBackup);
+    }
+
+    [Fact]
+    internal void AFolderHoldingOnlyItsLockAndTemporaryFilesContainsNoBackup()
+    {
+        var fileSystem = new InMemoryFileSystem();
+        _ = fileSystem.AddFile(Path.Join(Folder, BackupConstants.LockFileName), []);
+        _ = fileSystem.AddFile(Path.Join(Folder, Temporary), [1]);
+        _ = fileSystem.AddFile(Path.Join(Folder, "chunks", Temporary), [1]);
+
+        Assert.True(fileSystem.ContainsOnlyBackupFiles(Folder, out var containsBackup));
+        Assert.False(containsBackup);
     }
 
     [Theory]

@@ -50,8 +50,8 @@ public enum MessageCode
     DestinationDriveNotAccessibleFormat = 8,
 
     /// <summary>
-    /// The destination path could not be inspected to determine its drive; formatted with the
-    /// detail of the failure.
+    /// The destination path could not be inspected to determine its drive or, for a create, what it
+    /// holds; formatted with the detail of the failure.
     /// </summary>
     DestinationInvalidFormat = 9,
 
@@ -200,8 +200,8 @@ public enum MessageCode
     DestinationNotEmpty = 59,
 
     /// <summary>
-    /// A create was pointed at a folder that already holds a backup, which is replaced only once the
-    /// new backup has been written completely.
+    /// A create was pointed at a folder that holds a backup, or the pack files left of one, which the
+    /// create deletes.
     /// </summary>
     DestinationContainsBackup = 60,
 

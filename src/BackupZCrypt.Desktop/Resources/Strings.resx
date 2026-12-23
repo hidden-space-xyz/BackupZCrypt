@@ -172,7 +172,7 @@
     <value>Create a backup</value>
   </data>
   <data name="HelpCreateText" xml:space="preserve">
-    <value>Select the source folder, which holds the files to back up, and an empty destination folder. Enter a password and confirm it; “Generate password” creates a random one of 50 characters. The files cannot be recovered without the password, so keep it in a safe place. If the destination folder already holds a backup, the earlier one is replaced only once the new one has been written completely.</value>
+    <value>Select the source folder, which holds the files to back up, and an empty destination folder. Enter a password and confirm it; “Generate password” creates a random one of 50 characters. The files cannot be recovered without the password, so keep it in a safe place. If the destination folder already holds a backup, creating the new one deletes it once the new one has been written.</value>
   </data>
   <data name="HelpUpdateTitle" xml:space="preserve">
     <value>Update a backup</value>
@@ -646,7 +646,7 @@
     <value>The destination folder contains files that do not belong to a backup. Select an empty folder, or one that holds a previous backup, which will be replaced. Nothing was changed.</value>
   </data>
   <data name="DestinationContainsBackup" xml:space="preserve">
-    <value>The destination folder already holds a backup. It will be replaced once the new backup has been written completely; until then it is kept intact.</value>
+    <value>The destination folder holds a previous backup, or the remains of one. Creating the new backup deletes it, including its copies of files that are no longer in the source folder or cannot be read now. An earlier backup is kept until the new one has been written.</value>
   </data>
   <data name="DestinationIsFile" xml:space="preserve">
     <value>The destination must be a folder, not a file.</value>

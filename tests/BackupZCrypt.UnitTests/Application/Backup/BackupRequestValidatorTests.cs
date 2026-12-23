@@ -303,7 +303,7 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Fact]
-    internal async Task ACreateIntoADestinationThatFailsToListIsLeftToTheRun()
+    internal async Task ACreateIntoADestinationThatFailsToListIsReportedWithTheReason()
     {
         var fixture = new Fixture();
         var destination = fixture.FileSystem.AddDirectory(Destination);
@@ -312,7 +312,15 @@ public sealed class BackupRequestValidatorTests
 
         var errors = await fixture.ErrorsAsync(Create());
 
-        Assert.Empty(errors);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DestinationInvalidFormat,
+                    MessageAssert.Message(MessageCode.ReasonIoErrorFormat, "busy")
+                ),
+            ],
+            errors
+        );
     }
 
     [Theory]
@@ -722,24 +730,54 @@ public sealed class BackupRequestValidatorTests
         MessageAssert.Codes([MessageCode.DestinationContainsBackup], warnings);
     }
 
-    [Fact]
-    internal async Task AFolderWithLeftoversButNoManifestHoldsNoBackupToReplace()
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef.bzc")]
+    [InlineData("0123456789abcdef0123456789abcdef.bzc" + BackupConstants.QuarantineExtension)]
+    internal async Task ACreateThatDeletesPacksLeftWithoutAManifestWarnsAboutIt(string pack)
     {
         var fixture = new Fixture();
-        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "chunks", "0123456789abcdef0123456789abcdef.bzc"), [1]);
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "chunks", pack), [1]);
+
+        var warnings = await fixture.WarningsAsync(Create());
+
+        MessageAssert.Codes([MessageCode.DestinationContainsBackup], warnings);
+    }
+
+    [Fact]
+    internal async Task AFolderWithLeftoversButNoPackHoldsNoBackupToReplace()
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, BackupConstants.LockFileName), []);
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "chunks", ".0123456789abcdef01234567.tmp"), [1]);
 
         Assert.Empty(await fixture.WarningsAsync(Create()));
     }
 
-    [Fact]
-    internal async Task ADestinationThatCannotBeListedRaisesNoReplacementWarningButTheOthersStillRun()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task ADestinationThatCannotBeListedIsWarnedAboutWithTheReasonAndTheOthersStillRun(bool accessDenied)
     {
         var fixture = new Fixture { Strength = PasswordStrength.Fair };
-        fixture.FileSystem.MarkInaccessible(fixture.FileSystem.AddDirectory(Destination));
+        var destination = fixture.FileSystem.AddDirectory(Destination);
+        fixture.FileSystem.Fault = (operation, path) => operation is FileOperation.List && path == destination
+            ? accessDenied ? new UnauthorizedAccessException("denied") : new IOException("busy")
+            : null;
 
         var warnings = await fixture.WarningsAsync(Create());
 
-        MessageAssert.Codes([MessageCode.WeakPasswordWarning], warnings);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DestinationInvalidFormat,
+                    accessDenied
+                        ? MessageAssert.Message(MessageCode.ReasonAccessDenied)
+                        : MessageAssert.Message(MessageCode.ReasonIoErrorFormat, "busy")
+                ),
+                MessageAssert.Message(MessageCode.WeakPasswordWarning),
+            ],
+            warnings
+        );
     }
 
     [Theory]

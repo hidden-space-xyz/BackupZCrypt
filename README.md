@@ -82,7 +82,7 @@ is nothing else to install.
 
 | Page    | What you can do                                                                                                   |
 | ------- | ----------------------------------------------------------------------------------------------------------------- |
-| Create  | Encrypt a folder into an empty destination; a previous backup there is replaced only once the new one is complete |
+| Create  | Encrypt a folder into an empty destination; a previous backup there is deleted only once the new one is written   |
 | Update  | Encrypt only new or changed data, after seeing which deleted files will leave the backup                          |
 | Restore | Recover your files on any platform, with their folders, dates and attributes                                      |
 | Verify  | Confirm that a backup is complete and intact without restoring it                                                 |
