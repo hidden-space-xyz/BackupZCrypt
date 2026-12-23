@@ -33,7 +33,7 @@ internal static class FileOperationsServiceExtensions
         return fileOperationsService.WriteFileAtomicallyAsync(
             finalPath,
             (stream, token) => stream.WriteAsync(bytes, token).AsTask(),
-            cancellationToken
+            cancellationToken: cancellationToken
         );
     }
 

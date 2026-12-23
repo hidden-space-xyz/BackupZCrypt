@@ -235,6 +235,23 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    internal async Task ARestoredFileIsCreatedWithItsRecordedModeEvenIfItsMetadataCannotBeApplied()
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("private.key", [1]);
+        _ = engine.AddSourceFile("notes.txt", [2]);
+        engine.FileSystem.SetAttributes(EngineHarness.SourceFile("private.key"), isReadOnly: false, isHidden: false, unixMode: 384);
+        Assert.True((await engine.CreateAsync()).IsSuccess);
+        engine.FileSystem.Fault = (operation, _) => operation is FileOperation.ApplyMetadata ? new IOException() : null;
+
+        var result = await engine.RestoreAsync();
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(384, engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("private.key")).UnixMode);
+        Assert.Null(engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("notes.txt")).UnixMode);
+    }
+
+    [Fact]
     internal async Task AnUnexpectedFailureStopsTheRestore()
     {
         var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]));

@@ -120,11 +120,17 @@ public interface IFileOperationsService
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
+    /// <param name="unixMode">
+    /// The Unix permission bits the sibling is created with, so the file is never more open than they
+    /// allow, not even while it is written, or <see langword="null"/> for the default ones. Ignored on
+    /// Windows.
+    /// </param>
     /// <param name="cancellationToken">A token to cancel the operation before publication.</param>
     /// <returns>A task that completes after the temporary file has been renamed into place.</returns>
     public Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        int? unixMode = null,
         CancellationToken cancellationToken = default
     );
 

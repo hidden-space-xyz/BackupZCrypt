@@ -145,7 +145,7 @@ public sealed class FileOperationsServiceTests
         await this.service.WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync(content, token),
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal(content, await File.ReadAllBytesAsync(path, BackupWorkspace.Token));
@@ -173,10 +173,36 @@ public sealed class FileOperationsServiceTests
                 await reader.CopyToAsync(copy, token);
                 onDisk = copy.ToArray();
             },
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal("small"u8.ToArray(), onDisk);
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyCreatesTheTemporaryFileNoMoreOpenThanTheModeItIsGivenOutsideWindows()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no Unix permission bits.");
+
+        using TemporaryDirectory directory = new();
+        var path = directory.Combine("private.key");
+        const int mode = 0b110_000_000;
+        FileMetadataService metadata = new();
+        int? whileWriting = null;
+
+        await this.service.WriteFileAtomicallyAsync(
+            path,
+            (_, _) =>
+            {
+                whileWriting = metadata.GetFileMetadata(Assert.Single(Directory.GetFiles(directory.FullPath))).UnixMode;
+                return Task.CompletedTask;
+            },
+            mode | 0b1_000_000_000,
+            BackupWorkspace.Token
+        );
+
+        Assert.Equal(mode, whileWriting);
+        Assert.Equal(mode, metadata.GetFileMetadata(path).UnixMode);
     }
 
     [Fact]
@@ -189,7 +215,7 @@ public sealed class FileOperationsServiceTests
         await this.service.WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync("new"u8.ToArray(), token),
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal("new", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
@@ -209,7 +235,7 @@ public sealed class FileOperationsServiceTests
                     await stream.WriteAsync(DeterministicData.RandomBytes(100_000, 162), token);
                     throw new InvalidOperationException("writer failed");
                 },
-                BackupWorkspace.Token
+                cancellationToken: BackupWorkspace.Token
             )
         );
 
@@ -235,7 +261,7 @@ public sealed class FileOperationsServiceTests
                     await stream.WriteAsync("replacement"u8.ToArray(), BackupWorkspace.Token);
                     await cancellation.CancelAsync();
                 },
-                cancellation.Token
+                cancellationToken: cancellation.Token
             )
         );
 
@@ -262,7 +288,7 @@ public sealed class FileOperationsServiceTests
         await new FileOperationsService(clock).WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync("new"u8.ToArray(), token),
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal("new", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
@@ -292,7 +318,7 @@ public sealed class FileOperationsServiceTests
                     FileShare.ReadWrite
                 );
             },
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal("new", await File.ReadAllTextAsync(path, BackupWorkspace.Token));
@@ -314,7 +340,7 @@ public sealed class FileOperationsServiceTests
             () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
                 path,
                 async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
-                BackupWorkspace.Token
+                cancellationToken: BackupWorkspace.Token
             )
         );
 
@@ -342,7 +368,7 @@ public sealed class FileOperationsServiceTests
             () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
                 path,
                 async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
-                cancellation.Token
+                cancellationToken: cancellation.Token
             )
         );
 
@@ -357,7 +383,7 @@ public sealed class FileOperationsServiceTests
         var root = Path.GetPathRoot(Path.GetTempPath())!;
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => this.service.WriteFileAtomicallyAsync(root, static (_, _) => Task.CompletedTask, BackupWorkspace.Token)
+            () => this.service.WriteFileAtomicallyAsync(root, static (_, _) => Task.CompletedTask, cancellationToken: BackupWorkspace.Token)
         );
     }
 
@@ -414,7 +440,7 @@ public sealed class FileOperationsServiceTests
                 temporary = Assert.Single(Directory.GetFiles(directory.FullPath));
                 return Task.CompletedTask;
             },
-            BackupWorkspace.Token
+            cancellationToken: BackupWorkspace.Token
         );
 
         Assert.True(BackupLayout.IsTemporaryFileName(Path.GetFileName(temporary!)));

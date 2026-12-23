@@ -134,11 +134,12 @@ internal sealed class InterceptingFileOperations(IFileOperationsService inner) :
     public async Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        int? unixMode = null,
         CancellationToken cancellationToken = default
     )
     {
         this.Intercept(nameof(this.WriteFileAtomicallyAsync), finalPath);
-        await inner.WriteFileAtomicallyAsync(finalPath, writer, cancellationToken);
+        await inner.WriteFileAtomicallyAsync(finalPath, writer, unixMode, cancellationToken);
     }
 
     public async Task<byte[]> ReadAllBytesBoundedAsync(

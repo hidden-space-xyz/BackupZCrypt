@@ -314,6 +314,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
     public async Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        int? unixMode = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -340,7 +341,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
         lock (this.gate)
         {
-            this.files[normalized] = new FileNode(stream.ToArray(), DefaultWriteTime);
+            this.files[normalized] = new FileNode(stream.ToArray(), DefaultWriteTime) { UnixMode = unixMode };
         }
     }
 

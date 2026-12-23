@@ -620,6 +620,7 @@ internal sealed class BackupRestorer(
                 destFilePath,
                 (destStream, token) =>
                     reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token),
+                fileEntry.UnixMode,
                 cancellationToken
             )
             .ConfigureAwait(false);

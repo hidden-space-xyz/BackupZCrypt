@@ -213,19 +213,27 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// nobody wipes, and writers hand over whole blocks anyway.
     /// </remarks>
     /// <param name="filePath">The path of the file to create.</param>
+    /// <param name="unixMode">
+    /// The Unix permission bits the file is created with, less the ones the process masks, or
+    /// <see langword="null"/> for the default ones. Ignored on Windows.
+    /// </param>
     /// <returns>A writable stream over the file.</returns>
-    private static FileStream CreateNewWriteStream(string filePath)
+    private static FileStream CreateNewWriteStream(string filePath, int? unixMode)
     {
-        return new FileStream(
-            filePath,
-            new FileStreamOptions
-            {
-                Access = FileAccess.Write,
-                Mode = FileMode.CreateNew,
-                Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-                BufferSize = 0,
-            }
-        );
+        FileStreamOptions options = new()
+        {
+            Access = FileAccess.Write,
+            Mode = FileMode.CreateNew,
+            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
+            BufferSize = 0,
+        };
+
+        if (!OperatingSystem.IsWindows() && unixMode is { } mode)
+        {
+            options.UnixCreateMode = (UnixFileMode)mode & (UnixFileMode)0x1FF;
+        }
+
+        return new FileStream(filePath, options);
     }
 
     /// <summary>
@@ -245,6 +253,10 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
+    /// <param name="unixMode">
+    /// The Unix permission bits the temporary file is created with, or <see langword="null"/> for the
+    /// default ones.
+    /// </param>
     /// <param name="cancellationToken">A token to cancel the operation before publication.</param>
     /// <returns>A task that completes after the temporary file has been renamed into place.</returns>
     /// <exception cref="ArgumentException"><paramref name="finalPath"/> is empty or white space.</exception>
@@ -255,6 +267,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     public async Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        int? unixMode = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -271,7 +284,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
 
         try
         {
-            await using (var stream = CreateNewWriteStream(tempPath))
+            await using (var stream = CreateNewWriteStream(tempPath, unixMode))
             {
                 await writer(stream, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);

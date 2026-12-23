@@ -52,7 +52,7 @@ public sealed class SettingsServiceTests
                 return Task.CompletedTask;
             });
         _ = this.files
-            .WriteFileAtomicallyAsync(Arg.Any<string>(), Arg.Any<Func<Stream, CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .WriteFileAtomicallyAsync(Arg.Any<string>(), Arg.Any<Func<Stream, CancellationToken, Task>>(), null, Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
                 this.calls.Add("write " + call.Arg<string>());
@@ -270,6 +270,7 @@ public sealed class SettingsServiceTests
         await this.files.Received(1).WriteFileAtomicallyAsync(
             Path.Join(SettingsDirectory, "language-settings.json"),
             Arg.Any<Func<Stream, CancellationToken, Task>>(),
+            null,
             cancellation.Token
         );
     }
@@ -279,7 +280,7 @@ public sealed class SettingsServiceTests
     {
         var failure = new UnauthorizedAccessException("Denied.");
         _ = this.files
-            .WriteFileAtomicallyAsync(Arg.Any<string>(), Arg.Any<Func<Stream, CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .WriteFileAtomicallyAsync(Arg.Any<string>(), Arg.Any<Func<Stream, CancellationToken, Task>>(), null, Arg.Any<CancellationToken>())
             .Returns(Task.FromException(failure));
 
         var exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(
