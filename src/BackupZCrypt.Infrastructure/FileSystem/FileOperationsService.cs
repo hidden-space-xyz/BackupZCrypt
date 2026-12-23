@@ -9,8 +9,7 @@ namespace BackupZCrypt.Infrastructure.FileSystem;
 /// <summary>
 /// File-system implementation of <see cref="IFileOperationsService"/> backed by
 /// <see cref="System.IO"/>. Stream factory methods open files asynchronously with
-/// sequential-scan hints, using the caller's buffer size or the shared
-/// <see cref="StreamConstants.CopyBufferSize"/>.
+/// sequential-scan hints.
 /// </summary>
 /// <param name="timeProvider">
 /// An optional clock the waits between the attempts of a rename are measured with; defaults to the
@@ -209,10 +208,13 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// are never followed or truncated, which lets callers publish through an atomic rename without
     /// exposing an overwrite-through-symlink window.
     /// </summary>
+    /// <remarks>
+    /// The stream has no buffer of its own: it would keep a copy of a restored file's plaintext that
+    /// nobody wipes, and writers hand over whole blocks anyway.
+    /// </remarks>
     /// <param name="filePath">The path of the file to create.</param>
-    /// <param name="bufferSize">The stream buffer size in bytes.</param>
     /// <returns>A writable stream over the file.</returns>
-    private static FileStream CreateNewWriteStream(string filePath, int bufferSize)
+    private static FileStream CreateNewWriteStream(string filePath)
     {
         return new FileStream(
             filePath,
@@ -221,7 +223,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
                 Access = FileAccess.Write,
                 Mode = FileMode.CreateNew,
                 Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-                BufferSize = bufferSize,
+                BufferSize = 0,
             }
         );
     }
@@ -269,9 +271,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
 
         try
         {
-            await using (
-                var stream = CreateNewWriteStream(tempPath, StreamConstants.CopyBufferSize)
-            )
+            await using (var stream = CreateNewWriteStream(tempPath))
             {
                 await writer(stream, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);

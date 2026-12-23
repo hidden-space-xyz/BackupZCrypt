@@ -93,7 +93,7 @@ internal sealed class ChunkStore(
         {
             await using var fileStream = fileOperationsService.OpenReadStream(
                 filePath,
-                StreamConstants.CopyBufferSize
+                bufferSize: 0
             );
 
             await foreach (

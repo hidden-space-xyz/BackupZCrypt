@@ -153,6 +153,33 @@ public sealed class FileOperationsServiceTests
     }
 
     [Fact]
+    internal async Task WriteFileAtomicallyHandsEveryWriteToTheFileInsteadOfBufferingIt()
+    {
+        using TemporaryDirectory directory = new();
+        byte[]? onDisk = null;
+
+        await this.service.WriteFileAtomicallyAsync(
+            directory.Combine("target.txt"),
+            async (stream, token) =>
+            {
+                await stream.WriteAsync("small"u8.ToArray(), token);
+                await using var reader = File.Open(
+                    Assert.Single(Directory.GetFiles(directory.FullPath)),
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite
+                );
+                using MemoryStream copy = new();
+                await reader.CopyToAsync(copy, token);
+                onDisk = copy.ToArray();
+            },
+            BackupWorkspace.Token
+        );
+
+        Assert.Equal("small"u8.ToArray(), onDisk);
+    }
+
+    [Fact]
     internal async Task WriteFileAtomicallyReplacesAReadOnlyFile()
     {
         using TemporaryDirectory directory = new();

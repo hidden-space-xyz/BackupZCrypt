@@ -12,6 +12,8 @@ using BackupZCrypt.TestUtilities.Fakes;
 using BackupZCrypt.UnitTests.Application.Support;
 using BackupZCrypt.UnitTests.Domain.Support;
 
+using NSubstitute;
+
 namespace BackupZCrypt.UnitTests.Application.Engine;
 
 /// <summary>
@@ -88,6 +90,27 @@ public sealed class ChunkStoreTests : IDisposable
             this.fileSystem.ReadFile(Assert.Single(context.Packs.WrittenPacks)).Length
         );
         AssertFull(context.Chunks);
+    }
+
+    [Fact]
+    internal async Task AFileIsReadWithoutAStreamBufferThatWouldKeepItsContent()
+    {
+        var path = Path.Join(Source, "secret.txt");
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        _ = fileOperations.OpenReadStream(path, Arg.Any<int>()).Returns(new MemoryStream([1, 2, 3]));
+        using var context = this.Context();
+
+        _ = await new ChunkStore(fileOperations, this.chunking).ChunkAndEncryptFileAsync(
+            path,
+            "secret.txt",
+            new FileMetadata(3, InMemoryFileSystem.DefaultWriteTime, false, false, null),
+            this.Target(CompressionMode.None),
+            context,
+            Tracker(),
+            TestContext.Current.CancellationToken
+        );
+
+        _ = fileOperations.Received(1).OpenReadStream(path, 0);
     }
 
     [Fact]

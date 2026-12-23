@@ -88,7 +88,10 @@ public interface IFileOperationsService
     /// log files and databases usually are.
     /// </summary>
     /// <param name="filePath">The path of the file to open.</param>
-    /// <param name="bufferSize">The buffer size, in bytes, to use for the stream.</param>
+    /// <param name="bufferSize">
+    /// The buffer size, in bytes, to use for the stream, or zero to read straight into the caller's
+    /// buffers.
+    /// </param>
     /// <returns>A readable stream over the file.</returns>
     public Stream OpenReadStream(string filePath, int bufferSize);
 
@@ -105,9 +108,15 @@ public interface IFileOperationsService
     /// only after the write succeeds.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The sibling is named by <see cref="Domain.Archive.BackupLayout.NewTemporaryFileName"/>, so when a
     /// run is interrupted before the rename, cleanup and the check that a folder holds only a backup both
     /// recognize the leftover as this program's own.
+    /// </para>
+    /// <para>
+    /// The stream is not buffered, so no copy of what is written is left in memory nobody wipes. Every
+    /// write reaches the file on its own, so a writer must hand over whole blocks, not small pieces.
+    /// </para>
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
