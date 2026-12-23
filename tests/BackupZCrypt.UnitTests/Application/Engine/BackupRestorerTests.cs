@@ -223,6 +223,93 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    internal async Task EveryFileBehindALinkIsRefusedAndNotOnlyTheFirst()
+    {
+        var engine = await CreatedAsync(FilesInOneFolder(EngineLimits.MaximumConcurrentFiles + 1));
+        _ = engine.FileSystem.AddDirectory(EngineHarness.RestoredFile("sub"));
+        engine.FileSystem.MarkReparsePoint(EngineHarness.RestoredFile("sub"));
+
+        var result = await engine.RestoreAsync();
+
+        Assert.Equal(EngineLimits.MaximumConcurrentFiles + 2, result.Errors.Count);
+        Assert.Empty(engine.FileSystem.FileNamesIn(EngineHarness.RestoredFile("sub")));
+    }
+
+    [Fact]
+    internal async Task AFolderIsCheckedAndCreatedAtMostOncePerWorkerHoweverManyFilesItHolds()
+    {
+        var files = FilesInOneFolder(EngineLimits.MaximumConcurrentFiles * 3);
+        var engine = await CreatedAsync(files);
+        var folder = EngineHarness.RestoredFile("sub");
+
+        var result = await engine.RestoreAsync();
+
+        Assert.Equal(files.Length, result.Value.ProcessedFiles);
+        Assert.InRange(engine.FileSystem.CountOf(FileOperation.CreateDirectory, folder), 1, EngineLimits.MaximumConcurrentFiles);
+        Assert.InRange(engine.FileSystem.CountOf(FileOperation.Probe, folder), 3, EngineLimits.MaximumConcurrentFiles * 4);
+    }
+
+    [Fact]
+    internal async Task AFolderDeletedDuringTheRestoreIsCreatedAgainForTheNextFile()
+    {
+        var workers = EngineLimits.MaximumConcurrentFiles;
+        var files = FilesInOneFolder(workers + 1);
+        var engine = await CreatedAsync(files);
+        var folder = EngineHarness.RestoredFile("sub");
+        var everyWorkerIsWriting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var publishing = 0;
+        var writes = 0;
+        var createdBefore = 0;
+        engine.FileSystem.BeforePublish = _ =>
+        {
+            if (Interlocked.Increment(ref publishing) == workers)
+            {
+                createdBefore = engine.FileSystem.CountOf(FileOperation.CreateDirectory, folder);
+                everyWorkerIsWriting.SetResult();
+            }
+
+            return everyWorkerIsWriting.Task;
+        };
+        engine.FileSystem.Fault = (operation, _) =>
+            operation is FileOperation.Write && Interlocked.Increment(ref writes) == workers + 1
+                ? new DirectoryNotFoundException()
+                : null;
+
+        var result = await engine.RestoreAsync();
+
+        Assert.Empty(result.Value.Errors);
+        Assert.Equal(files.Length, result.Value.ProcessedFiles);
+        Assert.Equal(files.Length, engine.FileSystem.FileNamesIn(folder).Count);
+        Assert.Equal(createdBefore + 1, engine.FileSystem.CountOf(FileOperation.CreateDirectory, folder));
+    }
+
+    [Fact]
+    internal async Task AFolderThatKeepsDisappearingFailsItsFilesInsteadOfBeingRetriedForever()
+    {
+        var files = FilesInOneFolder(EngineLimits.MaximumConcurrentFiles + 1);
+        var engine = await CreatedAsync([.. files, ("top.txt", [1])]);
+        engine.FileSystem.Fault = static (operation, path) =>
+            operation is FileOperation.Write && !path.EndsWith("top.txt", StringComparison.Ordinal)
+                ? new DirectoryNotFoundException()
+                : null;
+
+        var result = await engine.RestoreAsync();
+
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        MessageAssert.Equal(
+            files
+                .Select(static file => file.Path)
+                .Order(StringComparer.Ordinal)
+                .Select(static path => MessageAssert.Message(
+                    MessageCode.DecryptionErrorFormat,
+                    path,
+                    MessageAssert.Message(MessageCode.ReasonFileNotFound)
+                )),
+            result.Value.Errors
+        );
+    }
+
+    [Fact]
     internal async Task MetadataThatCannotBeAppliedLeavesTheRestoredFileInPlace()
     {
         var engine = await CreatedAsync(("a.txt", [1]));
@@ -423,6 +510,11 @@ public sealed class BackupRestorerTests
 
         Assert.True((await engine.CreateAsync()).IsSuccess);
         return engine;
+    }
+
+    private static (string Path, byte[] Content)[] FilesInOneFolder(int count)
+    {
+        return [.. Enumerable.Range(0, count).Select(static index => ($"sub/{index}.bin", BitConverter.GetBytes(index)))];
     }
 
     private static async Task DamageChunkOfAsync(EngineHarness engine, string relativePath)

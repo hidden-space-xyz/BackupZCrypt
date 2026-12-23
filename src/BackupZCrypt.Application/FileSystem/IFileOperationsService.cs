@@ -128,6 +128,7 @@ public interface IFileOperationsService
     /// </param>
     /// <param name="cancellationToken">A token to cancel the operation before publication.</param>
     /// <returns>A task that completes after the temporary file has been renamed into place.</returns>
+    /// <exception cref="DirectoryNotFoundException">The directory of <paramref name="finalPath"/> does not exist.</exception>
     public Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,

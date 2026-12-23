@@ -85,6 +85,7 @@ internal sealed class BackupRestorer(
             var manifest = backup.Manifest;
             using var reader = this.CreateChunkReader(backup, sourcePath);
             var budget = EngineLimits.CreateChunkBudget();
+            ConcurrentDictionary<string, byte> readyFolders = new(StringComparer.Ordinal);
 
             ManifestEntries.Validate(manifest.Files);
 
@@ -137,6 +138,7 @@ internal sealed class BackupRestorer(
                                         item.Entry,
                                         item.TargetPath,
                                         destinationPath,
+                                        readyFolders,
                                         reader,
                                         budget,
                                         tracker,
@@ -591,9 +593,15 @@ internal sealed class BackupRestorer(
     /// chunks to a path confined to the restore root, and then applying the recorded modification time
     /// and attributes.
     /// </summary>
+    /// <remarks>
+    /// The parent directory is checked for links and created before the first file restored into it, and
+    /// not again for the ones that follow, so a link another program puts in its place during the run is
+    /// not noticed. A directory deleted since is checked and created again.
+    /// </remarks>
     /// <param name="fileEntry">The manifest entry describing the file and its chunks.</param>
     /// <param name="destFilePath">The resolved path the file is written to.</param>
     /// <param name="destinationPath">The restore root the file is written beneath.</param>
+    /// <param name="readyFolders">The directories this run already checked and created.</param>
     /// <param name="reader">The reader that opens the backup's chunks.</param>
     /// <param name="budget">The budget the chunks of every restored file share.</param>
     /// <param name="tracker">The progress tracker that is told about every chunk written.</param>
@@ -603,35 +611,76 @@ internal sealed class BackupRestorer(
         ChunkManifestFileEntry fileEntry,
         string destFilePath,
         string destinationPath,
+        ConcurrentDictionary<string, byte> readyFolders,
         ChunkReader reader,
         MemoryBudget budget,
         ProgressTracker tracker,
         CancellationToken cancellationToken
     )
     {
-        var destDir = Path.GetDirectoryName(destFilePath);
+        var destDir = Path.GetDirectoryName(destFilePath)!;
+        var started = false;
+        var written = false;
 
-        if (!string.IsNullOrEmpty(destDir))
+        while (!written)
         {
-            RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, destDir);
-            await fileOperationsService
-                .CreateDirectoryAsync(destDir, cancellationToken)
-                .ConfigureAwait(false);
-            RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, destDir);
+            var alreadyReady = readyFolders.ContainsKey(destDir);
+
+            if (!alreadyReady)
+            {
+                await this.PrepareFolderAsync(destDir, destinationPath, readyFolders, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            try
+            {
+                await fileOperationsService
+                    .WriteFileAtomicallyAsync(
+                        destFilePath,
+                        (destStream, token) =>
+                        {
+                            started = true;
+                            return reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token);
+                        },
+                        WriteDurability.WhenReplacing,
+                        fileEntry.UnixMode,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
+                written = true;
+            }
+            catch (DirectoryNotFoundException) when (alreadyReady && !started)
+            {
+                _ = readyFolders.TryRemove(destDir, out _);
+            }
         }
 
-        await fileOperationsService
-            .WriteFileAtomicallyAsync(
-                destFilePath,
-                (destStream, token) =>
-                    reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token),
-                WriteDurability.WhenReplacing,
-                fileEntry.UnixMode,
-                cancellationToken
-            )
-            .ConfigureAwait(false);
-
         this.TryApplyMetadata(destFilePath, fileEntry);
+    }
+
+    /// <summary>
+    /// Creates a directory files are restored into, refusing it when it is reached through a link, and
+    /// remembers it once it has passed the check.
+    /// </summary>
+    /// <param name="folder">The directory to create.</param>
+    /// <param name="destinationPath">The restore root the directory lies beneath.</param>
+    /// <param name="readyFolders">The directories this run already checked and created.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that completes once the directory exists and has been checked.</returns>
+    /// <exception cref="InvalidDataException">The directory is reached through a link.</exception>
+    private async Task PrepareFolderAsync(
+        string folder,
+        string destinationPath,
+        ConcurrentDictionary<string, byte> readyFolders,
+        CancellationToken cancellationToken
+    )
+    {
+        RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, folder);
+        await fileOperationsService
+            .CreateDirectoryAsync(folder, cancellationToken)
+            .ConfigureAwait(false);
+        RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, folder);
+        readyFolders[folder] = 0;
     }
 
     /// <summary>

@@ -424,6 +424,29 @@ public sealed class FileOperationsServiceTests
     }
 
     [Fact]
+    internal async Task WriteFileAtomicallyIntoAMissingFolderIsReportedAsSuchBeforeAnythingIsWritten()
+    {
+        using TemporaryDirectory directory = new();
+        var started = false;
+
+        _ = await Assert.ThrowsAsync<DirectoryNotFoundException>(
+            () => this.service.WriteFileAtomicallyAsync(
+                directory.Combine("missing", "target.txt"),
+                (_, _) =>
+                {
+                    started = true;
+                    return Task.CompletedTask;
+                },
+                WriteDurability.WhenReplacing,
+                cancellationToken: BackupWorkspace.Token
+            )
+        );
+
+        Assert.False(started);
+        Assert.Empty(Directory.GetFileSystemEntries(directory.FullPath));
+    }
+
+    [Fact]
     internal async Task WriteFileAtomicallyRefusesAPathWithoutAParentFolder()
     {
         var root = Path.GetPathRoot(Path.GetTempPath())!;
