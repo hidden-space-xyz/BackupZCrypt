@@ -18,8 +18,18 @@ internal static class ProgressConverters
     );
 
     /// <summary>
+    /// The segments drawn last, returned again while none of them changes.
+    /// </summary>
+    private static bool[] lastSegments = [];
+
+    /// <summary>
     /// Splits a percentage into the given number of segments, setting those the progress has fully filled.
     /// </summary>
+    /// <remarks>
+    /// The meter rebuilds the controls of all its segments whenever it is given another array, and the progress
+    /// changes far more often than a segment does, so the same array is returned until one does. It is shared, so
+    /// it must not be written to.
+    /// </remarks>
     /// <param name="percent">The progress, from 0 to 100; values outside that range are clamped.</param>
     /// <param name="count">The number of segments, as invariant text.</param>
     /// <returns>
@@ -39,8 +49,15 @@ internal static class ProgressConverters
         var progress = double.IsNaN(percent) ? 0 : Math.Clamp(percent, 0, 100);
         var filled = (int)Math.Floor(progress / 100 * total);
 
-        var segments = new bool[total];
-        Array.Fill(segments, true, 0, filled);
+        var segments = lastSegments;
+
+        if (segments.Length != total || segments.AsSpan().Count(true) != filled)
+        {
+            segments = new bool[total];
+            Array.Fill(segments, true, 0, filled);
+            lastSegments = segments;
+        }
+
         return segments;
     }
 }

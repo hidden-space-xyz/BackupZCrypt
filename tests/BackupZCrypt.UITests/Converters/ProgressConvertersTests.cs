@@ -44,6 +44,21 @@ public sealed class ProgressConvertersTests
         Assert.Empty(Assert.IsType<IReadOnlyList<bool>>(result, exactMatch: false));
     }
 
+    [Theory]
+    [InlineData(50d, "32", true)]
+    [InlineData(53d, "32", true)]
+    [InlineData(53.125d, "32", false)]
+    [InlineData(49.9d, "32", false)]
+    [InlineData(100d, "16", false)]
+    internal void ToSegmentsReturnsTheLastSegmentsAgainWhileNoneOfThemChanges(double percent, string count, bool isSame)
+    {
+        var last = ProgressConverters.ToSegments.Convert(50d, typeof(IReadOnlyList<bool>), "32", CultureInfo.InvariantCulture);
+
+        var next = ProgressConverters.ToSegments.Convert(percent, typeof(IReadOnlyList<bool>), count, CultureInfo.InvariantCulture);
+
+        Assert.Equal(isSame, ReferenceEquals(last, next));
+    }
+
     [Fact]
     internal void ToSegmentsParsesTheCountIndependentlyOfTheCulture()
     {

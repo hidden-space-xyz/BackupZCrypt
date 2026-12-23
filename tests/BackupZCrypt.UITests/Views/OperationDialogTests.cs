@@ -53,6 +53,35 @@ public sealed class OperationDialogTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task SegmentsAreRebuiltOnlyWhenTheProgressLightsAnotherOne()
+    {
+        await session.RunAsync(async () =>
+        {
+            var operation = new OperationSession();
+            var script = new ScriptedOperation();
+            var step = script.ThenHold(HalfDone);
+            var running = operation.RunAsync(script.Run());
+            using var page = new DialogOverPage(operation);
+            await UiWait.CompletionAsync(step.Started, "the operation starts");
+            await UiWait.UntilAsync(() => page.Segments == (16, 32), "the reported progress is drawn");
+            var prepared = 0;
+            page.Dialog.Descendants<ItemsControl>().Single(list => list.Classes.Contains("chunks")).ContainerPrepared += (_, _) => prepared++;
+
+            step.Report(new BackupStatus(1, 4, 53, 100, TimeSpan.FromSeconds(6)));
+            await UiWait.UntilAsync(() => operation.ProgressValue == 53, "progress within the same segment arrives");
+            Assert.Equal(0, prepared);
+            Assert.Equal((16, 32), page.Segments);
+
+            step.Report(new BackupStatus(2, 4, 54, 100, TimeSpan.FromSeconds(7)));
+            await UiWait.UntilAsync(() => page.Segments == (17, 32), "progress that fills another segment is drawn");
+            Assert.Equal(32, prepared);
+
+            step.Complete(ScriptedOperation.Succeeded());
+            await UiWait.CompletionAsync(running, "the outcome is shown");
+        });
+    }
+
+    [Fact]
     internal async Task OperationOfUnknownSizeShowsAnIndeterminateBarInsteadOfThePercentage()
     {
         await session.RunAsync(async () =>
