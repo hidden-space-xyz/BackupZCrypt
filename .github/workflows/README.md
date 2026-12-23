@@ -76,6 +76,9 @@ builds and stamps the calculated version into each executable. The build matrix 
 | macOS Intel | `BackupZCrypt-v<version>-osx-x64.tar.gz` |
 | macOS Apple Silicon | `BackupZCrypt-v<version>-osx-arm64.tar.gz` |
 
+The Linux build is started on a virtual display before it is packaged, so a package that cannot open is
+never published.
+
 Each build job signs a SLSA build provenance attestation for its package, which anyone can check with
 `gh attestation verify <asset> --repo hidden-space-xyz/BackupZCrypt`.
 
