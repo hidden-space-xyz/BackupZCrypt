@@ -415,6 +415,81 @@ public sealed class ChunkStoreTests : IDisposable
         Assert.Equal(1, this.fileSystem.CountOf(FileOperation.ReadAll));
     }
 
+    [Fact]
+    internal async Task RewritingStopsBeforeThePackThatWouldMoveMoreLiveBytesThanOneUpdateMay()
+    {
+        var entries = await this.StoreHalfDeadAndHealthyPacksAsync();
+        using var context = this.Context();
+
+        var rewritten = await this.RepackAsync(entries, context);
+
+        Assert.Equal(4, this.fileSystem.CountOf(FileOperation.ReadAll));
+        Assert.All(rewritten.Take(4), entry => Assert.Equal(context.Packs.WrittenPacks, entry.Chunks.Select(PackPath).Distinct()));
+        Assert.All(Enumerable.Range(4, 16), index => Assert.Same(entries[index], rewritten[index]));
+        Assert.InRange(
+            rewritten.Take(4).SelectMany(static entry => entry.Chunks).Sum(static chunk => (long)chunk.Length),
+            1,
+            (long)(this.PackBytes(entries) * ChunkStore.RepackBudget)
+        );
+    }
+
+    [Fact]
+    internal async Task OnePackIsRewrittenEvenWhenItsLiveBytesAloneExceedWhatOneUpdateMayMove()
+    {
+        IReadOnlyList<ChunkManifestFileEntry> entries =
+        [
+            Entry("a.bin", [.. (await this.StoreRandomPackAsync(seed: 1000)).Take(5)]),
+            Entry("b.bin", [.. (await this.StoreRandomPackAsync(seed: 1010)).Take(5)]),
+        ];
+        using var context = this.Context();
+
+        var rewritten = await this.RepackAsync(entries, context);
+
+        Assert.Equal(1, this.fileSystem.CountOf(FileOperation.ReadAll));
+        Assert.All(rewritten[0].Chunks, chunk => Assert.Equal(Assert.Single(context.Packs.WrittenPacks), PackPath(chunk)));
+        Assert.Same(entries[1], rewritten[1]);
+        Assert.True(entries[0].Chunks.Sum(static chunk => (long)chunk.Length) > this.PackBytes(entries) * ChunkStore.RepackBudget);
+    }
+
+    [Fact]
+    internal async Task APackThatCannotBeReadDoesNotKeepTheNextOneFromBeingRewritten()
+    {
+        var unreadable = await this.StoreRandomPackAsync(seed: 1020);
+        var readable = await this.StoreRandomPackAsync(seed: 1030);
+        IReadOnlyList<ChunkManifestFileEntry> entries =
+        [
+            Entry("a.bin", [.. unreadable.Take(4)]),
+            Entry("b.bin", [.. readable.Take(5)]),
+        ];
+        var unreadablePath = PackPath(unreadable[0]);
+        this.fileSystem.Fault = (operation, path) =>
+            operation is FileOperation.ReadAll && path == unreadablePath ? new IOException("bad") : null;
+        using var context = this.Context();
+
+        var rewritten = await this.RepackAsync(entries, context);
+
+        Assert.Same(entries[0], rewritten[0]);
+        Assert.All(rewritten[1].Chunks, chunk => Assert.Equal(Assert.Single(context.Packs.WrittenPacks), PackPath(chunk)));
+    }
+
+    [Fact]
+    internal async Task RepeatedUpdatesBringTheDeadBytesDownToTheTargetAndThenRewriteNothing()
+    {
+        var entries = await this.StoreHalfDeadAndHealthyPacksAsync();
+        List<int> packsRead = [];
+
+        for (var update = 0; update < 3; update++)
+        {
+            using var context = this.Context();
+            var readBefore = this.fileSystem.CountOf(FileOperation.ReadAll);
+            entries = await this.RepackAsync(entries, context);
+            packsRead.Add(this.fileSystem.CountOf(FileOperation.ReadAll) - readBefore);
+        }
+
+        Assert.Equal([4, 3, 0], packsRead);
+        Assert.InRange(this.DeadBytes(entries), 0, (long)(this.PackBytes(entries) * ChunkStore.RepackTarget));
+    }
+
     [Theory]
     [InlineData("unreadable")]
     [InlineData("tampered")]
@@ -687,6 +762,60 @@ public sealed class ChunkStoreTests : IDisposable
 
         await writer.CompleteAsync(TestContext.Current.CancellationToken);
         return refs;
+    }
+
+    private Task<List<ChunkManifestChunkRef>> StoreRandomPackAsync(int seed)
+    {
+        return this.StorePackAsync([.. Enumerable.Range(seed, 10).Select(static chunk => DeterministicData.RandomBytes(ChunkSize, chunk))]);
+    }
+
+    private async Task<IReadOnlyList<ChunkManifestFileEntry>> StoreHalfDeadAndHealthyPacksAsync()
+    {
+        List<ChunkManifestFileEntry> entries = [];
+
+        for (var pack = 0; pack < 20; pack++)
+        {
+            var chunks = await this.StoreRandomPackAsync(seed: 2000 + (pack * 10));
+            entries.Add(Entry($"file{pack:00}.bin", [.. chunks.Take(pack < 8 ? 5 : 10)]));
+        }
+
+        return entries;
+    }
+
+    private async Task<IReadOnlyList<ChunkManifestFileEntry>> RepackAsync(
+        IReadOnlyList<ChunkManifestFileEntry> entries,
+        ChunkWriteContext context
+    )
+    {
+        var rewritten = await this.store.RepackAsync(
+            entries,
+            entries.SelectMany(static entry => entry.Chunks).Select(static chunk => chunk.Pack).ToHashSet(StringComparer.Ordinal),
+            this.Target(CompressionMode.None),
+            context.Packs,
+            TestContext.Current.CancellationToken
+        );
+        await context.Packs.CompleteAsync(TestContext.Current.CancellationToken);
+        return rewritten;
+    }
+
+    private long PackBytes(IReadOnlyList<ChunkManifestFileEntry> entries)
+    {
+        return entries
+            .SelectMany(static entry => entry.Chunks)
+            .Select(PackPath)
+            .Distinct()
+            .Sum(path => this.fileSystem.ReadFile(path).LongLength);
+    }
+
+    private long DeadBytes(IReadOnlyList<ChunkManifestFileEntry> entries)
+    {
+        return entries
+            .SelectMany(static entry => entry.Chunks)
+            .GroupBy(PackPath)
+            .Sum(pack =>
+                this.fileSystem.ReadFile(pack.Key).LongLength
+                - LengthPadding.GetPaddedLength(pack.Sum(static chunk => chunk.Length))
+            );
     }
 
     private List<byte[]> OpenAll(ChunkManifestFileEntry entry)

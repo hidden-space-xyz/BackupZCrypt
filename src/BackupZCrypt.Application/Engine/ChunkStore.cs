@@ -29,10 +29,23 @@ internal sealed class ChunkStore(
     internal const double RepackThreshold = 0.10;
 
     /// <summary>
-    /// The share of dead bytes an update that rewrites packs brings the backup down to, so packs are
-    /// rewritten in batches rather than a few on every update.
+    /// The share of dead bytes at which an update that rewrites packs stops, unless
+    /// <see cref="RepackBudget"/> stops it first, so packs are rewritten in batches rather than a few on
+    /// every update.
     /// </summary>
     internal const double RepackTarget = 0.05;
+
+    /// <summary>
+    /// The live bytes one update may move out of the packs it rewrites, as a share of the bytes in the
+    /// backup's packs.
+    /// </summary>
+    /// <remarks>
+    /// Dead chunks are usually spread over many packs, so reclaiming them all at once would copy a large
+    /// part of the backup and need that much free space. The budget keeps every update short instead, at
+    /// the price of giving the space of a big deletion back over several updates, each of which rewrites
+    /// packs only while more than <see cref="RepackThreshold"/> of the backup is still dead.
+    /// </remarks>
+    internal const double RepackBudget = 0.10;
 
     /// <summary>
     /// Splits a file into content-defined chunks, appends each chunk encrypted to the run's packs,
@@ -367,8 +380,11 @@ internal sealed class ChunkStore(
     /// A pack holding no live chunk at all is simply deleted by <see cref="TryPruneBackupAsync"/>.
     /// Only packs the backup held before this run are considered, and only once their dead bytes pass
     /// <see cref="RepackThreshold"/> of their size; packs are then rewritten, most wasteful first,
-    /// until the dead bytes fall to <see cref="RepackTarget"/>. Every moved chunk is sealed again
-    /// under a fresh nonce, so a moved chunk cannot be matched between the old pack and the new one.
+    /// until the dead bytes fall to <see cref="RepackTarget"/> or the next pack would take the live bytes
+    /// moved past <see cref="RepackBudget"/>, in which case a later update goes on. The first pack is
+    /// rewritten whatever it holds, so every update that starts reclaims something. Every moved chunk is
+    /// sealed again under a fresh nonce, so a moved chunk cannot be matched between the old pack and the
+    /// new one.
     /// </para>
     /// <para>
     /// A pack that cannot be read, or one of whose chunks fails authentication, is left as it is:
@@ -417,10 +433,14 @@ internal sealed class ChunkStore(
         }
 
         Dictionary<ChunkHash, ChunkManifestChunkRef> moved = [];
+        var movedBytes = 0L;
 
         foreach (var pack in candidates.OrderByDescending(static pack => (double)pack.DeadBytes / pack.FileSize))
         {
-            if (deadBytes <= totalBytes * RepackTarget)
+            if (
+                deadBytes <= totalBytes * RepackTarget
+                || (movedBytes > 0 && movedBytes + pack.LiveBytes > totalBytes * RepackBudget)
+            )
             {
                 break;
             }
@@ -428,6 +448,7 @@ internal sealed class ChunkStore(
             if (await this.TryRepackAsync(pack, target, packs, moved, cancellationToken).ConfigureAwait(false))
             {
                 deadBytes -= pack.DeadBytes;
+                movedBytes += pack.LiveBytes;
             }
         }
 
