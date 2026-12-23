@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,6 +19,8 @@ public sealed class ManifestCodecTests
     private const string PackA = "0123456789abcdef0123456789abcdef";
 
     private const string PackB = "fedcba9876543210fedcba9876543210";
+
+    private const int SegmentSize = 4 * 1024 * 1024;
 
     private static readonly DateTime Modified = new(638_500_000_000_000_123, DateTimeKind.Utc);
 
@@ -394,6 +397,119 @@ public sealed class ManifestCodecTests
     }
 
     [Theory]
+    [InlineData(SegmentSize - 4096)]
+    [InlineData(SegmentSize - 1)]
+    [InlineData(SegmentSize)]
+    [InlineData(SegmentSize + 1)]
+    [InlineData(2 * SegmentSize)]
+    internal void Encrypt_CompressesADocumentOfAnyLengthInSegmentsThatReadBackAsOne(int documentLength)
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        var manifest = ManifestWithDocumentOf(documentLength);
+        var compression = new RecordingCompressionStrategy();
+
+        var file = Encrypt(manifest, key, compression);
+
+        var payload = DecryptPayload(file, key, EncryptionAlgorithm.Aegis256);
+        Assert.Equal(documentLength, BinaryPrimitives.ReadInt32LittleEndian(payload));
+        Assert.Equal(documentLength, compression.CompressedLengths.Sum());
+        Assert.All(compression.CompressedLengths, static length => Assert.InRange(length, 1, SegmentSize));
+        var decrypted = Decrypt(file, key, EncryptionAlgorithm.Aegis256);
+        Assert.NotNull(decrypted);
+        Assert.Empty(decrypted.Files);
+        Assert.Equal(manifest.Directories, decrypted.Directories);
+    }
+
+    [Theory]
+    [InlineData(EncryptionAlgorithm.Aegis256)]
+    [InlineData(EncryptionAlgorithm.XChaCha20Poly1305)]
+    internal void EncryptThenDecrypt_OfADocumentOfSeveralSegments_RestoresEveryEntry(EncryptionAlgorithm algorithm)
+    {
+        using var key = TestCrypto.Key(algorithm);
+        var sample = SampleManifest(algorithm, KeyDerivationAlgorithm.Argon2id, ["empty"]);
+        var manifest = sample with
+        {
+            Files =
+            [
+                .. Enumerable.Range(0, 500).Select(static file => new ChunkManifestFileEntry(
+                    $"folder/{file:D3}-".PadRight(8000, 'x'),
+                    [.. Enumerable.Range(0, 60).Select(chunk => Chunk((byte)(file + chunk), chunk % 2 == 0 ? PackA : PackB, (file * 60) + chunk, chunk % 3 == 0))],
+                    Modified.AddTicks(file),
+                    file % 2 == 0 ? ManifestFileAttributes.ReadOnly : null,
+                    file % 3 == 0 ? file : null
+                )),
+            ],
+        };
+        var compression = new RecordingCompressionStrategy();
+
+        var decrypted = Decrypt(Encrypt(manifest, key, compression), key, algorithm);
+
+        Assert.True(compression.CompressedLengths.Count > 2);
+        Assert.NotNull(decrypted);
+        Assert.Equal(manifest.Header, decrypted.Header);
+        Assert.Equal(manifest.Directories, decrypted.Directories);
+        Assert.Equal(manifest.Files.Count, decrypted.Files.Count);
+
+        foreach (var (expected, actual) in manifest.Files.Zip(decrypted.Files))
+        {
+            Assert.Equal(expected.Chunks, actual.Chunks);
+            Assert.Equal(expected, actual with { Chunks = expected.Chunks });
+        }
+    }
+
+    [Theory]
+    [InlineData('a', SegmentSize + 1)]
+    [InlineData('\u00F1', SegmentSize / 5)]
+    internal void EncryptThenDecrypt_OfANameLongerThanASegment_RestoresIt(char character, int length)
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        var manifest = SampleManifest(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, ["first", "m" + new string(character, length), "zlast"]);
+        var compression = new RecordingCompressionStrategy();
+
+        var decrypted = Decrypt(Encrypt(manifest, key, compression), key, EncryptionAlgorithm.Aegis256);
+
+        Assert.Equal(2, compression.CompressedLengths.Count);
+        Assert.True(compression.CompressedLengths[1] > SegmentSize);
+        Assert.NotNull(decrypted);
+        Assert.Equal(manifest.Directories, decrypted.Directories);
+        Assert.Equal(manifest.Files.Count, decrypted.Files.Count);
+    }
+
+    [Fact]
+    internal void Encrypt_OfADocumentLongerThanTheFormatRecords_Throws()
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        const int NameLength = 1024 * 1024;
+        var names = Enumerable.Repeat(new string('a', NameLength), (Array.MaxLength / NameLength) + 1).ToArray();
+        var manifest = SampleManifest(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, names);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => Encrypt(manifest, key, new DiscardingCompressionStrategy()));
+
+        Assert.Contains("2 GiB", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    internal void Encrypt_WipesTheRentedBuffersTheDocumentPassedThrough(int failOnCompression)
+    {
+        using var key = TestCrypto.Key(EncryptionAlgorithm.Aegis256);
+        var manifest = ManifestWithDocumentOf(2 * SegmentSize);
+        var compression = new RecordingCompressionStrategy(failOnCompression);
+        byte[][] rented = [ArrayPool<byte>.Shared.Rent(SegmentSize), ArrayPool<byte>.Shared.Rent(2 * SegmentSize)];
+
+        foreach (var array in rented)
+        {
+            ArrayPool<byte>.Shared.Return(array, clearArray: true);
+        }
+
+        var exception = Record.Exception(() => Encrypt(manifest, key, compression));
+
+        Assert.Same(failOnCompression is 0 ? null : compression.CompressionFailure, exception);
+        Assert.All(rented, static array => Assert.True(TestCrypto.IsZero(array)));
+    }
+
+    [Theory]
     [InlineData(15)]
     [InlineData(17)]
     internal void Encrypt_WithAMasterSaltOfTheWrongLength_Throws(int saltLength)
@@ -636,6 +752,25 @@ public sealed class ManifestCodecTests
         );
     }
 
+    private static ChunkManifestData ManifestWithDocumentOf(int documentLength)
+    {
+        const string DocumentWithoutNames = """{"Compression":2,"Files":[],"Directories":[]}""";
+        const int NameLength = 1000;
+        const int EncodedNameLength = NameLength + 3;
+        var namesLength = documentLength - DocumentWithoutNames.Length + 1;
+        var count = namesLength / EncodedNameLength;
+        var lastNameLength = NameLength + (namesLength % EncodedNameLength);
+
+        return SampleManifest(
+            EncryptionAlgorithm.Aegis256,
+            KeyDerivationAlgorithm.Argon2id,
+            [.. Enumerable.Range(1, count).Select(index => $"{index:D6}".PadRight(index == count ? lastNameLength : NameLength, 'a'))]
+        ) with
+        {
+            Files = [],
+        };
+    }
+
     private static ChunkManifestChunkRef Chunk(byte seed, string pack, int offset, bool compressed)
     {
         return new ChunkManifestChunkRef(
@@ -648,13 +783,13 @@ public sealed class ManifestCodecTests
         );
     }
 
-    private static byte[] Encrypt(ChunkManifestData manifest, IEncryptionKey key)
+    private static byte[] Encrypt(ChunkManifestData manifest, IEncryptionKey key, ICompressionStrategy? compression = null)
     {
         return ManifestCodec.Encrypt(
             manifest,
             key,
             TestCrypto.Encryption(manifest.Header.EncryptionAlgorithm),
-            TestCrypto.Compression
+            compression ?? TestCrypto.Compression
         );
     }
 

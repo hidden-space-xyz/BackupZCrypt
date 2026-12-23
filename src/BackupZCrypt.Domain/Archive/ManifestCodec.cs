@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -15,12 +16,16 @@ namespace BackupZCrypt.Domain.Archive;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The payload is the JSON document compressed into a single Zstandard frame, behind two
-/// little-endian 32-bit integers that give the length of the document and of the frame, and padded
-/// with zero bytes to the length <see cref="LengthPadding"/> gives. Compression shrinks the document
-/// several times, since its property names, pack names, and timestamps repeat throughout, and the
-/// padding, being encrypted with the document, keeps the size of the file from telling more than
-/// roughly how much it lists, whatever the document compressed to.
+/// The payload is the JSON document compressed into one or more consecutive Zstandard frames, behind
+/// two little-endian 32-bit integers that give the length of the document and of its frames
+/// together, and padded with zero bytes to the length <see cref="LengthPadding"/> gives. Compression
+/// shrinks the document several times, since its property names, pack names, and timestamps repeat
+/// throughout, and the padding, being encrypted with the document, keeps the size of the file from
+/// telling more than roughly how much it lists, whatever the document compressed to.
+/// </para>
+/// <para>
+/// A reader decompresses the frames as one document, wherever each of them ends. The writer ends one
+/// every few mebibytes, so what it holds uncompressed does not grow with the document.
 /// </para>
 /// <para>
 /// This byte layout is the archive format, so it lives in one place, free of file-system access,
@@ -53,7 +58,7 @@ public static class ManifestCodec
 
     /// <summary>
     /// The size in bytes of the lengths that open the decrypted payload: the length of the JSON
-    /// document and the length of the compressed frame that holds it, as little-endian 32-bit
+    /// document and the length of the compressed frames that hold it, as little-endian 32-bit
     /// integers.
     /// </summary>
     public const int PayloadHeaderSize = 2 * sizeof(int);
@@ -78,6 +83,12 @@ public static class ManifestCodec
     /// of iterations, each a little-endian 32-bit integer.
     /// </summary>
     private const int KeyDerivationParametersOffset = 6;
+
+    /// <summary>
+    /// The size in bytes of the segments the document is serialized in, each compressed into a frame
+    /// of its own.
+    /// </summary>
+    private const int DocumentSegmentSize = 4 * 1024 * 1024;
 
     /// <summary>
     /// Gets the signature every manifest opens with: the ASCII letters <c>BZC</c>.
@@ -188,8 +199,8 @@ public static class ManifestCodec
     /// </summary>
     /// <remarks>
     /// The payload is authenticated before anything in it is read, and the document is decompressed
-    /// into exactly the length the payload declares for it, so a frame that would expand further is
-    /// refused rather than read to its end.
+    /// into exactly the length the payload declares for it, so frames that would expand further are
+    /// refused rather than read to their end.
     /// </remarks>
     /// <param name="preamble">The manifest preamble.</param>
     /// <param name="encryptionKey">The derived manifest encryption key.</param>
@@ -294,6 +305,7 @@ public static class ManifestCodec
     /// The header names a cipher or a compression mode that is not defined, or key derivation cost
     /// parameters <see cref="KeyDerivationPolicy"/> does not accept.
     /// </exception>
+    /// <exception cref="InvalidOperationException">The document is longer than the format can record.</exception>
     public static byte[] Encrypt(
         ChunkManifestData manifestData,
         IEncryptionKey encryptionKey,
@@ -316,7 +328,6 @@ public static class ManifestCodec
         }
 
         var algorithm = manifestData.Header.EncryptionAlgorithm;
-        byte[]? manifestBytes = null;
         byte[]? payload = null;
 
         try
@@ -333,11 +344,6 @@ public static class ManifestCodec
                     : null
             );
 
-            manifestBytes = JsonSerializer.SerializeToUtf8Bytes(
-                document,
-                ManifestDocumentJsonContext.Default.ChunkManifestDocument
-            );
-
             var preambleHeader = BuildPreambleHeader(
                 algorithm,
                 manifestData.Header.KeyDerivationAlgorithm,
@@ -345,7 +351,7 @@ public static class ManifestCodec
                 manifestData.MasterSalt
             );
 
-            payload = BuildPayload(manifestBytes, compression);
+            payload = BuildPayload(document, compression);
 
             var nonceSize = EncryptionConstants.GetNonceSize(algorithm);
             var payloadOffset = PreambleHeaderSize + nonceSize;
@@ -368,11 +374,6 @@ public static class ManifestCodec
         }
         finally
         {
-            if (manifestBytes is not null)
-            {
-                CryptographicOperations.ZeroMemory(manifestBytes);
-            }
-
             if (payload is not null)
             {
                 CryptographicOperations.ZeroMemory(payload);
@@ -382,30 +383,42 @@ public static class ManifestCodec
 
     /// <summary>
     /// Builds the payload a manifest encrypts: the lengths of the document and of its compressed
-    /// frame, the frame, and zero bytes up to the padded length.
+    /// frames, the frames, and zero bytes up to the padded length.
     /// </summary>
-    /// <param name="document">The serialized document.</param>
+    /// <param name="document">The document to serialize.</param>
     /// <param name="compression">The compressor the document is compressed with.</param>
     /// <returns>The payload, which the caller owns and must zero.</returns>
-    private static byte[] BuildPayload(byte[] document, ICompressionStrategy compression)
+    /// <exception cref="InvalidOperationException">The document is longer than the format can record.</exception>
+    private static byte[] BuildPayload(ChunkManifestDocument document, ICompressionStrategy compression)
     {
-        var frame = new byte[compression.GetMaximumCompressedLength(document.Length)];
+        using DocumentCompressor compressor = new(compression);
 
-        try
+        using (Utf8JsonWriter writer = new(compressor, new JsonWriterOptions { SkipValidation = true }))
         {
-            var frameLength = compression.Compress(document, frame);
-            var payload = new byte[LengthPadding.GetPaddedLength(checked(PayloadHeaderSize + frameLength))];
-
-            BinaryPrimitives.WriteInt32LittleEndian(payload, document.Length);
-            BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(sizeof(int)), frameLength);
-            frame.AsSpan(0, frameLength).CopyTo(payload.AsSpan(PayloadHeaderSize));
-
-            return payload;
+            JsonSerializer.Serialize(
+                writer,
+                document,
+                ManifestDocumentJsonContext.Default.ChunkManifestDocument
+            );
         }
-        finally
+
+        compressor.CompressSegment();
+
+        var framesLength = compressor.Frames.Sum(static frame => frame.Length);
+        var payload = new byte[LengthPadding.GetPaddedLength(checked(PayloadHeaderSize + framesLength))];
+
+        BinaryPrimitives.WriteInt32LittleEndian(payload, compressor.DocumentLength);
+        BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(sizeof(int)), framesLength);
+
+        var offset = PayloadHeaderSize;
+
+        foreach (var frame in compressor.Frames)
         {
-            CryptographicOperations.ZeroMemory(frame);
+            frame.CopyTo(payload, offset);
+            offset += frame.Length;
         }
+
+        return payload;
     }
 
     /// <summary>
@@ -416,9 +429,9 @@ public static class ManifestCodec
     /// <param name="compression">The compressor the document was compressed with.</param>
     /// <returns>
     /// The serialized document, which the caller owns and must zero, or <see langword="null"/> when
-    /// the lengths are impossible or the frame does not decompress to the declared length.
+    /// the lengths are impossible or the frames do not decompress to the declared length.
     /// </returns>
-    /// <exception cref="InvalidDataException">The frame is not valid compressed data or expands past the declared length.</exception>
+    /// <exception cref="InvalidDataException">The frames are not valid compressed data or expand past the declared length.</exception>
     private static byte[]? DecompressDocument(ReadOnlySpan<byte> payload, ICompressionStrategy compression)
     {
         var documentLength = BinaryPrimitives.ReadInt32LittleEndian(payload);
@@ -608,5 +621,123 @@ public static class ManifestCodec
             entry.Attributes,
             entry.UnixMode
         );
+    }
+
+    /// <summary>
+    /// Takes the document as the serializer writes it and compresses every segment it fills into a
+    /// frame of its own.
+    /// </summary>
+    /// <remarks>
+    /// The segment, the buffers it is compressed into, and the frames are zeroed when they are replaced
+    /// or released, even if the document could not be written to its end.
+    /// </remarks>
+    /// <param name="compression">The compressor the document is compressed with.</param>
+    private sealed class DocumentCompressor(ICompressionStrategy compression) : IBufferWriter<byte>, IDisposable
+    {
+        /// <summary>
+        /// The segment being filled.
+        /// </summary>
+        private byte[] segment = ArrayPool<byte>.Shared.Rent(DocumentSegmentSize);
+
+        /// <summary>
+        /// The number of bytes written to <see cref="segment"/>.
+        /// </summary>
+        private int segmentLength;
+
+        /// <summary>
+        /// Gets the frames of the segments compressed so far, in order.
+        /// </summary>
+        public List<byte[]> Frames { get; } = [];
+
+        /// <summary>
+        /// Gets the number of bytes of the document compressed so far.
+        /// </summary>
+        public int DocumentLength { get; private set; }
+
+        /// <inheritdoc/>
+        public void Advance(int count)
+        {
+            this.segmentLength += count;
+        }
+
+        /// <summary>
+        /// Gets the rest of the segment. A segment with less room than asked for is compressed and
+        /// started over, and replaced by a longer one when even an empty one is too short.
+        /// </summary>
+        /// <param name="sizeHint">The number of bytes the caller needs room for.</param>
+        /// <returns>The memory to write to, of at least <paramref name="sizeHint"/> bytes and never empty.</returns>
+        /// <exception cref="InvalidOperationException">The document is longer than the format can record.</exception>
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            if (this.segment.Length - this.segmentLength < Math.Max(sizeHint, 1))
+            {
+                this.CompressSegment();
+
+                if (this.segment.Length < sizeHint)
+                {
+                    var longerSegment = ArrayPool<byte>.Shared.Rent(sizeHint);
+                    Release(this.segment);
+                    this.segment = longerSegment;
+                }
+            }
+
+            return this.segment.AsMemory(this.segmentLength);
+        }
+
+        /// <inheritdoc/>
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            return this.GetMemory(sizeHint).Span;
+        }
+
+        /// <summary>
+        /// Compresses what the segment holds into a frame and starts the segment over.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The document is longer than the format can record.</exception>
+        public void CompressSegment()
+        {
+            if (this.segmentLength > Array.MaxLength - this.DocumentLength)
+            {
+                throw new InvalidOperationException("The manifest document exceeds the 2 GiB the archive format can record.");
+            }
+
+            var buffer = ArrayPool<byte>.Shared.Rent(compression.GetMaximumCompressedLength(this.segmentLength));
+
+            try
+            {
+                var frameLength = compression.Compress(this.segment.AsSpan(0, this.segmentLength), buffer);
+                this.Frames.Add(buffer[..frameLength]);
+            }
+            finally
+            {
+                Release(buffer);
+            }
+
+            this.DocumentLength += this.segmentLength;
+            this.segmentLength = 0;
+        }
+
+        /// <summary>
+        /// Zeroes the frames and releases the segment.
+        /// </summary>
+        public void Dispose()
+        {
+            Release(this.segment);
+
+            foreach (var frame in this.Frames)
+            {
+                CryptographicOperations.ZeroMemory(frame);
+            }
+        }
+
+        /// <summary>
+        /// Zeroes a rented array and returns it to the pool.
+        /// </summary>
+        /// <param name="array">The rented array.</param>
+        private static void Release(byte[] array)
+        {
+            CryptographicOperations.ZeroMemory(array);
+            ArrayPool<byte>.Shared.Return(array);
+        }
     }
 }
