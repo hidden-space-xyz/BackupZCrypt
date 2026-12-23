@@ -36,6 +36,65 @@ public sealed class VerificationPlanTests
     }
 
     [Fact]
+    internal void NeighbouringChunksOfAPackAreReadInOneRunFromTheFirstToTheEndOfTheLast()
+    {
+        var first = Chunk(1, 10, "pack", 100);
+        var largest = Chunk(2, 30, "pack", 150);
+        var last = Chunk(3, 20, "pack", 220);
+
+        var run = Assert.Single(RunsOf(first, largest, last));
+
+        Assert.Equal("pack", run.Pack);
+        Assert.Equal(100, run.Offset);
+        Assert.Equal(220 + 60 - 100, run.Length);
+        Assert.Equal(30, run.LargestChunk);
+        Assert.Equal([0, 1, 2], run.Chunks);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(VerificationPlan.MaximumRunGap, 1)]
+    [InlineData(VerificationPlan.MaximumRunGap + 1, 2)]
+    internal void ARunContinuesOnlyOverASmallGap(int gap, int runs)
+    {
+        var first = Chunk(1, 10, "pack", 0);
+        var second = Chunk(2, 20, "pack", first.Length + gap);
+
+        Assert.Equal(runs, RunsOf(first, second).Count);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 2)]
+    internal void ARunNeverSpansMoreThanItsLimit(int excess, int runs)
+    {
+        const int half = (VerificationPlan.MaximumRunLength / 2) - 40;
+        var first = Chunk(1, half, "pack", 0);
+        var second = Chunk(2, half + excess, "pack", first.Length);
+
+        var planned = RunsOf(first, second);
+
+        Assert.Equal(runs, planned.Count);
+        Assert.Equal([0, 1], planned.SelectMany(static run => run.Chunks));
+        Assert.All(planned, static run => Assert.InRange(run.Length, 1, VerificationPlan.MaximumRunLength));
+    }
+
+    [Fact]
+    internal void AChunkLongerThanTheLimitIsARunOfItsOwn()
+    {
+        var before = Chunk(1, 10, "pack", 0);
+        var oversized = Chunk(2, BackupConstants.MaximumChunkSize, "pack", before.Length);
+        var after = Chunk(3, 20, "pack", oversized.Offset + oversized.Length);
+
+        var runs = RunsOf(before, oversized, after);
+
+        Assert.Equal([[0], [1], [2]], runs.Select(static run => run.Chunks));
+        Assert.Equal([before.Length, oversized.Length, after.Length], runs.Select(static run => run.Length));
+        Assert.Equal([10, BackupConstants.MaximumChunkSize, 20], runs.Select(static run => run.LargestChunk));
+        Assert.Equal([0, oversized.Offset, after.Offset], runs.Select(static run => run.Offset));
+    }
+
+    [Fact]
     internal void FilesWithoutChunksAreCountedAsEmpty()
     {
         var plan = VerificationPlan.For([File("empty-1"), File("one", A), File("empty-2")]);
@@ -125,6 +184,13 @@ public sealed class VerificationPlanTests
 
         _ = Assert.Throws<ArgumentNullException>(() => VerificationPlan.For(null!));
         _ = Assert.Throws<ArgumentNullException>(() => plan.Record(0, null, null!));
+    }
+
+    private static List<ChunkRun> RunsOf(params ChunkManifestChunkRef[] chunks)
+    {
+        var plan = VerificationPlan.For([File("one", chunks)]);
+
+        return [.. plan.RunsOf(Assert.Single(plan.Packs))];
     }
 
     private static int IndexOf(VerificationPlan plan, ChunkManifestChunkRef chunk)

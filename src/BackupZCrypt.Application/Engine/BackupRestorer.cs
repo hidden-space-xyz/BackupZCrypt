@@ -322,9 +322,18 @@ internal sealed class BackupRestorer(
     /// Reads and checks every chunk of a verification plan, pack by pack, recording each outcome.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Up to <see cref="EngineLimits.MaximumConcurrentFiles"/> packs are read at once, each in offset
-    /// order, and every chunk takes room for its size in a chunk budget while it is read and checked,
-    /// so the memory held stays bounded however large the packs and chunks are.
+    /// order and in the runs <see cref="VerificationPlan.RunsOf"/> splits it into, so a hard disk reads
+    /// megabytes between one pack and the next instead of a chunk. A run takes its room in a chunk
+    /// budget once, before it is read, and gives it back when its last chunk has been checked, so the
+    /// memory held stays bounded however large the packs and chunks are, and no pack waits for room
+    /// while it holds some.
+    /// </para>
+    /// <para>
+    /// A run that cannot be read whole, because the pack is missing, shorter than recorded, or fails to
+    /// read, is read chunk by chunk instead, so only the chunks really affected are reported.
+    /// </para>
     /// </remarks>
     /// <param name="plan">The chunks to check, grouped by pack.</param>
     /// <param name="reader">The reader that opens the chunks.</param>
@@ -352,34 +361,47 @@ internal sealed class BackupRestorer(
                 },
                 async (pack, token) =>
                 {
-                    foreach (var chunkIndex in pack)
+                    foreach (var run in plan.RunsOf(pack))
                     {
-                        var chunk = plan.Chunks[chunkIndex];
-                        Exception? failure = null;
-
-                        await budget.AcquireAsync(chunk.Size, token).ConfigureAwait(false);
+                        await budget.AcquireAsync(run.Room, token).ConfigureAwait(false);
 
                         try
                         {
-                            using var plaintext = await reader
-                                .OpenChunkAsync(
-                                    chunk,
-                                    (packFile, chunkHash) => damagedChunks.TryAdd((packFile, chunkHash), 0),
-                                    token
-                                )
-                                .ConfigureAwait(false);
-                        }
-                        catch (Exception exception) when (exception is not OperationCanceledException)
-                        {
-                            failure = exception;
+                            using var storedRun = run.Chunks.Count > 1
+                                ? await reader.TryReadRunAsync(run, token).ConfigureAwait(false)
+                                : null;
+
+                            foreach (var chunkIndex in run.Chunks)
+                            {
+                                token.ThrowIfCancellationRequested();
+
+                                var chunk = plan.Chunks[chunkIndex];
+                                Exception? failure = null;
+
+                                try
+                                {
+                                    using var plaintext = await reader
+                                        .OpenChunkAsync(
+                                            chunk,
+                                            storedRun?.Memory.Slice(chunk.Offset - run.Offset, chunk.Length),
+                                            (packFile, chunkHash) => damagedChunks.TryAdd((packFile, chunkHash), 0),
+                                            token
+                                        )
+                                        .ConfigureAwait(false);
+                                }
+                                catch (Exception exception) when (exception is not OperationCanceledException)
+                                {
+                                    failure = exception;
+                                }
+
+                                tracker.AddBytes(chunk.Size);
+                                plan.Record(chunkIndex, failure, tracker.CompleteFile);
+                            }
                         }
                         finally
                         {
-                            budget.Release(chunk.Size);
+                            budget.Release(run.Room);
                         }
-
-                        tracker.AddBytes(chunk.Size);
-                        plan.Record(chunkIndex, failure, tracker.CompleteFile);
                     }
                 }
             )

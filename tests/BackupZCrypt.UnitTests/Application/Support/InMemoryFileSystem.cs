@@ -32,6 +32,8 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     public Func<FileOperation, string, Exception?>? Fault { get; set; }
 
+    public Func<long, int, Exception?>? ReadFault { get; set; }
+
     public Func<string, Task>? BeforePublish { get; set; }
 
     public IReadOnlyList<(FileOperation Operation, string Path)> Log => [.. this.log];
@@ -310,7 +312,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     public IRandomAccessFile OpenRandomAccess(string filePath)
     {
-        MemoryRandomAccessFile file = new(this.Node(FileOperation.OpenRandomAccess, filePath).Content);
+        MemoryRandomAccessFile file = new(this.Node(FileOperation.OpenRandomAccess, filePath).Content, this.ReadFault);
         this.randomAccessFiles.Enqueue(file);
         return file;
     }

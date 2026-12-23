@@ -24,6 +24,19 @@ namespace BackupZCrypt.Application.Engine;
 internal sealed class VerificationPlan
 {
     /// <summary>
+    /// The most bytes of a pack read at once (4 MiB), unless a single stored chunk is longer: enough
+    /// for a hard disk to spend its time reading instead of moving between packs, and few enough for
+    /// the chunk budget to let several packs be read at once.
+    /// </summary>
+    internal const int MaximumRunLength = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// The most bytes between two chunks that are read along with them (64 KiB), left by chunks no file
+    /// references any more: reading that much costs less than moving a hard disk past it.
+    /// </summary>
+    internal const int MaximumRunGap = 64 * 1024;
+
+    /// <summary>
     /// The files each chunk belongs to, by chunk index, each file listed once.
     /// </summary>
     private readonly int[][] filesOfChunk;
@@ -142,6 +155,50 @@ internal sealed class VerificationPlan
         ];
 
         return new VerificationPlan(chunks, packs, [.. filesOfChunk.Select(static set => set.ToArray())], chunksOfFile);
+    }
+
+    /// <summary>
+    /// Splits the chunks of a pack into the runs they are read in: consecutive chunks that span at most
+    /// <see cref="MaximumRunLength"/> bytes with no gap over <see cref="MaximumRunGap"/>, and always at
+    /// least one chunk.
+    /// </summary>
+    /// <param name="pack">The chunk indexes of the pack, one of <see cref="Packs"/>.</param>
+    /// <returns>The runs, in offset order.</returns>
+    internal IEnumerable<ChunkRun> RunsOf(IReadOnlyList<int> pack)
+    {
+        List<int> run = [];
+        var start = 0;
+        var end = 0;
+        var largest = 0;
+
+        foreach (var chunkIndex in pack)
+        {
+            var chunk = this.Chunks[chunkIndex];
+            var chunkEnd = chunk.Offset + chunk.Length;
+
+            if (
+                run.Count > 0
+                && (chunk.Offset - end > MaximumRunGap || Math.Max(end, chunkEnd) - start > MaximumRunLength)
+            )
+            {
+                yield return new ChunkRun(chunk.Pack, start, end - start, largest, run);
+                run = [];
+            }
+
+            if (run.Count is 0)
+            {
+                (start, end, largest) = (chunk.Offset, chunkEnd, chunk.Size);
+            }
+
+            run.Add(chunkIndex);
+            end = Math.Max(end, chunkEnd);
+            largest = Math.Max(largest, chunk.Size);
+        }
+
+        if (run.Count > 0)
+        {
+            yield return new ChunkRun(this.Chunks[run[0]].Pack, start, end - start, largest, run);
+        }
     }
 
     /// <summary>

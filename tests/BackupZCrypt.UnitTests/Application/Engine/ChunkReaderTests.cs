@@ -120,6 +120,50 @@ public sealed class ChunkReaderTests : IDisposable
     }
 
     [Fact]
+    internal async Task ARunReadInSmallPiecesHoldsTheStoredBytesOfItsChunks()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        _ = fileOperations.FileExists(PackPath).Returns(true);
+        _ = fileOperations.OpenRandomAccess(PackPath).Returns(new TricklingFile(this.packBytes, this.packBytes.Length, 7));
+        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Sealer);
+        var run = this.RunFrom(1);
+
+        using var stored = await reader.TryReadRunAsync(run, TestContext.Current.CancellationToken);
+        Assert.NotNull(stored);
+        using var plaintext = await reader.OpenChunkAsync(
+            this.refs[2],
+            stored.Memory[(this.refs[2].Offset - run.Offset)..],
+            null,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(this.packBytes[this.refs[1].Offset..], stored.Span.ToArray());
+        Assert.Equal(Plaintexts[2], plaintext.Span.ToArray());
+    }
+
+    [Fact]
+    internal async Task ARunThatCannotBeReadWholeIsReportedAsNotRead()
+    {
+        var fileOperations = Substitute.For<IFileOperationsService>();
+        _ = fileOperations.FileExists(PackPath).Returns(false, true);
+        _ = fileOperations.OpenRandomAccess(PackPath).Returns(new TricklingFile(this.packBytes[..^1], this.packBytes.Length, 1 << 20));
+        using var reader = new ChunkReader(fileOperations, Chunks, this.cipher.Sealer);
+
+        Assert.Null(await reader.TryReadRunAsync(this.RunFrom(0), TestContext.Current.CancellationToken));
+        Assert.Null(await reader.TryReadRunAsync(this.RunFrom(0), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    internal async Task ACancelledReadOfARunIsNotMistakenForAnUnreadablePack()
+    {
+        using var reader = this.Reader();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.TryReadRunAsync(this.RunFrom(0), cancellation.Token));
+    }
+
+    [Fact]
     internal async Task AnImpossibleStoredLengthIsRefusedBeforeThePackIsOpened()
     {
         using var reader = this.Reader();
@@ -330,6 +374,12 @@ public sealed class ChunkReaderTests : IDisposable
     {
         Assert.Equal(budget.Capacity, budget.AvailableBytes);
         Assert.Equal(budget.Items, budget.AvailableItems);
+    }
+
+    private ChunkRun RunFrom(int first)
+    {
+        var offset = this.refs[first].Offset;
+        return new ChunkRun(Pack, offset, this.packBytes.Length - offset, 3000, [.. Enumerable.Range(first, this.refs.Count - first)]);
     }
 
     private ChunkReader Reader()

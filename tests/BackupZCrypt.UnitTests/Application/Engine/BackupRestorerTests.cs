@@ -16,6 +16,11 @@ public sealed class BackupRestorerTests
 {
     private static readonly DateTime Recorded = new(2021, 2, 3, 4, 5, 6, DateTimeKind.Utc);
 
+    private static readonly (string Path, byte[] Content)[] SmallFiles =
+    [
+        .. Enumerable.Range(0, 5).Select(static index => ($"{index}.bin", DeterministicData.RandomBytes(100, 50 + index))),
+    ];
+
     [Fact]
     internal async Task ARestoreRebuildsEveryFileAndFolderWithItsRecordedMetadata()
     {
@@ -417,6 +422,122 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    internal async Task TheSmallChunksOfAPackAreReadAtOnceAndReportedOneByOne()
+    {
+        var engine = await CreatedAsync(SmallFiles);
+        var chunks = await StoredChunksAsync(engine);
+        var progress = new RecordingProgress<BackupStatus>();
+
+        var result = await engine.VerifyAsync(progress);
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(5, result.Value.ProcessedFiles);
+        Assert.Equal([(0L, chunks[^1].Offset + chunks[^1].Length)], Assert.Single(engine.FileSystem.RandomAccessFiles).Reads);
+        Assert.Equal(
+            [(0, 0L), (0, 100L), (1, 100L), (1, 200L), (2, 200L), (2, 300L), (3, 300L), (3, 400L), (4, 400L), (4, 500L), (5, 500L)],
+            progress.Reports.Select(static status => (status.ProcessedFiles, status.ProcessedBytes))
+        );
+    }
+
+    [Fact]
+    internal async Task ADamagedChunkInTheMiddleOfARunFailsOnlyItsFile()
+    {
+        var engine = await CreatedAsync(SmallFiles);
+        await DamageChunkOfAsync(engine, "2.bin");
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal(
+            [MessageAssert.Message(MessageCode.IntegrityErrorFormat, "2.bin", MessageAssert.Message(MessageCode.ReasonDataCorrupted))],
+            result.Value.Errors
+        );
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DamagedChunksSetAsideFormat, 1)], result.Value.Warnings);
+        Assert.Equal(4, result.Value.ProcessedFiles);
+        Assert.Single(Assert.Single(engine.FileSystem.RandomAccessFiles).Reads);
+    }
+
+    [Fact]
+    internal async Task ATruncatedPackFailsTheFilesPastItsEndAndStillReadsTheOthers()
+    {
+        var engine = await CreatedAsync(SmallFiles);
+        var chunks = await StoredChunksAsync(engine);
+        var pack = Path.Join(EngineHarness.ChunksPath, Assert.Single(engine.PackFiles()));
+        engine.FileSystem.WriteFile(pack, engine.FileSystem.ReadFile(pack)[..(chunks[3].Offset + 1)]);
+        var manifest = await engine.ReadManifestAsync();
+        var corrupted = MessageAssert.Message(MessageCode.ReasonDataCorrupted);
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal(
+            manifest.Files
+                .Where(file => file.Chunks[0].Offset >= chunks[3].Offset)
+                .Select(static file => file.OriginalPath)
+                .Order(StringComparer.Ordinal)
+                .Select(path => MessageAssert.Message(MessageCode.IntegrityErrorFormat, path, corrupted)),
+            result.Value.Errors
+        );
+        Assert.Equal(2, result.Value.Errors.Count);
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DamagedChunksSetAsideFormat, 2)], result.Value.Warnings);
+        Assert.Equal(3, result.Value.ProcessedFiles);
+        Assert.Equal(
+            chunks.Take(3).Select(static chunk => ((long)chunk.Offset, chunk.Length)),
+            Assert.Single(engine.FileSystem.RandomAccessFiles).Reads
+        );
+    }
+
+    [Fact]
+    internal async Task ARunThatCannotBeReadIsReadChunkByChunkSoOnlyTheUnreadableOneFails()
+    {
+        var engine = await CreatedAsync(SmallFiles);
+        var chunks = await StoredChunksAsync(engine);
+        var manifest = await engine.ReadManifestAsync();
+        var unreadable = manifest.Files.Single(static file => file.OriginalPath == "2.bin").Chunks[0];
+        engine.FileSystem.ReadFault = (offset, length) =>
+            offset <= unreadable.Offset && unreadable.Offset < offset + length ? new IOException("bad sector") : null;
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.IntegrityErrorFormat,
+                    "2.bin",
+                    MessageAssert.Message(MessageCode.ReasonIoErrorFormat, "bad sector")
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Empty(result.Value.Warnings);
+        Assert.Equal(4, result.Value.ProcessedFiles);
+        Assert.Equal(
+            [
+                (0L, chunks[^1].Offset + chunks[^1].Length),
+                .. chunks.Select(static chunk => ((long)chunk.Offset, chunk.Length)),
+            ],
+            Assert.Single(engine.FileSystem.RandomAccessFiles).Reads
+        );
+    }
+
+    [Fact]
+    internal async Task ACancelledVerificationChecksNoMoreChunksOfTheRunItRead()
+    {
+        var engine = await CreatedAsync(SmallFiles);
+        using var cancellation = new CancellationTokenSource();
+        engine.FileSystem.ReadFault = (_, _) =>
+        {
+            cancellation.Cancel();
+            return null;
+        };
+        var progress = new RecordingProgress<BackupStatus>();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => engine.Restorer.VerifyAsync(EngineHarness.BackupPath, EngineHarness.Password, progress, cancellation.Token)
+        );
+
+        Assert.Equal([0L], progress.Reports.Select(static status => status.ProcessedBytes));
+    }
+
+    [Fact]
     internal async Task ADamagedChunkFailsEveryFileHoldingItAndSetsItsPackAside()
     {
         var shared = DeterministicData.RandomBytes(500, 4);
@@ -515,6 +636,12 @@ public sealed class BackupRestorerTests
     private static (string Path, byte[] Content)[] FilesInOneFolder(int count)
     {
         return [.. Enumerable.Range(0, count).Select(static index => ($"sub/{index}.bin", BitConverter.GetBytes(index)))];
+    }
+
+    private static async Task<List<ChunkManifestChunkRef>> StoredChunksAsync(EngineHarness engine)
+    {
+        var manifest = await engine.ReadManifestAsync();
+        return [.. manifest.Files.SelectMany(static file => file.Chunks).OrderBy(static chunk => chunk.Offset)];
     }
 
     private static async Task DamageChunkOfAsync(EngineHarness engine, string relativePath)

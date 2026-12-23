@@ -38,7 +38,8 @@ internal static class FileParallelismPolicy
     /// The number of chunk plaintext bytes in flight at once across every file of a run (32 MiB).
     /// A chunk holds up to about three times its size while it is processed, in its compressed and
     /// sealed forms, so the budget bounds that memory to about a hundred megabytes whatever the
-    /// processor count, the same as eight chunks of the largest size.
+    /// processor count, the same as eight chunks of the largest size. A run of chunks a verification
+    /// reads at once is weighed so the same bound holds, as <see cref="ChunkRun.Room"/> explains.
     /// </summary>
     internal const long ChunkMemoryBudget = 32L * 1024 * 1024;
 

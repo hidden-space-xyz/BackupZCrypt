@@ -106,16 +106,59 @@ internal sealed class ChunkReader(
     }
 
     /// <summary>
-    /// Reads one chunk from its pack, authenticates and decrypts it, and checks it against its size and
-    /// hash.
+    /// Reads the stored bytes of a run of chunks from their pack at once.
+    /// </summary>
+    /// <param name="run">The run, which must fit in the bounds of a pack.</param>
+    /// <param name="cancellationToken">A token to cancel the read.</param>
+    /// <returns>
+    /// The stored bytes, from the offset of the run on, which the caller owns and must dispose of, or
+    /// <see langword="null"/> when they cannot all be read, in which case reading each chunk on its own
+    /// tells which ones are affected.
+    /// </returns>
+    internal async Task<PooledBuffer?> TryReadRunAsync(ChunkRun run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await this.ReadStoredBytesAsync(run.Pack, run.Offset, run.Length, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads one chunk from its pack and opens it.
+    /// </summary>
+    /// <param name="chunkRef">The chunk's reference, with its location.</param>
+    /// <param name="onDamagedChunk">Told about a chunk whose stored bytes are unusable, if not <see langword="null"/>.</param>
+    /// <param name="cancellationToken">A token to cancel the read.</param>
+    /// <returns>The verified plaintext of the chunk, which the caller owns and must dispose of.</returns>
+    internal Task<PooledBuffer> OpenChunkAsync(
+        ChunkManifestChunkRef chunkRef,
+        Action<string, ChunkHash>? onDamagedChunk,
+        CancellationToken cancellationToken
+    )
+    {
+        return this.OpenChunkAsync(chunkRef, null, onDamagedChunk, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one chunk from its pack, unless its stored bytes were already read, authenticates and
+    /// decrypts it, and checks it against its size and hash.
     /// </summary>
     /// <remarks>
     /// A chunk whose recorded length is impossible for the size the manifest declares is refused
     /// before anything is read, and so is one that reaches past the end of its pack. A chunk in a pack
     /// verification set aside is still read from there: authentication tells its undamaged chunks
-    /// from the damaged ones. Its stored bytes are wiped once it is opened.
+    /// from the damaged ones. The stored bytes it reads are wiped once the chunk is opened.
     /// </remarks>
     /// <param name="chunkRef">The chunk's reference, with its location.</param>
+    /// <param name="alreadyRead">
+    /// The chunk's stored bytes, owned by the caller, or <see langword="null"/> to read them from the
+    /// pack.
+    /// </param>
     /// <param name="onDamagedChunk">
     /// Told about a chunk whose stored bytes are unusable, because they lie past the end of their
     /// pack or fail authentication or decode to the wrong content, with the path of its pack under
@@ -129,6 +172,7 @@ internal sealed class ChunkReader(
     /// <exception cref="EndOfStreamException">The pack ended while the chunk was being read.</exception>
     internal async Task<PooledBuffer> OpenChunkAsync(
         ChunkManifestChunkRef chunkRef,
+        ReadOnlyMemory<byte>? alreadyRead,
         Action<string, ChunkHash>? onDamagedChunk,
         CancellationToken cancellationToken
     )
@@ -144,9 +188,17 @@ internal sealed class ChunkReader(
 
             packPath = BackupLayout.PackFilePath(chunksDirectory, chunkRef.Pack);
 
-            using var storedChunk = await this.ReadStoredChunkAsync(chunkRef, cancellationToken).ConfigureAwait(false);
+            using var storedChunk = alreadyRead is null
+                ? await this.ReadStoredBytesAsync(chunkRef.Pack, chunkRef.Offset, chunkRef.Length, cancellationToken)
+                    .ConfigureAwait(false)
+                : null;
 
-            return cipher.Open(storedChunk.Span, chunkRef.Hash.ToArray(), chunkRef.Size, chunkRef.Compressed);
+            return cipher.Open(
+                (alreadyRead ?? storedChunk!.Memory).Span,
+                chunkRef.Hash.ToArray(),
+                chunkRef.Size,
+                chunkRef.Compressed
+            );
         }
         catch (Exception exception)
             when (packPath is not null
@@ -257,36 +309,40 @@ internal sealed class ChunkReader(
     }
 
     /// <summary>
-    /// Reads a chunk's stored bytes from its pack.
+    /// Reads the stored bytes of one or more chunks from their pack.
     /// </summary>
-    /// <param name="chunkRef">The chunk's reference, with its location in the pack.</param>
+    /// <param name="packName">The name of the pack.</param>
+    /// <param name="offset">The position in the pack of the first byte.</param>
+    /// <param name="length">The number of bytes to read.</param>
     /// <param name="cancellationToken">A token to cancel the read.</param>
     /// <returns>The stored bytes, which the caller owns and must dispose of.</returns>
     /// <exception cref="MissingChunkException">Neither the pack nor a set-aside copy of it exists.</exception>
-    /// <exception cref="InvalidDataException">The chunk lies past the end of the pack.</exception>
-    /// <exception cref="EndOfStreamException">The pack ended while the chunk was being read.</exception>
-    private async Task<PooledBuffer> ReadStoredChunkAsync(
-        ChunkManifestChunkRef chunkRef,
+    /// <exception cref="InvalidDataException">The bytes lie past the end of the pack.</exception>
+    /// <exception cref="EndOfStreamException">The pack ended while it was being read.</exception>
+    private async Task<PooledBuffer> ReadStoredBytesAsync(
+        string packName,
+        int offset,
+        int length,
         CancellationToken cancellationToken
     )
     {
-        using var pack = this.packs.Acquire(chunkRef.Pack);
+        using var pack = this.packs.Acquire(packName);
 
-        if (pack.Length < (long)chunkRef.Offset + chunkRef.Length)
+        if (pack.Length < (long)offset + length)
         {
             throw new InvalidDataException("Stored chunk lies past the end of its pack.");
         }
 
-        var storedChunk = PooledBuffer.Rent(chunkRef.Length);
+        var storedBytes = PooledBuffer.Rent(length);
 
         try
         {
             var read = 0;
 
-            while (read < storedChunk.Length)
+            while (read < storedBytes.Length)
             {
                 var count = await pack.File
-                    .ReadAsync(chunkRef.Offset + (long)read, storedChunk.Memory[read..], cancellationToken)
+                    .ReadAsync(offset + (long)read, storedBytes.Memory[read..], cancellationToken)
                     .ConfigureAwait(false);
 
                 if (count is 0)
@@ -297,11 +353,11 @@ internal sealed class ChunkReader(
                 read += count;
             }
 
-            return storedChunk;
+            return storedBytes;
         }
         catch
         {
-            storedChunk.Dispose();
+            storedBytes.Dispose();
             throw;
         }
     }
