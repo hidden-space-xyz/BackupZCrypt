@@ -8,7 +8,6 @@ on:
       - tests/**
       - BackupZCrypt.slnx
       - Directory.Build.props
-      - Directory.Build.targets
       - Directory.Packages.props
       - global.json
       - .github/workflows/codeql.yml
