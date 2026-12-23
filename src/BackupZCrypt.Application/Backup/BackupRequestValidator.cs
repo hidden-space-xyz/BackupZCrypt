@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Engine;
@@ -35,22 +33,10 @@ internal sealed class BackupRequestValidator(
     private const long FatPackFileLimit = 16_000;
 
     /// <summary>
-    /// The source walk done for a request, kept until <see cref="TakeSourceSnapshot"/> hands it over or
-    /// the request object is collected, so the error and warning passes over the same request walk the
-    /// tree once.
-    /// </summary>
-    private static readonly ConditionalWeakTable<BackupRequest, CachedScan> ScanCache = [];
-
-    /// <summary>
-    /// The breach check done for a create, kept for as long as the request object lives so the error
-    /// and warning passes over the same request consult the breach service once.
-    /// </summary>
-    private static readonly ConditionalWeakTable<CreateBackupRequest, CachedBreachCheck> BreachCheckCache = [];
-
-    /// <summary>
     /// Analyzes a request for blocking errors such as invalid or missing paths, password problems,
     /// a destination that holds data other than a backup, source/destination overlap, and, for a
-    /// create that asks for it, a password that appears in known data breaches.
+    /// create that asks for it, a password that appears in known data breaches, and then, unless there
+    /// are errors or the request already proceeds past warnings, for the advisory warnings.
     /// </summary>
     /// <remarks>
     /// The source and destination overlap checks are best-effort: when the paths cannot be probed they
@@ -58,14 +44,20 @@ internal sealed class BackupRequestValidator(
     /// check consults an online service, so it runs only for a request that has no other error.
     /// </remarks>
     /// <param name="request">The backup request to validate.</param>
+    /// <param name="scope">The scope of the operation, which keeps the walk of the source made here.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The localizable errors found; empty when the request is valid.</returns>
-    public async Task<IReadOnlyList<LocalizableMessage>> AnalyzeErrorsAsync(
+    /// <returns>
+    /// The localizable errors found, empty when the request is valid, and the localizable warnings,
+    /// empty when there are none or they were not looked for.
+    /// </returns>
+    public async Task<(IReadOnlyList<LocalizableMessage> Errors, IReadOnlyList<LocalizableMessage> Warnings)> AnalyzeAsync(
         BackupRequest request,
+        OperationScope scope,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(scope);
 
         List<LocalizableMessage> errors = [];
 
@@ -90,79 +82,102 @@ internal sealed class BackupRequestValidator(
 
         if (sourcePath is null || destinationPath is null)
         {
-            return errors;
+            return (errors, []);
         }
 
-        await this.ValidateSourcePathAsync(request, sourcePath, errors, cancellationToken);
+        await this.ValidateSourcePathAsync(request, sourcePath, scope, errors, cancellationToken);
         this.ValidateDestination(request, destinationPath, errors);
         ValidatePassword(request, errors);
         ValidateConfirmPassword(request, errors);
         this.ValidateAlgorithms(request, errors);
         this.ValidatePathOverlap(request, sourcePath, destinationPath, errors);
 
-        if (
-            errors.Count is 0
-            && request is CreateBackupRequest { CheckPasswordBreach: true } create
-            && await this.GetPasswordBreachStatusAsync(create, cancellationToken) is PasswordBreachStatus.Breached
-        )
+        PasswordBreachStatus? breachStatus = null;
+
+        if (errors.Count is 0 && request is CreateBackupRequest { CheckPasswordBreach: true } create)
         {
-            errors.Add(new LocalizableMessage(MessageCode.PasswordBreached));
+            breachStatus = await this.GetPasswordBreachStatusAsync(create, cancellationToken);
+
+            if (breachStatus is PasswordBreachStatus.Breached)
+            {
+                errors.Add(new LocalizableMessage(MessageCode.PasswordBreached));
+            }
         }
 
-        return errors;
+        if (errors.Count > 0 || request.ProceedOnWarnings)
+        {
+            return (errors, []);
+        }
+
+        var warnings = await this.AnalyzeWarningsAsync(
+            request,
+            sourcePath,
+            destinationPath,
+            breachStatus,
+            scope,
+            cancellationToken
+        );
+
+        return (errors, warnings);
     }
 
     /// <summary>
-    /// Analyzes a request for advisory warnings: low free space and a FAT32 destination for a create,
-    /// a backup a create will replace, source entries a create or update will skip, files a restore
-    /// may overwrite, and, on a create, a weak password or a breach check that could not be completed.
+    /// Analyzes a request without errors for advisory warnings: low free space and a FAT32 destination
+    /// for a create, a backup a create will replace, source entries a create or update will skip, files
+    /// a restore may overwrite, and, on a create, a weak password or a breach check that could not be
+    /// completed.
     /// </summary>
     /// <remarks>
     /// Every probe is advisory and never fails the operation: a failure part-way through returns the
     /// warnings gathered so far. A cancellation is not such a failure and cancels the analysis.
     /// </remarks>
     /// <param name="request">The backup request to inspect.</param>
+    /// <param name="sourcePath">The normalized source path.</param>
+    /// <param name="destinationPath">The normalized destination path.</param>
+    /// <param name="breachStatus">The outcome of the breach check, or <see langword="null"/> when the request does not ask for it.</param>
+    /// <param name="scope">The scope of the operation, which holds the walk of the source.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The localizable warnings found; empty when there are none.</returns>
-    public async Task<IReadOnlyList<LocalizableMessage>> AnalyzeWarningsAsync(
+    private async Task<IReadOnlyList<LocalizableMessage>> AnalyzeWarningsAsync(
         BackupRequest request,
-        CancellationToken cancellationToken = default
+        string sourcePath,
+        string destinationPath,
+        PasswordBreachStatus? breachStatus,
+        OperationScope scope,
+        CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         List<LocalizableMessage> warnings = [];
-
-        var sourcePath = PathNormalizationHelper.TryNormalize(request.SourcePath, out _);
-        var destinationPath = PathNormalizationHelper.TryNormalize(request.DestinationPath, out _);
-        if (string.IsNullOrEmpty(sourcePath) || string.IsNullOrEmpty(destinationPath))
-        {
-            return warnings;
-        }
 
         try
         {
             switch (request)
             {
                 case CreateBackupRequest create:
-                    var scan = await this.TryGetScanAsync(request, sourcePath, cancellationToken);
                     this.CheckReplacedBackup(destinationPath, warnings);
 
-                    if (scan is not null)
+                    if (await scope.ScanSourceAsync(directoryScanService, sourcePath, cancellationToken) is { } snapshot)
                     {
-                        AddSourceWarnings(scan, warnings);
-                        this.CheckFreeSpace(scan, destinationPath, warnings);
-                        this.CheckFatDestination(scan, destinationPath, warnings);
+                        var totalBytes = snapshot.TotalLength;
+
+                        AddSourceWarnings(snapshot, warnings);
+                        this.CheckFreeSpace(totalBytes, destinationPath, warnings);
+                        this.CheckFatDestination(totalBytes, destinationPath, warnings);
                     }
 
                     this.CheckPasswordStrength(create, warnings);
-                    await this.CheckPasswordBreachCompletedAsync(create, warnings, cancellationToken);
+
+                    if (breachStatus is PasswordBreachStatus.Unavailable)
+                    {
+                        warnings.Add(new LocalizableMessage(MessageCode.PasswordBreachCheckUnavailable));
+                    }
+
                     break;
 
                 case UpdateBackupRequest:
-                    if (await this.TryGetScanAsync(request, sourcePath, cancellationToken) is { } updateScan)
+                    if (await scope.ScanSourceAsync(directoryScanService, sourcePath, cancellationToken) is { } updateSnapshot)
                     {
-                        AddSourceWarnings(updateScan, warnings);
+                        AddSourceWarnings(updateSnapshot, warnings);
                     }
 
                     break;
@@ -191,12 +206,14 @@ internal sealed class BackupRequestValidator(
     /// </summary>
     /// <param name="request">The request whose operation decides how deeply the source is inspected.</param>
     /// <param name="sourcePath">The normalized source path.</param>
+    /// <param name="scope">The scope of the operation, which keeps the walk of the source made here.</param>
     /// <param name="errors">The list the findings are appended to.</param>
     /// <param name="cancellationToken">A token to cancel the walk.</param>
     /// <returns>A task that completes once the source has been inspected.</returns>
     private async Task ValidateSourcePathAsync(
         BackupRequest request,
         string sourcePath,
+        OperationScope scope,
         List<LocalizableMessage> errors,
         CancellationToken cancellationToken
     )
@@ -227,18 +244,20 @@ internal sealed class BackupRequestValidator(
                 return;
             }
 
-            var scan = await this.GetScanAsync(request, sourcePath, cancellationToken);
+            var snapshot =
+                await scope.ScanSourceAsync(directoryScanService, sourcePath, cancellationToken)
+                ?? throw new DirectoryNotFoundException(sourcePath);
 
-            if (scan.Snapshot.Files.Count is 0)
+            if (snapshot.Files.Count is 0)
             {
                 errors.Add(
                     new LocalizableMessage(
-                        scan.Snapshot.SkippedLinks.Count > 0
+                        snapshot.SkippedLinks.Count > 0
                             ? MessageCode.SourceOnlyLinks
                             : MessageCode.SourceDirectoryEmpty
                     )
                 );
-                errors.AddRange(scan.Snapshot.Errors);
+                errors.AddRange(snapshot.Errors);
             }
         }
         catch (UnauthorizedAccessException)
@@ -480,12 +499,10 @@ internal sealed class BackupRequestValidator(
     /// Adds the warnings about source entries a create or update will leave out: links, unreadable
     /// folders, names that collide once normalized, and names a manifest cannot record.
     /// </summary>
-    /// <param name="scan">The walked source.</param>
+    /// <param name="snapshot">The walked source.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
-    private static void AddSourceWarnings(CachedScan scan, List<LocalizableMessage> warnings)
+    private static void AddSourceWarnings(SourceSnapshot snapshot, List<LocalizableMessage> warnings)
     {
-        var snapshot = scan.Snapshot;
-
         if (snapshot.LinksWarning is { } linksWarning)
         {
             warnings.Add(linksWarning);
@@ -559,10 +576,10 @@ internal sealed class BackupRequestValidator(
     /// A negative free-space reading means the volume cannot be queried at all, so it is left alone
     /// rather than treated as full.
     /// </remarks>
-    /// <param name="scan">The walked source.</param>
+    /// <param name="totalBytes">The total size of the files to back up.</param>
     /// <param name="destinationPath">The normalized destination path.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
-    private void CheckFreeSpace(CachedScan scan, string destinationPath, List<LocalizableMessage> warnings)
+    private void CheckFreeSpace(long totalBytes, string destinationPath, List<LocalizableMessage> warnings)
     {
         var destinationDrive = systemStorage.GetPathRoot(destinationPath);
         if (string.IsNullOrEmpty(destinationDrive) || !systemStorage.IsDriveReady(destinationDrive))
@@ -570,7 +587,7 @@ internal sealed class BackupRequestValidator(
             return;
         }
 
-        var requiredSpace = (long)(scan.TotalBytes * 1.2);
+        var requiredSpace = (long)(totalBytes * 1.2);
         var available = systemStorage.GetAvailableFreeSpace(destinationDrive);
         if (available >= 0 && available < requiredSpace)
         {
@@ -588,13 +605,16 @@ internal sealed class BackupRequestValidator(
     /// Warns when a large create targets a FAT32 drive, whose per-folder entry limit the chunks
     /// directory can exceed part-way through the backup.
     /// </summary>
-    /// <param name="scan">The walked source.</param>
+    /// <param name="totalBytes">The total size of the files to back up.</param>
     /// <param name="destinationPath">The normalized destination path.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
-    private void CheckFatDestination(CachedScan scan, string destinationPath, List<LocalizableMessage> warnings)
+    private void CheckFatDestination(long totalBytes, string destinationPath, List<LocalizableMessage> warnings)
     {
+        var estimatedPacks =
+            (totalBytes / BackupConstants.MaximumPackSize) + Math.Sign(totalBytes % BackupConstants.MaximumPackSize);
+
         var destinationDrive = systemStorage.GetPathRoot(destinationPath);
-        if (string.IsNullOrEmpty(destinationDrive) || scan.EstimatedPacks <= FatPackFileLimit)
+        if (string.IsNullOrEmpty(destinationDrive) || estimatedPacks <= FatPackFileLimit)
         {
             return;
         }
@@ -668,31 +688,7 @@ internal sealed class BackupRequestValidator(
     }
 
     /// <summary>
-    /// Warns when a create that asks for the breach check could not have its password checked, so the
-    /// user decides whether to go on without it.
-    /// </summary>
-    /// <param name="request">The create request carrying the chosen password.</param>
-    /// <param name="warnings">The list the findings are appended to.</param>
-    /// <param name="cancellationToken">A token to cancel the check.</param>
-    /// <returns>A task that completes once the check has been consulted.</returns>
-    private async Task CheckPasswordBreachCompletedAsync(
-        CreateBackupRequest request,
-        List<LocalizableMessage> warnings,
-        CancellationToken cancellationToken
-    )
-    {
-        if (
-            request.CheckPasswordBreach
-            && await this.GetPasswordBreachStatusAsync(request, cancellationToken) is PasswordBreachStatus.Unavailable
-        )
-        {
-            warnings.Add(new LocalizableMessage(MessageCode.PasswordBreachCheckUnavailable));
-        }
-    }
-
-    /// <summary>
-    /// Checks the password of a create against known data breaches once per request, reusing the
-    /// outcome for later passes over the same request.
+    /// Checks the password of a create against known data breaches.
     /// </summary>
     /// <remarks>
     /// Whatever keeps the check from completing, other than a cancellation the caller asked for, reads
@@ -708,16 +704,9 @@ internal sealed class BackupRequestValidator(
         CancellationToken cancellationToken
     )
     {
-        if (BreachCheckCache.TryGetValue(request, out var cached))
-        {
-            return cached.Status;
-        }
-
-        PasswordBreachStatus status;
-
         try
         {
-            status = await passwordService.CheckPasswordBreachAsync(request.Password, cancellationToken);
+            return await passwordService.CheckPasswordBreachAsync(request.Password, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -725,107 +714,7 @@ internal sealed class BackupRequestValidator(
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            status = PasswordBreachStatus.Unavailable;
-        }
-
-        BreachCheckCache.AddOrUpdate(request, new CachedBreachCheck(status));
-        return status;
-    }
-
-    /// <inheritdoc/>
-    public SourceSnapshot? TakeSourceSnapshot(BackupRequest request, string sourcePath)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (!ScanCache.TryGetValue(request, out var cached))
-        {
-            return null;
-        }
-
-        _ = ScanCache.Remove(request);
-
-        return string.Equals(cached.SourcePath, sourcePath, StringComparison.Ordinal) ? cached.Snapshot : null;
-    }
-
-    /// <summary>
-    /// Walks the source of a request for an advisory check, reporting a source that cannot be walked
-    /// as absent instead of failing the whole warning sweep.
-    /// </summary>
-    /// <param name="request">The request whose source is walked.</param>
-    /// <param name="sourcePath">The normalized source path.</param>
-    /// <param name="cancellationToken">A token to cancel the walk.</param>
-    /// <returns>The walked and measured source, or <see langword="null"/> when it cannot be walked.</returns>
-    private async Task<CachedScan?> TryGetScanAsync(
-        BackupRequest request,
-        string sourcePath,
-        CancellationToken cancellationToken
-    )
-    {
-        try
-        {
-            return await this.GetScanAsync(request, sourcePath, cancellationToken);
-        }
-        catch (Exception exception)
-            when (exception is not OperationCanceledException and not OutOfMemoryException)
-        {
-            return null;
+            return PasswordBreachStatus.Unavailable;
         }
     }
-
-    /// <summary>
-    /// Walks the source of a request once and measures it, reusing the walk for later passes over the
-    /// same request.
-    /// </summary>
-    /// <param name="request">The request whose source is walked.</param>
-    /// <param name="sourcePath">The normalized source path.</param>
-    /// <param name="cancellationToken">A token to cancel the walk.</param>
-    /// <returns>The walked and measured source.</returns>
-    /// <exception cref="DirectoryNotFoundException">The source no longer exists.</exception>
-    private async Task<CachedScan> GetScanAsync(
-        BackupRequest request,
-        string sourcePath,
-        CancellationToken cancellationToken
-    )
-    {
-        if (
-            ScanCache.TryGetValue(request, out var cached)
-            && string.Equals(cached.SourcePath, sourcePath, StringComparison.Ordinal)
-        )
-        {
-            return cached;
-        }
-
-        var snapshot =
-            await SourceScanner.ScanAsync(directoryScanService, sourcePath, cancellationToken)
-            ?? throw new DirectoryNotFoundException(sourcePath);
-
-        var totalBytes = snapshot.TotalLength;
-
-        var estimatedPacks =
-            (totalBytes / BackupConstants.MaximumPackSize) + Math.Sign(totalBytes % BackupConstants.MaximumPackSize);
-
-        CachedScan scan = new(sourcePath, snapshot, totalBytes, estimatedPacks);
-        ScanCache.AddOrUpdate(request, scan);
-        return scan;
-    }
-
-    /// <summary>
-    /// A walked and measured source.
-    /// </summary>
-    /// <param name="SourcePath">The normalized source path that was walked.</param>
-    /// <param name="Snapshot">The walk's result.</param>
-    /// <param name="TotalBytes">The total size of the files to back up.</param>
-    /// <param name="EstimatedPacks">The estimated number of pack files the files fill.</param>
-    private sealed record class CachedScan(
-        string SourcePath,
-        SourceSnapshot Snapshot,
-        long TotalBytes,
-        long EstimatedPacks
-    );
-
-    /// <summary>
-    /// The outcome of checking a create's password against known data breaches.
-    /// </summary>
-    /// <param name="Status">Whether the password was found, not found, or could not be checked.</param>
-    private sealed record class CachedBreachCheck(PasswordBreachStatus Status);
 }

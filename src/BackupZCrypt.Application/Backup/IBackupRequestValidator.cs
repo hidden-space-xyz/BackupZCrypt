@@ -9,34 +9,23 @@ namespace BackupZCrypt.Application.Backup;
 internal interface IBackupRequestValidator
 {
     /// <summary>
-    /// Analyzes a request for blocking errors that must prevent the operation from running.
+    /// Analyzes a request for blocking errors that must prevent the operation from running and, when
+    /// there are none and the request does not already proceed past warnings, for advisory warnings the
+    /// user may choose to proceed past.
     /// </summary>
     /// <param name="request">The backup request to validate.</param>
+    /// <param name="scope">
+    /// The scope of the operation, which keeps the walk of the source the analysis makes, so the steps
+    /// that follow work from it instead of walking the source again.
+    /// </param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The localizable errors found; empty when the request is valid.</returns>
-    public Task<IReadOnlyList<LocalizableMessage>> AnalyzeErrorsAsync(
+    /// <returns>
+    /// The localizable errors found, empty when the request is valid, and the localizable warnings,
+    /// empty when there are none or they were not looked for.
+    /// </returns>
+    public Task<(IReadOnlyList<LocalizableMessage> Errors, IReadOnlyList<LocalizableMessage> Warnings)> AnalyzeAsync(
         BackupRequest request,
+        OperationScope scope,
         CancellationToken cancellationToken = default
     );
-
-    /// <summary>
-    /// Analyzes a request for advisory warnings the user may choose to proceed past.
-    /// </summary>
-    /// <param name="request">The backup request to inspect.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The localizable warnings found; empty when there are none.</returns>
-    public Task<IReadOnlyList<LocalizableMessage>> AnalyzeWarningsAsync(
-        BackupRequest request,
-        CancellationToken cancellationToken = default
-    );
-
-    /// <summary>
-    /// Hands over the walk of a request's source this validator made while analyzing the request, so
-    /// the operation that follows works from it instead of walking the source again, and forgets it,
-    /// so a later analysis of the same request walks the source afresh.
-    /// </summary>
-    /// <param name="request">The request that was analyzed.</param>
-    /// <param name="sourcePath">The normalized source path the operation reads.</param>
-    /// <returns>The walk, or <see langword="null"/> when the source of that request at that path was not walked.</returns>
-    public SourceSnapshot? TakeSourceSnapshot(BackupRequest request, string sourcePath);
 }

@@ -3,6 +3,7 @@ using System.Globalization;
 using BackupZCrypt.Application.Algorithms;
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.Engine;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.Domain.Algorithms;
@@ -596,7 +597,7 @@ public sealed class BackupRequestValidatorTests
         await cancellation.CancelAsync();
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => fixture.Validator.AnalyzeErrorsAsync(Create(), cancellation.Token)
+            () => fixture.AnalyzeAsync(Create(), cancellation.Token)
         );
     }
 
@@ -644,26 +645,39 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Fact]
-    internal async Task TheBreachCheckRunsOncePerRequestAcrossErrorsAndWarnings()
+    internal async Task TheBreachCheckRunsOncePerAnalysisAcrossErrorsAndWarnings()
     {
         var fixture = new Fixture { BreachStatus = PasswordBreachStatus.Unavailable };
-        var request = Create(checkBreach: true);
 
-        Assert.Empty(await fixture.ErrorsAsync(request));
-        MessageAssert.Codes([MessageCode.PasswordBreachCheckUnavailable], await fixture.WarningsAsync(request));
-        MessageAssert.Codes([MessageCode.PasswordBreachCheckUnavailable], await fixture.WarningsAsync(request));
+        MessageAssert.Codes(
+            [MessageCode.PasswordBreachCheckUnavailable],
+            await fixture.WarningsAsync(Create(checkBreach: true))
+        );
 
         _ = fixture.Passwords.Received(1).CheckPasswordBreachAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    internal async Task AnEqualButSeparateRequestIsCheckedAgain()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task ALaterAnalysisChecksThePasswordAgain(bool sameRequest)
     {
         var fixture = new Fixture { BreachStatus = PasswordBreachStatus.NotBreached };
+        var request = Create(checkBreach: true);
 
-        _ = await fixture.ErrorsAsync(Create(checkBreach: true));
+        Assert.Empty(await fixture.ErrorsAsync(request));
         fixture.BreachStatus = PasswordBreachStatus.Breached;
-        var errors = await fixture.ErrorsAsync(Create(checkBreach: true));
+        var errors = await fixture.ErrorsAsync(sameRequest ? request : Create(checkBreach: true));
+
+        MessageAssert.Codes([MessageCode.PasswordBreached], errors);
+    }
+
+    [Fact]
+    internal async Task ABreachedPasswordIsRefusedEvenWhenTheCreateProceedsPastWarnings()
+    {
+        var fixture = new Fixture { BreachStatus = PasswordBreachStatus.Breached };
+
+        var errors = await fixture.ErrorsAsync(Create(checkBreach: true) with { ProceedOnWarnings = true });
 
         MessageAssert.Codes([MessageCode.PasswordBreached], errors);
     }
@@ -706,17 +720,41 @@ public sealed class BackupRequestValidatorTests
             });
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => fixture.Validator.AnalyzeErrorsAsync(Create(checkBreach: true), cancellation.Token)
+            () => fixture.AnalyzeAsync(Create(checkBreach: true), cancellation.Token)
         );
     }
 
-    [Fact]
-    internal async Task NoWarningIsRaisedForPathsThatCannotBeNormalized()
+    [Theory]
+    [InlineData("relative", null, null, MessageCode.PathMustBeAbsoluteFormat)]
+    [InlineData(null, " ", null, MessageCode.DestinationPathEmpty)]
+    [InlineData(null, null, "mismatch", MessageCode.PasswordMismatch)]
+    internal async Task NoWarningIsLookedForInARequestWithErrors(string? source, string? destination, string? confirm, MessageCode expected)
     {
         var fixture = new Fixture { Strength = PasswordStrength.VeryWeak };
 
-        Assert.Empty(await fixture.WarningsAsync(Create(source: "relative")));
-        Assert.Empty(await fixture.WarningsAsync(Create(destination: " ")));
+        var (errors, warnings) = await fixture.AnalyzeAsync(Create(source, destination, confirm: confirm));
+
+        MessageAssert.Codes([expected], errors);
+        Assert.Empty(warnings);
+        _ = fixture.Passwords.DidNotReceive().AnalyzePasswordStrength(Arg.Any<string>());
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    internal async Task NoWarningIsLookedForInARequestThatProceedsPastThem(string operation)
+    {
+        var fixture = new Fixture { Strength = PasswordStrength.VeryWeak };
+        fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddFile(Path.Join(Source, "link"), [1]));
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, BackupConstants.ManifestFileName), [1]);
+
+        Assert.NotEmpty(await fixture.WarningsAsync(Request(operation)));
+        fixture.Passwords.ClearReceivedCalls();
+
+        var (errors, warnings) = await fixture.AnalyzeAsync(Request(operation) with { ProceedOnWarnings = true });
+
+        Assert.Empty(errors);
+        Assert.Empty(warnings);
+        _ = fixture.Passwords.DidNotReceive().AnalyzePasswordStrength(Arg.Any<string>());
     }
 
     [Fact]
@@ -760,7 +798,8 @@ public sealed class BackupRequestValidatorTests
     {
         var fixture = new Fixture { Strength = PasswordStrength.Fair };
         var destination = fixture.FileSystem.AddDirectory(Destination);
-        fixture.FileSystem.Fault = (operation, path) => operation is FileOperation.List && path == destination
+        var listings = 0;
+        fixture.FileSystem.Fault = (operation, path) => operation is FileOperation.List && path == destination && ++listings is 2
             ? accessDenied ? new UnauthorizedAccessException("denied") : new IOException("busy")
             : null;
 
@@ -808,7 +847,12 @@ public sealed class BackupRequestValidatorTests
     internal async Task NamesAManifestCannotRecordAreReported()
     {
         var outside = Path.Join(TestPaths.Root, "outside.txt");
-        var fixture = new Fixture(scan: Scan(new ScannedFile(outside, 10, InMemoryFileSystem.DefaultWriteTime)));
+        var fixture = new Fixture(
+            scan: Scan(
+                new ScannedFile(Path.Join(Source, "a.txt"), 3, InMemoryFileSystem.DefaultWriteTime),
+                new ScannedFile(outside, 10, InMemoryFileSystem.DefaultWriteTime)
+            )
+        );
 
         var warnings = await fixture.WarningsAsync(Create());
 
@@ -870,7 +914,7 @@ public sealed class BackupRequestValidatorTests
     internal async Task FreeSpaceIsNotQueriedOnADriveThatIsNotReady()
     {
         var fixture = new Fixture();
-        _ = fixture.Storage.IsDriveReady(Arg.Any<string>()).Returns(false);
+        _ = fixture.Storage.IsDriveReady(Arg.Any<string>()).Returns(true, false);
         _ = fixture.Storage.GetAvailableFreeSpace(Arg.Any<string>()).Returns(0);
 
         Assert.Empty(await fixture.WarningsAsync(Create()));
@@ -959,16 +1003,37 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Fact]
-    internal async Task ASourceThatCannotBeWalkedRaisesNoSourceWarningsButTheOthersStillRun()
+    internal async Task ASourceThatCannotBeWalkedIsAnErrorAndRaisesNoWarnings()
     {
         var fixture = new Fixture { Strength = PasswordStrength.Weak };
         fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddFile(Path.Join(Source, "link"), [1]));
         fixture.FileSystem.Fault = (operation, _) => operation is FileOperation.Scan ? new IOException("bad sector") : null;
         _ = fixture.Storage.GetAvailableFreeSpace(Arg.Any<string>()).Returns(0);
 
-        var warnings = await fixture.WarningsAsync(Create());
+        var (errors, warnings) = await fixture.AnalyzeAsync(Create());
 
-        MessageAssert.Codes([MessageCode.WeakPasswordWarning], warnings);
+        MessageAssert.Codes([MessageCode.SourceAccessErrorFormat], errors);
+        Assert.Empty(warnings);
+        Assert.Equal(1, fixture.FileSystem.CountOf(FileOperation.Scan));
+    }
+
+    [Fact]
+    internal async Task ASourceThatVanishesBeforeTheWalkIsReportedWithTheReason()
+    {
+        var fixture = new Fixture();
+        fixture.FileSystem.Fault = (operation, path) => operation is FileOperation.Scan ? new DirectoryNotFoundException(path) : null;
+
+        var errors = await fixture.ErrorsAsync(Create());
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.SourceAccessErrorFormat,
+                    MessageAssert.Message(MessageCode.ReasonFileNotFound)
+                ),
+            ],
+            errors
+        );
     }
 
     [Fact]
@@ -987,75 +1052,72 @@ public sealed class BackupRequestValidatorTests
     internal async Task CancellingTheWarningAnalysisCancelsIt()
     {
         var fixture = new Fixture();
+        _ = fixture.FileSystem.AddDirectory(Destination);
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
+        Assert.Empty((await fixture.AnalyzeAsync(Restore() with { ProceedOnWarnings = true }, cancellation.Token)).Errors);
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => fixture.Validator.AnalyzeWarningsAsync(Create(checkBreach: true), cancellation.Token)
+            () => fixture.AnalyzeAsync(Restore(), cancellation.Token)
         );
     }
 
-    [Fact]
-    internal async Task TheSourceIsWalkedOncePerRequestAcrossErrorsAndWarnings()
+    [Theory]
+    [InlineData("create")]
+    [InlineData("update")]
+    internal async Task TheSourceIsWalkedOnceAcrossErrorsAndWarningsAndTheWalkIsKeptInTheScope(string operation)
     {
         var fixture = new Fixture();
-        var request = Create();
+        using var scope = new OperationScope();
 
-        _ = await fixture.ErrorsAsync(request);
-        _ = await fixture.WarningsAsync(request);
-        _ = await fixture.WarningsAsync(request);
+        var (errors, _) = await fixture.Validator.AnalyzeAsync(Request(operation), scope, TestContext.Current.CancellationToken);
+        var snapshot = await scope.ScanSourceAsync(fixture.FileSystem, Source, TestContext.Current.CancellationToken);
 
+        Assert.Empty(errors);
+        Assert.NotNull(snapshot);
+        Assert.Equal(["a.txt"], snapshot.Files.Select(static file => file.RelativePath));
         Assert.Equal(1, fixture.FileSystem.CountOf(FileOperation.Scan));
     }
 
     [Fact]
-    internal async Task TakingTheWalkHandsItOverOnceAndALaterAnalysisWalksAgain()
+    internal async Task ALaterAnalysisOfTheSameRequestWalksTheSourceAgain()
     {
         var fixture = new Fixture();
         var request = Create();
-        _ = await fixture.ErrorsAsync(request);
+        Assert.Empty(await fixture.WarningsAsync(request));
+        fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddFile(Path.Join(Source, "link"), [1]));
 
-        var snapshot = fixture.Validator.TakeSourceSnapshot(request, Source);
+        var warnings = await fixture.WarningsAsync(request);
 
-        Assert.NotNull(snapshot);
-        Assert.Equal(["a.txt"], snapshot.Files.Select(static file => file.RelativePath));
-        Assert.Null(fixture.Validator.TakeSourceSnapshot(request, Source));
-
-        _ = await fixture.WarningsAsync(request);
-
+        MessageAssert.Codes([MessageCode.SourceLinksSkippedFormat], warnings);
         Assert.Equal(2, fixture.FileSystem.CountOf(FileOperation.Scan));
     }
 
     [Fact]
-    internal async Task AWalkOfAnotherPathIsNotHandedOverButIsStillForgotten()
+    internal async Task NoWalkIsKeptForARequestThatDoesNotNeedOne()
     {
         var fixture = new Fixture();
-        var request = Create();
-        _ = await fixture.ErrorsAsync(request);
+        using var scope = new OperationScope();
 
-        Assert.Null(fixture.Validator.TakeSourceSnapshot(request, TestPaths.Combine("other")));
-        Assert.Null(fixture.Validator.TakeSourceSnapshot(request, Source));
+        _ = await fixture.Validator.AnalyzeAsync(Restore(), scope, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, fixture.FileSystem.CountOf(FileOperation.Scan));
+        _ = await scope.ScanSourceAsync(fixture.FileSystem, Source, TestContext.Current.CancellationToken);
+        Assert.Equal(1, fixture.FileSystem.CountOf(FileOperation.Scan));
     }
 
     [Fact]
-    internal async Task NoWalkIsHandedOverForARequestThatWasNotWalked()
+    internal async Task MissingArgumentsAreRejected()
     {
         var fixture = new Fixture();
-        var restore = Restore();
-        _ = await fixture.ErrorsAsync(restore);
+        using var scope = new OperationScope();
 
-        Assert.Null(fixture.Validator.TakeSourceSnapshot(restore, Source));
-        Assert.Null(fixture.Validator.TakeSourceSnapshot(Create(), Source));
-    }
-
-    [Fact]
-    internal async Task MissingRequestsAreRejected()
-    {
-        var fixture = new Fixture();
-
-        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => fixture.ErrorsAsync(null!));
-        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => fixture.WarningsAsync(null!));
-        _ = Assert.Throws<ArgumentNullException>(() => fixture.Validator.TakeSourceSnapshot(null!, Source));
+        _ = await Assert.ThrowsAsync<ArgumentNullException>(
+            () => fixture.Validator.AnalyzeAsync(null!, scope, TestContext.Current.CancellationToken)
+        );
+        _ = await Assert.ThrowsAsync<ArgumentNullException>(
+            () => fixture.Validator.AnalyzeAsync(Create(), null!, TestContext.Current.CancellationToken)
+        );
     }
 
     private static BackupRequest Request(
@@ -1165,14 +1227,25 @@ public sealed class BackupRequestValidatorTests
 
         public BackupRequestValidator Validator { get; }
 
-        public Task<IReadOnlyList<LocalizableMessage>> ErrorsAsync(BackupRequest request)
+        public async Task<(IReadOnlyList<LocalizableMessage> Errors, IReadOnlyList<LocalizableMessage> Warnings)> AnalyzeAsync(
+            BackupRequest request,
+            CancellationToken? cancellationToken = null
+        )
         {
-            return this.Validator.AnalyzeErrorsAsync(request, TestContext.Current.CancellationToken);
+            using var scope = new OperationScope();
+            return await this.Validator.AnalyzeAsync(request, scope, cancellationToken ?? TestContext.Current.CancellationToken);
         }
 
-        public Task<IReadOnlyList<LocalizableMessage>> WarningsAsync(BackupRequest request)
+        public async Task<IReadOnlyList<LocalizableMessage>> ErrorsAsync(BackupRequest request)
         {
-            return this.Validator.AnalyzeWarningsAsync(request, TestContext.Current.CancellationToken);
+            return (await this.AnalyzeAsync(request)).Errors;
+        }
+
+        public async Task<IReadOnlyList<LocalizableMessage>> WarningsAsync(BackupRequest request)
+        {
+            var (errors, warnings) = await this.AnalyzeAsync(request);
+            Assert.Empty(errors);
+            return warnings;
         }
     }
 }

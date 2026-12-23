@@ -506,22 +506,19 @@ internal sealed class BackupOperations(
         CancellationToken cancellationToken
     )
     {
-        var errors = await backupRequestValidator.AnalyzeErrorsAsync(request, cancellationToken);
-        List<LocalizableMessage> warnings = errors.Count is 0 && !request.ProceedOnWarnings
-            ? [.. await backupRequestValidator.AnalyzeWarningsAsync(request, cancellationToken)]
-            : [];
+        var analysis = await backupRequestValidator.AnalyzeAsync(request, scope, cancellationToken);
 
-        this.KeepValidatedWalk(request, scope);
-
-        if (errors.Count > 0)
+        if (analysis.Errors.Count > 0)
         {
-            return Result<BackupOutcome>.Failure([.. errors]);
+            return Result<BackupOutcome>.Failure([.. analysis.Errors]);
         }
 
         if (request.ProceedOnWarnings)
         {
             return null;
         }
+
+        List<LocalizableMessage> warnings = [.. analysis.Warnings];
 
         var preview = await PreviewAsync(request, engine, cancellationToken);
         if (preview is { IsSuccess: false })
@@ -537,23 +534,6 @@ internal sealed class BackupOperations(
         return warnings.Count > 0
             ? Result<BackupOutcome>.Success(BackupOutcome.AwaitingConfirmation(warnings))
             : null;
-    }
-
-    /// <summary>
-    /// Takes the walk of the source validation made for this call and keeps it in the call's scope,
-    /// so the preview and the run work from it; the validator forgets it, so no later call works from
-    /// a walk made before it began.
-    /// </summary>
-    /// <param name="request">The validated request.</param>
-    /// <param name="scope">The scope of the call.</param>
-    private void KeepValidatedWalk(BackupRequest request, OperationScope scope)
-    {
-        var (sourcePath, _) = NormalizePaths(request);
-
-        if (backupRequestValidator.TakeSourceSnapshot(request, sourcePath) is { } snapshot)
-        {
-            scope.KeepSourceSnapshot(sourcePath, snapshot);
-        }
     }
 
     /// <summary>

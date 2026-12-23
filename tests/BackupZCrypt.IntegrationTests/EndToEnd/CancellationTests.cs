@@ -1,7 +1,9 @@
 using BackupZCrypt.Application.FileSystem;
+using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.TestUtilities.FileSystem;
+using BackupZCrypt.TestUtilities.Hosting;
 
 namespace BackupZCrypt.IntegrationTests.EndToEnd;
 
@@ -53,6 +55,27 @@ public sealed class CancellationTests
 
         DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
         DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
+    }
+
+    [Fact]
+    internal async Task CreateRunAgainAfterItsValidationWasCancelledBacksUpTheSourceAsItNowIs()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
+        using BackupWorkspace workspace = new(services => services.UseBreachChecker(new CancellingBreachChecker(cancellation)));
+        WriteFiles(workspace, 2);
+        var request = workspace.CreateRequest() with { CheckPasswordBreach = true };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => workspace.Operations.CreateAsync(request, null, cancellation.Token)
+        );
+        File.Delete(workspace.SourceFile("file0.txt"));
+        _ = workspace.WriteSource("added.txt", DeterministicData.CompressibleBytes(1_000, 500));
+
+        var created = (await workspace.CreateAsync(request)).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Empty(created.Errors);
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
     }
 
     [Fact]
@@ -215,5 +238,19 @@ public sealed class CancellationTests
             once: true
         );
         return cancellation;
+    }
+
+    /// <summary>
+    /// A breach checker that cancels a run while it is consulted and finds no password breached.
+    /// </summary>
+    /// <param name="cancellation">The source of the token of the run to cancel.</param>
+    private sealed class CancellingBreachChecker(CancellationTokenSource cancellation) : IPasswordBreachChecker
+    {
+        public async Task<PasswordBreachStatus> CheckAsync(string password, CancellationToken cancellationToken)
+        {
+            await cancellation.CancelAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            return PasswordBreachStatus.NotBreached;
+        }
     }
 }

@@ -25,8 +25,6 @@ public sealed class BackupOperationsTests
 
     private static readonly string Destination = TestPaths.Combine("backup");
 
-    private static readonly IReadOnlyList<LocalizableMessage> None = [];
-
     [Fact]
     internal async Task ACreateRunsTheEngineWithTheRequestedAlgorithmsAndTheirDefaultCost()
     {
@@ -111,19 +109,17 @@ public sealed class BackupOperationsTests
     [InlineData("restore")]
     internal async Task ValidationErrorsStopTheOperationBeforeAnythingIsTouched(string operation)
     {
-        var fixture = new Fixture();
         LocalizableMessage[] errors =
         [
             MessageAssert.Message(MessageCode.PasswordTooShort),
             MessageAssert.Message(MessageCode.DestinationIsFile),
         ];
-        _ = fixture.Validator.AnalyzeErrorsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>()).Returns(errors);
+        var fixture = new Fixture { ValidationErrors = errors };
 
         var result = await fixture.RunAsync(operation);
 
         Assert.False(result.IsSuccess);
         MessageAssert.Equal(errors, result.Errors);
-        _ = fixture.Validator.DidNotReceive().AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>());
         Assert.Empty(fixture.Scoped.ReceivedCalls());
         Assert.Equal(0, fixture.FileSystem.CountOf(FileOperation.CreateDirectory));
         _ = fixture.Locks.DidNotReceive().AcquireExclusiveLock(Arg.Any<string>());
@@ -135,9 +131,8 @@ public sealed class BackupOperationsTests
     [InlineData("restore")]
     internal async Task WarningsTheUserHasNotAcceptedComeBackForConfirmationInsteadOfRunning(string operation)
     {
-        var fixture = new Fixture();
         LocalizableMessage[] warnings = [MessageAssert.Message(MessageCode.WeakPasswordWarning)];
-        _ = fixture.Validator.AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>()).Returns(warnings);
+        var fixture = new Fixture { ValidationWarnings = warnings };
 
         var result = await fixture.RunAsync(operation);
 
@@ -155,15 +150,12 @@ public sealed class BackupOperationsTests
     [InlineData("restore")]
     internal async Task ARequestThatProceedsPastWarningsIsNeitherWarnedNorPreviewed(string operation)
     {
-        var fixture = new Fixture();
+        var fixture = new Fixture { ValidationWarnings = [MessageAssert.Message(MessageCode.WeakPasswordWarning)] };
         _ = fixture.FileSystem.AddDirectory(Destination);
-        _ = fixture.Validator.AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>())
-            .Returns([MessageAssert.Message(MessageCode.WeakPasswordWarning)]);
 
         var result = await fixture.RunAsync(operation, proceed: true);
 
         Assert.Same(fixture.EngineResult, result.Value.Completion);
-        _ = fixture.Validator.DidNotReceive().AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>());
         _ = fixture.Scoped.DidNotReceive().PreviewUpdateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _ = fixture.Scoped.DidNotReceive().PreviewRestoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -455,10 +447,12 @@ public sealed class BackupOperationsTests
     [Fact]
     internal async Task AnUpdateSharingNoFileWithTheBackupAsksForConfirmationAfterTheValidatorWarnings()
     {
-        var fixture = new Fixture { UpdatePreview = Result<BackupPreview>.Success(new BackupPreview(3, 30, 0, ["a", "b", "c"], 0)) };
+        var fixture = new Fixture
+        {
+            UpdatePreview = Result<BackupPreview>.Success(new BackupPreview(3, 30, 0, ["a", "b", "c"], 0)),
+            ValidationWarnings = [MessageAssert.Message(MessageCode.SourceLinksSkippedFormat, 1, PathSample.Of(["l"]))],
+        };
         _ = fixture.FileSystem.AddDirectory(Destination);
-        _ = fixture.Validator.AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>())
-            .Returns([MessageAssert.Message(MessageCode.SourceLinksSkippedFormat, 1, PathSample.Of(["l"]))]);
 
         var result = await fixture.RunAsync("update");
 
@@ -563,7 +557,7 @@ public sealed class BackupOperationsTests
         var scan = Substitute.For<IDirectoryScanService>();
         SourceSnapshot? seenByRun = null;
         var request = Create();
-        _ = fixture.Validator.TakeSourceSnapshot(request, Source).Returns(snapshot);
+        fixture.OnAnalyze = scope => scope.KeepSourceSnapshot(Source, snapshot);
         fixture.OnRunAsync = async () =>
             seenByRun = await Assert.Single(fixture.Scopes).ScanSourceAsync(scan, Source, TestContext.Current.CancellationToken);
 
@@ -571,7 +565,7 @@ public sealed class BackupOperationsTests
 
         Assert.Same(snapshot, seenByRun);
         Assert.Empty(scan.ReceivedCalls());
-        _ = fixture.Validator.Received(1).TakeSourceSnapshot(request, Source);
+        _ = fixture.Validator.Received(1).AnalyzeAsync(request, fixture.Scopes[0], TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -836,8 +830,12 @@ public sealed class BackupOperationsTests
                 _ = this.FileSystem.AddDirectory(TestPaths.Root);
             }
 
-            _ = this.Validator.AnalyzeErrorsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>()).Returns(None);
-            _ = this.Validator.AnalyzeWarningsAsync(Arg.Any<BackupRequest>(), Arg.Any<CancellationToken>()).Returns(None);
+            _ = this.Validator.AnalyzeAsync(Arg.Any<BackupRequest>(), Arg.Any<OperationScope>(), Arg.Any<CancellationToken>())
+                .Returns(call =>
+                {
+                    this.OnAnalyze?.Invoke(call.Arg<OperationScope>());
+                    return (this.ValidationErrors, this.ValidationWarnings);
+                });
 
             _ = this.Engine.WithScope(Arg.Any<OperationScope>()).Returns(call =>
             {
@@ -920,6 +918,10 @@ public sealed class BackupOperationsTests
 
         public List<OperationScope> Scopes { get; } = [];
 
+        public IReadOnlyList<LocalizableMessage> ValidationErrors { get; set; } = [];
+
+        public IReadOnlyList<LocalizableMessage> ValidationWarnings { get; set; } = [];
+
         public BackupResult EngineResult { get; } = new(TimeSpan.FromSeconds(1), 10, 1, 1);
 
         public Result<BackupResult>? EngineOutcome { get; set; }
@@ -933,6 +935,8 @@ public sealed class BackupOperationsTests
         public Action? OnRun { get; set; }
 
         public Func<Task>? OnRunAsync { get; set; }
+
+        public Action<OperationScope>? OnAnalyze { get; set; }
 
         public Action<OperationScope>? OnPreview { get; set; }
 
