@@ -82,13 +82,15 @@ Each build job signs a SLSA build provenance attestation for its package, which 
 The final job re-runs version resolution to protect against concurrent publication, verifies that all
 four packages exist, and creates the tag and GitHub Release with generated notes. Only this final job
 receives `contents: write`; build jobs additionally get `id-token: write` and `attestations: write`
-to sign provenance, and validation is read-only.
+to sign provenance, and validation is read-only. The build jobs restore their packages from the feeds and
+never from a cache another run wrote.
 
 ## Dependency updates
 
 Dependabot ([`dependabot.yml`](../dependabot.yml)) checks NuGet packages and GitHub Actions and opens
 one grouped pull request against `develop` every Saturday at 00:00 (Europe/Madrid). Its commits use
-the `bump` prefix, which publishes a patch release once it reaches `master`.
+the `bump` prefix, which publishes a patch release once it reaches `master`. Actions are pinned to the
+commit hash of a release, with its version in a trailing comment that Dependabot reads and updates.
 
 ## Cutting a release
 
