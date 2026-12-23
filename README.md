@@ -46,13 +46,6 @@ nor the names of your files, nor the exact size of any single one.
   <img width="49%" alt="Settings page with the encryption and key derivation options" src="docs/screenshots/settings.png" />
 </p>
 
-- **Private** — Everything is encrypted on your computer, with no account and no telemetry
-- **Tamper-evident** — Any alteration of the backup, accidental or deliberate, is detected
-- **Incremental** — Updates store only what changed, and repeated data is stored once
-- **Crash-safe** — A crash or power cut leaves either the previous backup or the new one, never a mix
-- **Portable** — A backup made on Windows, Linux or macOS restores on the others
-- **Free and open source** — Forever, in English and Spanish
-
 <details>
 <summary>More screenshots</summary>
 
@@ -63,7 +56,16 @@ nor the names of your files, nor the exact size of any single one.
 
 </details>
 
-## Download
+## Features
+
+- **Private** — Everything is encrypted on your computer, with no account and no telemetry
+- **Incremental** — Updates store only what changed, and repeated data is stored once
+- **Crash-safe** — A crash or power cut leaves either the previous backup or the new one, never a mix
+- **Portable** — A backup made on Windows, Linux or macOS restores on the others
+- **In your language** — English and Spanish
+- **Free and open source** — Forever
+
+## Getting started
 
 Get the package for your computer from the
 [latest release](https://github.com/hidden-space-xyz/BackupZCrypt/releases/latest), extract it and run it. There
@@ -78,31 +80,36 @@ is nothing else to install.
 
 ## Usage
 
-| Page    | What it does                                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------------------------------ |
-| Create  | Encrypts a folder into an empty destination; a previous backup there is replaced only once the new one is complete |
-| Update  | Encrypts only new or changed data, after telling you which deleted files will leave the backup                     |
-| Restore | Recovers your files on any platform, with their folders, dates and attributes                                      |
-| Verify  | Confirms that a backup is complete and intact without restoring it                                                 |
+| Page    | What you can do                                                                                                   |
+| ------- | ----------------------------------------------------------------------------------------------------------------- |
+| Create  | Encrypt a folder into an empty destination; a previous backup there is replaced only once the new one is complete |
+| Update  | Encrypt only new or changed data, after seeing which deleted files will leave the backup                          |
+| Restore | Recover your files on any platform, with their folders, dates and attributes                                      |
+| Verify  | Confirm that a backup is complete and intact without restoring it                                                 |
 
 > [!WARNING]
 > There is no password recovery and no back door: lose the password and the backup is unreadable, permanently.
 > Keep it somewhere safe, and restore a fresh backup once for real before relying on it.
 
+## Security
+
+- **Authenticated encryption** — AEGIS-256 or XChaCha20-Poly1305 hides your data and detects any alteration, accidental or deliberate
+- **Costly to guess** — Argon2id or Scrypt makes every attempt at your password use 256 MiB of memory
+- **Strong passwords made easy** — A 50-character generator, a strength meter and a breach check with Have I Been Pwned, which never sees the password
+- **Verifiable downloads** — Every package carries a signed proof of where it was built
+
+[SECURITY.md](SECURITY.md) explains every measure in detail.
+
 ## Technology
 
-| Area           | Built with                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------- |
-| Encryption     | AEGIS-256 or XChaCha20-Poly1305, whichever suits your processor                                               |
-| Key derivation | Argon2id or Scrypt with 256 MiB of memory, then HKDF-SHA256                                                   |
-| Deduplication  | FastCDC and keyed BLAKE2b                                                                                     |
-| Compression    | Zstandard                                                                                                     |
-| Passwords      | 50-character generator, strength meter and breach check with Have I Been Pwned, which never sees the password |
-| Application    | .NET 10, Avalonia and libsodium                                                                               |
-| Quality        | At least 90% test coverage, CodeQL and SonarQube Cloud analysis, and signed build provenance                  |
-
-The Help page of the application explains every algorithm in plain words, and [SECURITY.md](SECURITY.md) how
-they fit together.
+| Area         | Built with                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Application  | .NET 10, Avalonia, CommunityToolkit.Mvvm                                                                                           |
+| Storage      | FastCDC deduplication, Zstandard compression                                                                                       |
+| Cryptography | AEGIS-256, XChaCha20-Poly1305, Argon2id, Scrypt, HKDF-SHA256 and BLAKE2b from libsodium                                            |
+| Design       | Layered architecture with inward-only dependencies, checked by architecture tests; MVVM in the interface                           |
+| Quality      | At least 90% test coverage in the back end and the interface, benchmarks with BenchmarkDotNet, CodeQL and SonarQube Cloud analysis |
+| Distribution | Self-contained executables for Windows, Linux and macOS                                                                            |
 
 ## Get involved
 

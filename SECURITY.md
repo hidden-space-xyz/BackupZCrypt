@@ -3,20 +3,16 @@
 ## Reporting a vulnerability
 
 Report security issues privately through **Security → Advisories → Report a vulnerability** in the GitHub
-repository. Do not open a public issue. Include the affected version, impact, reproduction steps and any
-suggested mitigation, but never a real password or backup. Fixes are published in a new release, so only the
-[latest one](https://github.com/hidden-space-xyz/BackupZCrypt/releases/latest) is supported.
+repository. Do not open a public issue. Include the affected version or commit, impact, reproduction steps
+and any suggested mitigation, but never a real password or backup. Fixes are published in a new release, so only
+the [latest one](https://github.com/hidden-space-xyz/BackupZCrypt/releases/latest) is supported.
 
-## Verifying a download
+## Security model
 
-Every package carries a signed SLSA build provenance attestation, which proves that this repository's release
-workflow built it. Check it with the [GitHub CLI](https://cli.github.com/):
+The application assumes that the computer it runs on is trusted and that the place where the backup is kept is
+not: a disk that can be lost or a cloud folder that others can read.
 
-```bash
-gh attestation verify <package> --repo hidden-space-xyz/BackupZCrypt
-```
-
-## What a backup protects
+### What a backup protects
 
 Without the password, whoever holds the backup folder cannot read the contents, names, folders, dates or exact
 sizes of your files, and cannot alter the backup without the change being detected. They can still see:
@@ -36,7 +32,7 @@ It does not protect against:
 - **Loss, deletion or replacement** — Whoever can write to the backup folder can delete it or put back an older
   copy of the whole backup, which is still authentic. Keep more than one copy
 
-## Cryptographic design
+### Cryptographic design
 
 Every cryptographic primitive below comes from [libsodium](https://doc.libsodium.org/) through
 [NSec](https://nsec.rocks/); the project implements none itself.
@@ -63,7 +59,7 @@ Every cryptographic primitive below comes from [libsodium](https://doc.libsodium
   cost of the key derivation are bounded, and every chunk is checked against its hash before any of it is
   written
 
-## Passwords and local data
+### Passwords and local data
 
 - The breach check runs before a backup is created and is the only network request the application makes. It
   sends [Have I Been Pwned](https://haveibeenpwned.com/Passwords) the first 5 characters of the password's
@@ -72,3 +68,12 @@ Every cryptographic primitive below comes from [libsodium](https://doc.libsodium
   application exits
 - Settings and the last folders used are stored as plain JSON in your local application data folder. Passwords
   and keys are never stored
+
+### Release integrity
+
+Every package carries a signed SLSA build provenance attestation, which proves that this repository's release
+workflow built it. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify <package> --repo hidden-space-xyz/BackupZCrypt
+```
