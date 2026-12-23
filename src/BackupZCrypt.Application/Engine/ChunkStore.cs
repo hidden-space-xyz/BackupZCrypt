@@ -597,21 +597,23 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Deletes what a published backup no longer needs: pack files the new manifest does not
-    /// reference — including every pack of a backup a create has just replaced — packs set aside by
-    /// verification that no entry still reads, and temporary files a crashed run left behind.
+    /// Deletes what the backup in a folder does not need: pack files its manifest does not reference —
+    /// including every pack of a backup a create has just replaced and those of a run that crashed —
+    /// packs set aside by verification that no entry still reads, and temporary files a crashed run left
+    /// behind.
     /// </summary>
     /// <remarks>
-    /// Pruning is best-effort cleanup that runs only after the manifest has been written, under the
-    /// backup's exclusive lock, so nothing it does can lose data: a file that cannot be removed is
-    /// left behind as a harmless orphan rather than failing an operation that has already completed.
-    /// A pack set aside by verification is kept while the manifest still references it, because its
-    /// undamaged chunks remain readable. Only names this program produces are touched, so files a
-    /// user placed in the backup folder are never deleted.
+    /// Pruning is best-effort cleanup that runs under the backup's exclusive lock, against the manifest
+    /// the folder holds at that moment: before a run writes anything, so what a crashed run left does
+    /// not take up the space the next one needs, and again once the run has published its manifest. It
+    /// can therefore lose no data, and a file that cannot be removed is left behind as a harmless orphan
+    /// rather than failing the operation. A pack set aside by verification is kept while the manifest
+    /// still references it, because its undamaged chunks remain readable. Only names this program
+    /// produces are touched, so files a user placed in the backup folder are never deleted.
     /// </remarks>
     /// <param name="backupRoot">The backup folder holding the manifest.</param>
     /// <param name="chunksDir">The directory holding the pack files.</param>
-    /// <param name="referencedPacks">The names of the packs the new manifest references.</param>
+    /// <param name="referencedPacks">The names of the packs the manifest references, or none when the folder holds no manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// <see langword="true"/> if every unneeded file was removed; <see langword="false"/> if one or
@@ -724,7 +726,8 @@ internal sealed class ChunkStore(
     /// The pack write still in flight is awaited first, so none is renamed into place afterwards.
     /// Every pack a run writes is new, under a random name, so none of them is a pack the previous
     /// manifest can still read. Cleanup is best-effort: a file that cannot be deleted stays behind
-    /// as an orphan the next successful run prunes.
+    /// as an orphan the next update prunes before it writes, as does a create when the folder holds no
+    /// manifest.
     /// </remarks>
     /// <param name="context">The context whose pack writer records the pack files to delete.</param>
     /// <param name="chunksDir">The chunks directory.</param>

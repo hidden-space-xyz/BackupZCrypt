@@ -16,7 +16,7 @@ namespace BackupZCrypt.Application.Engine;
 /// and the manifest that lists them is published only once every pack is durably on disk.
 /// </summary>
 /// <param name="cipherFactory">The factory of the key schedule and chunk cipher an archive is written with.</param>
-/// <param name="fileOperationsService">The service used to write the packs of a run and to check that the source folder is still there.</param>
+/// <param name="fileOperationsService">The service used to write the packs of a run and to list the source and backup folders.</param>
 /// <param name="directoryScanService">The service used to walk the source tree.</param>
 /// <param name="fileMetadataService">The service used to read file metadata.</param>
 /// <param name="manifestService">The service used to write the encrypted backup manifest.</param>
@@ -37,6 +37,7 @@ internal sealed class BackupWriter(
     /// and persisting an encrypted manifest.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// An existing backup in the destination is replaced without ever being removed first: the new
     /// chunks are written to new packs under fresh random names, the manifest is swapped atomically
     /// only once every pack is on disk, and only then are the previous backup's packs pruned. A run
@@ -44,6 +45,13 @@ internal sealed class BackupWriter(
     /// previous backup exactly as it was. A source folder that disappears while it is read, such as
     /// one on a disk that is unplugged, fails the run too, instead of replacing the previous backup
     /// with the few files read until then.
+    /// </para>
+    /// <para>
+    /// Packs in a destination that holds no manifest, usually those of a run that crashed, belong to no
+    /// backup that can be opened, so they are deleted before anything is written instead of taking up
+    /// space the new backup may need. Which packs an existing manifest needs is only known with its
+    /// password, so nothing next to one is deleted before the new manifest is published.
+    /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory to back up.</param>
     /// <param name="destinationPath">The directory where the chunks directory and manifest are written.</param>
@@ -81,6 +89,12 @@ internal sealed class BackupWriter(
 
         var chunksDir = await chunkStore.PrepareChunksDirectoryAsync(destinationPath, cancellationToken)
             .ConfigureAwait(false);
+
+        if (this.HoldsNoManifest(destinationPath))
+        {
+            _ = await chunkStore.TryPruneBackupAsync(destinationPath, chunksDir, [], cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         byte[]? masterSalt = null;
         using ChunkWriteContext context = new(
@@ -224,6 +238,10 @@ internal sealed class BackupWriter(
     /// the backup.
     /// </para>
     /// <para>
+    /// Packs the manifest being updated does not reference, such as those of a run that crashed, are
+    /// pruned before anything is written, so they never take up space the update needs.
+    /// </para>
+    /// <para>
     /// Chunks of removed or changed files stay in their packs as dead bytes until the pack holds no
     /// live chunk and is pruned, or until too much of the backup is dead and the update rewrites the
     /// most wasteful packs, as <see cref="ChunkStore.RepackAsync"/> describes. Those are written once
@@ -317,6 +335,14 @@ internal sealed class BackupWriter(
 
         ManifestEntries.Validate(existingManifest.Files);
 
+        var previousPacks = existingManifest.Files
+            .SelectMany(static f => f.Chunks)
+            .Select(static c => c.Pack)
+            .ToHashSet(StringComparer.Ordinal);
+
+        _ = await chunkStore.TryPruneBackupAsync(destinationPath, chunksDir, previousPacks, cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, ChunkManifestFileEntry> existingFileIndex = new(StringComparer.Ordinal);
         foreach (var entry in existingManifest.Files)
         {
@@ -387,16 +413,7 @@ internal sealed class BackupWriter(
             try
             {
                 var repacked = await chunkStore
-                    .RepackAsync(
-                        entries,
-                        existingManifest.Files
-                            .SelectMany(static f => f.Chunks)
-                            .Select(static c => c.Pack)
-                            .ToHashSet(StringComparer.Ordinal),
-                        target,
-                        repackContext.Packs,
-                        cancellationToken
-                    )
+                    .RepackAsync(entries, previousPacks, target, repackContext.Packs, cancellationToken)
                     .ConfigureAwait(false);
                 await repackContext.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
                 entries = repacked;
@@ -485,6 +502,31 @@ internal sealed class BackupWriter(
         return scope is null
             ? SourceScanner.ScanAsync(directoryScanService, sourcePath, cancellationToken)
             : scope.ScanSourceAsync(directoryScanService, sourcePath, cancellationToken);
+    }
+
+    /// <summary>
+    /// Determines whether a backup folder is known to hold no manifest, in which case none of its packs
+    /// belongs to a backup that can be opened.
+    /// </summary>
+    /// <remarks>
+    /// Only a complete listing proves that a manifest is absent. Looking for the file reports it as
+    /// absent when it cannot be reached either, so it is not used here, and a folder that cannot be
+    /// listed is taken to hold one.
+    /// </remarks>
+    /// <param name="destinationPath">The backup folder.</param>
+    /// <returns><see langword="true"/> when the folder was listed and holds no manifest.</returns>
+    private bool HoldsNoManifest(string destinationPath)
+    {
+        try
+        {
+            return !fileOperationsService
+                .GetDirectoryEntryNames(destinationPath)
+                .Contains(BackupConstants.ManifestFileName, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

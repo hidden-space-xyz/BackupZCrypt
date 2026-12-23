@@ -239,6 +239,67 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    internal async Task ACreateIntoAFolderWithoutAManifestDeletesWhatACrashedRunLeftBeforeItWritesAnything()
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1]);
+        _ = AddLeftoverPack(engine);
+        _ = AddLeftoverPack(engine, BackupConstants.QuarantineExtension);
+        _ = engine.FileSystem.AddFile(Path.Join(EngineHarness.BackupPath, BackupLayout.NewTemporaryFileName()), [9]);
+        engine.FileSystem.Fault = FailPackWrites;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateAsync());
+
+        Assert.Empty(engine.FileSystem.FileNamesIn(EngineHarness.BackupPath));
+        Assert.False(engine.FileSystem.DirectoryExists(EngineHarness.ChunksPath));
+    }
+
+    [Theory]
+    [InlineData("manifest.bzc")]
+    [InlineData("MANIFEST.BZC")]
+    internal async Task ACreateOverAFolderWithAManifestDeletesNothingBeforeItPublishes(string manifestName)
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1]);
+        _ = engine.FileSystem.AddFile(Path.Join(EngineHarness.BackupPath, manifestName), [7]);
+        var pack = AddLeftoverPack(engine);
+        engine.FileSystem.Fault = FailPackWrites;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateAsync());
+
+        Assert.Equal([manifestName], engine.FileSystem.FileNamesIn(EngineHarness.BackupPath));
+        Assert.Equal([pack], engine.PackFiles());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    internal async Task ACreateIntoAFolderThatCannotBeListedDeletesNothingBeforeItPublishes(bool deviceError)
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1]);
+        _ = engine.FileSystem.AddFile(EngineHarness.ManifestPath, [7]);
+        var pack = AddLeftoverPack(engine);
+        var listed = false;
+        engine.FileSystem.Fault = (operation, path) =>
+        {
+            if (operation is FileOperation.List && path == EngineHarness.BackupPath && !listed)
+            {
+                listed = true;
+                return deviceError ? new IOException("I/O device error") : new UnauthorizedAccessException();
+            }
+
+            return FailPackWrites(operation, path);
+        };
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.CreateAsync());
+
+        Assert.True(listed);
+        Assert.Equal([BackupConstants.ManifestFileName], engine.FileSystem.FileNamesIn(EngineHarness.BackupPath));
+        Assert.Equal([pack], engine.PackFiles());
+    }
+
+    [Fact]
     internal async Task CancellingACreateDeletesThePacksItWroteAndPublishesNothing()
     {
         var engine = new EngineHarness();
@@ -485,6 +546,29 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    internal async Task AnUpdateDeletesWhatACrashedRunLeftBeforeItWritesAnythingAndKeepsEveryPackItsManifestReferences()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        var damaged = Assert.Single(engine.PackFiles());
+        _ = engine.AddSourceFile("b.txt", [2]);
+        Assert.True((await engine.UpdateAsync()).IsSuccess);
+        var healthy = Assert.Single(engine.PackFiles(), pack => pack != damaged);
+        var setAside = damaged + BackupConstants.QuarantineExtension;
+        engine.FileSystem.MoveFile(Path.Join(EngineHarness.ChunksPath, damaged), Path.Join(EngineHarness.ChunksPath, setAside));
+        _ = AddLeftoverPack(engine);
+        _ = AddLeftoverPack(engine, BackupConstants.QuarantineExtension);
+        _ = engine.AddSourceFile("c.txt", [3]);
+        engine.FileSystem.Fault = FailPackWrites;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.UpdateAsync());
+
+        Assert.Equal(
+            new[] { healthy, setAside }.Order(StringComparer.Ordinal),
+            engine.FileSystem.FileNamesIn(EngineHarness.ChunksPath)
+        );
+    }
+
+    [Fact]
     internal async Task AnUnexpectedFailureStopsTheUpdate()
     {
         var engine = await CreatedAsync(("a.txt", [1]));
@@ -563,6 +647,20 @@ public sealed class BackupWriterTests
 
         Assert.Empty(BackupWriter.MergeDirectories(snapshot, null, [], []));
         Assert.Empty(BackupWriter.MergeDirectories(snapshot, ["previously-empty"], [], []));
+    }
+
+    private static string AddLeftoverPack(EngineHarness engine, string suffix = "")
+    {
+        var name = BackupLayout.NewPackName() + BackupConstants.AppFileExtension + suffix;
+        _ = engine.FileSystem.AddFile(Path.Join(EngineHarness.ChunksPath, name), [9]);
+        return name;
+    }
+
+    private static IOException? FailPackWrites(FileOperation operation, string path)
+    {
+        return operation is FileOperation.Write && BackupLayout.IsPackFileName(Path.GetFileName(path))
+            ? new IOException("disk full")
+            : null;
     }
 
     private static void EmptyTheSourceWhenReading(EngineHarness engine, string file)
