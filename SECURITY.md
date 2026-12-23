@@ -65,8 +65,8 @@ Every cryptographic primitive below comes from [libsodium](https://doc.libsodium
 - The breach check runs before a backup is created and is the only network request the application makes. It
   sends [Have I Been Pwned](https://haveibeenpwned.com/Passwords) the first 5 characters of the password's
   SHA-1 hash over HTTPS and compares the answer on your computer. Settings turns it off
-- A password copied from the application is cleared from the clipboard after 30 seconds, or when the
-  application exits
+- A password copied from the application is kept out of the Windows clipboard history and cleared from the
+  clipboard after 30 seconds, or when the application exits
 - Settings and the last folders used are stored as plain JSON in your local application data folder. Passwords
   and keys are never stored
 

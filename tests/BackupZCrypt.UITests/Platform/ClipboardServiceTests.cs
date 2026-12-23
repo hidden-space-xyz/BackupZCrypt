@@ -51,6 +51,28 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task SecretIsKeptOutOfTheClipboardHistoryOnWindowsOnly()
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            using var service = new ClipboardService(() => clipboard, new FakeTimeProvider());
+            var exclusion = DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing");
+            DataFormat[] expected = OperatingSystem.IsWindows() ? [DataFormat.Text, exclusion] : [DataFormat.Text];
+
+            Assert.True(await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
+
+            using var copied = await clipboard.TryGetDataAsync();
+            Assert.NotNull(copied);
+            var item = Assert.Single(copied.Items);
+            Assert.Equal(expected, item.Formats);
+            Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
+            Assert.Equal(OperatingSystem.IsWindows(), await clipboard.TryGetValueAsync(exclusion) is { Length: > 0 });
+        });
+    }
+
+    [Fact]
     internal async Task SecretIsLeftAloneWhenTheUserCopiedSomethingElseSince()
     {
         await session.RunAsync(async () =>

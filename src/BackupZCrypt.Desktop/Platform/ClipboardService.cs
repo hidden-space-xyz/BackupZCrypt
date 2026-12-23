@@ -31,6 +31,13 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     internal static readonly TimeSpan ExitClearTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
+    /// The format whose presence keeps Windows from adding what is copied to the clipboard history and from
+    /// sending it to the user's other devices, whatever its value.
+    /// </summary>
+    private static readonly DataFormat<byte[]> HistoryExclusionFormat =
+        DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing");
+
+    /// <summary>
     /// The clock the secret lifetime is measured with.
     /// </summary>
     private readonly TimeProvider timeProvider;
@@ -78,8 +85,8 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     internal Task<bool>? ScheduledClear { get; private set; }
 
     /// <summary>
-    /// Copies the supplied text to a clipboard, unless the platform refuses the write, as Windows does while
-    /// another program keeps the clipboard open.
+    /// Copies the supplied text to a clipboard, kept out of the clipboard history on Windows, unless the platform
+    /// refuses the write, as Windows does while another program keeps the clipboard open.
     /// </summary>
     /// <remarks>
     /// The transfer object is disposed only once the clipboard write has completed, by which point the
@@ -93,8 +100,15 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// </returns>
     private static async Task<bool> TrySetTextAsync(IClipboard clipboard, string text)
     {
+        var item = DataTransferItem.CreateText(text);
+
+        if (OperatingSystem.IsWindows())
+        {
+            item.Set(HistoryExclusionFormat, [1]);
+        }
+
         using var dataTransfer = new DataTransfer();
-        dataTransfer.Add(DataTransferItem.CreateText(text));
+        dataTransfer.Add(item);
 
         try
         {
@@ -115,7 +129,8 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// Clipboard managers and other programs can read whatever stays on the clipboard, so a copied
     /// password is cleared after the secret lifetime, or when the application exits if that comes first, but
     /// only if the clipboard still holds it: whatever the user copied since is left alone. A clear that fails
-    /// is tried again until it succeeds.
+    /// is tried again until it succeeds. The Windows clipboard history would keep its own copy, so the password
+    /// is offered with the format that keeps it out.
     /// </para>
     /// <para>
     /// Nothing is copied when no clipboard can be resolved (with the default constructor, when the application
