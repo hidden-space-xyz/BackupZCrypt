@@ -357,7 +357,8 @@ internal sealed class BackupWriter(
             cipher
         );
 
-        var plan = this.PlanUpdate(snapshot, existingFileIndex, storedChunks);
+        var plan = await this.PlanUpdateAsync(snapshot, existingFileIndex, storedChunks, cancellationToken)
+            .ConfigureAwait(false);
         var target = new ChunkTarget(chunksDir, cipher, existingManifest.Header.Compression, storedChunks);
 
         using ChunkWriteContext context = new(
@@ -533,34 +534,60 @@ internal sealed class BackupWriter(
     /// Splits the source into the manifest entries an update carries over unchanged and the files it
     /// has to chunk again, and counts the recorded files it removes.
     /// </summary>
+    /// <remarks>
+    /// The metadata of up to <see cref="EngineLimits.MaximumConcurrentFiles"/> files is read at once,
+    /// because each lookup waits for the disk or the network. What to do with each file is decided
+    /// afterwards, in the order of the snapshot, so the plan does not depend on which lookup finished
+    /// first.
+    /// </remarks>
     /// <param name="snapshot">The walked source.</param>
     /// <param name="existingFileIndex">The entries of the manifest being updated, keyed by canonical path.</param>
     /// <param name="storedChunks">The cache of stored chunks that are safe to reuse.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The update plan.</returns>
-    private UpdatePlan PlanUpdate(
+    private async Task<UpdatePlan> PlanUpdateAsync(
         SourceSnapshot snapshot,
         Dictionary<string, ChunkManifestFileEntry> existingFileIndex,
-        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks
+        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks,
+        CancellationToken cancellationToken
     )
     {
+        var fileMetadata = new FileMetadata?[snapshot.Files.Count];
+
+        await Parallel
+            .ForEachAsync(
+                Enumerable.Range(0, snapshot.Files.Count),
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = EngineLimits.MaximumConcurrentFiles,
+                    CancellationToken = cancellationToken,
+                },
+                (index, _) =>
+                {
+                    try
+                    {
+                        fileMetadata[index] = fileMetadataService.GetFileMetadata(snapshot.Files[index].FullPath);
+                    }
+                    catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
+                    {
+                        fileMetadata[index] = null;
+                    }
+
+                    return ValueTask.CompletedTask;
+                }
+            )
+            .ConfigureAwait(false);
+
         List<ChunkManifestFileEntry> carriedOver = [];
         List<ChunkWorkItem> workItems = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
 
-        foreach (var file in snapshot.Files)
+        for (var index = 0; index < snapshot.Files.Count; index++)
         {
+            var file = snapshot.Files[index];
+            var metadata = fileMetadata[index];
             _ = seen.Add(file.RelativePath);
             _ = existingFileIndex.TryGetValue(file.RelativePath, out var existing);
-
-            FileMetadata? metadata;
-            try
-            {
-                metadata = fileMetadataService.GetFileMetadata(file.FullPath);
-            }
-            catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
-            {
-                metadata = null;
-            }
 
             if (
                 existing is not null

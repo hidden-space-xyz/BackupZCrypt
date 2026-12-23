@@ -437,6 +437,124 @@ public sealed class BackupWriterTests
         Assert.Equal(ManifestText.Describe(before.Files), ManifestText.Describe((await engine.ReadManifestAsync()).Files));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    internal async Task AnUpdateMakesTheSamePlanWhateverOrderTheMetadataOfItsFilesArrivesIn(bool lastFirst)
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]), ("c.txt", [3]), ("d.txt", [4]));
+        var unopenable = engine.AddSourceFile("b.txt", [2, 2], Later);
+        var unknown = EngineHarness.SourceFile("c.txt");
+        _ = engine.AddSourceFile("d.txt", [4, 4], Later);
+        List<string> arrival = [EngineHarness.SourceFile("a.txt"), unopenable, unknown, EngineHarness.SourceFile("d.txt")];
+        if (lastFirst)
+        {
+            arrival.Reverse();
+        }
+
+        var arrived = arrival.Select(static _ => new ManualResetEventSlim()).ToArray();
+        engine.FileSystem.Fault = (operation, path) =>
+        {
+            if (operation is FileOperation.OpenRead && path == unopenable)
+            {
+                return new UnauthorizedAccessException();
+            }
+
+            if (operation is not FileOperation.GetMetadata)
+            {
+                return null;
+            }
+
+            var position = arrival.IndexOf(path);
+            if (position > 0 && !arrived[position - 1].Wait(TimeSpan.FromSeconds(30)))
+            {
+                return new TimeoutException("The metadata of the files is not read at the same time.");
+            }
+
+            arrived[position].Set();
+            return path == unknown ? new IOException("bad sector") : null;
+        };
+
+        var result = await engine.UpdateAsync();
+
+        Assert.Equal(new UpdateSummary(1, 0), result.Value.Update);
+        Assert.Equal(3, result.Value.TotalFiles);
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    "b.txt",
+                    MessageAssert.Message(MessageCode.ReasonAccessDenied)
+                ),
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    "c.txt",
+                    MessageAssert.Message(MessageCode.ReasonIoErrorFormat, "bad sector")
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Equal(
+            [("a.txt", 1L), ("b.txt", 1L), ("c.txt", 1L), ("d.txt", 2L)],
+            (await engine.ReadManifestAsync()).Files.Select(static file => (file.OriginalPath, file.TotalSize))
+        );
+    }
+
+    [Fact]
+    internal async Task CancellingAnUpdateWhileItReadsTheMetadataOfItsFilesStopsBeforeReadingTheRest()
+    {
+        var files = Enumerable
+            .Range(0, EngineLimits.MaximumConcurrentFiles + 20)
+            .Select(static index => ($"file{index:00}.txt", new byte[] { (byte)index }))
+            .ToArray();
+        var engine = await CreatedAsync(files);
+        var lookupsOfTheCreate = engine.FileSystem.CountOf(FileOperation.GetMetadata);
+        using var cancellation = new CancellationTokenSource();
+        var started = 0;
+        engine.FileSystem.Fault = (operation, _) =>
+        {
+            if (operation is FileOperation.GetMetadata)
+            {
+                if (Interlocked.Increment(ref started) is 1)
+                {
+                    cancellation.Cancel();
+                }
+
+                cancellation.Token.WaitHandle.WaitOne();
+            }
+
+            return null;
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => engine.Writer.UpdateAsync(
+                EngineHarness.SourcePath,
+                EngineHarness.BackupPath,
+                EngineHarness.Password,
+                NullProgress<BackupStatus>.Instance,
+                null,
+                cancellation.Token
+            )
+        );
+
+        Assert.InRange(
+            engine.FileSystem.CountOf(FileOperation.GetMetadata) - lookupsOfTheCreate,
+            1,
+            EngineLimits.MaximumConcurrentFiles
+        );
+    }
+
+    [Fact]
+    internal async Task AnUnexpectedFailureToReadTheMetadataOfAFileReachesTheCallerOfTheUpdateAsItWasThrown()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]), ("c.txt", [3]));
+        var crash = new InvalidOperationException("metadata service crashed");
+        engine.FileSystem.Fault = (operation, _) => operation is FileOperation.GetMetadata ? crash : null;
+
+        Assert.Same(crash, await Assert.ThrowsAsync<InvalidOperationException>(() => engine.UpdateAsync()));
+    }
+
     [Fact]
     internal async Task FilesBelowAFolderThatCannotBeReadAreKept()
     {
