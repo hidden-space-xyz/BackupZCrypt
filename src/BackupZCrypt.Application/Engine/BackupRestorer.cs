@@ -37,9 +37,14 @@ internal sealed class BackupRestorer(
     /// </para>
     /// <para>
     /// Up to <see cref="EngineLimits.MaximumConcurrentFiles"/> files are restored at once, so a folder
-    /// of small files keeps the disk busy while each one is created, written, and flushed, and the
+    /// of small files keeps the disk busy while each one is created, written, and renamed, and the
     /// chunks of every file are read and decrypted ahead of the one being written, within a budget
     /// all files share, so even a single large file uses every processor.
+    /// </para>
+    /// <para>
+    /// Only a file that replaces an existing one is flushed to the storage device before it is put in
+    /// place. Flushing every new file would dominate the restore of many small ones, and one a power
+    /// loss leaves empty can be restored again from the backup.
     /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
@@ -620,6 +625,7 @@ internal sealed class BackupRestorer(
                 destFilePath,
                 (destStream, token) =>
                     reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token),
+                WriteDurability.WhenReplacing,
                 fileEntry.UnixMode,
                 cancellationToken
             )

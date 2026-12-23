@@ -20,6 +20,7 @@ public sealed class FileOperationsServiceExtensionsTests
         await fileSystem.WriteAllBytesAtomicallyAsync(path, new byte[] { 1, 2, 3 }, TestContext.Current.CancellationToken);
 
         Assert.Equal([1, 2, 3], fileSystem.ReadFile(path));
+        Assert.Equal([(path, WriteDurability.Always)], fileSystem.Writes);
     }
 
     [Fact]

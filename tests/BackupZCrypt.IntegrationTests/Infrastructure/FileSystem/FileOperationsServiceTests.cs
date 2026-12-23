@@ -1,3 +1,6 @@
+using System.Text;
+
+using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.Infrastructure.FileSystem;
 using BackupZCrypt.IntegrationTests.Support;
@@ -145,11 +148,45 @@ public sealed class FileOperationsServiceTests
         await this.service.WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync(content, token),
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 
         Assert.Equal(content, await File.ReadAllBytesAsync(path, BackupWorkspace.Token));
         Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyPublishesANewFileAndItsReplacementWhenOnlyReplacementsAreFlushed()
+    {
+        using TemporaryDirectory directory = new();
+        var path = directory.Combine("target.txt");
+
+        foreach (var content in new[] { "first", "second" })
+        {
+            await this.service.WriteFileAtomicallyAsync(
+                path,
+                async (stream, token) => await stream.WriteAsync(Encoding.UTF8.GetBytes(content), token),
+                WriteDurability.WhenReplacing,
+                cancellationToken: BackupWorkspace.Token
+            );
+
+            Assert.Equal(content, await File.ReadAllTextAsync(path, BackupWorkspace.Token));
+            Assert.Equal([path], Directory.GetFiles(directory.FullPath));
+        }
+    }
+
+    [Theory]
+    [InlineData(WriteDurability.Always, false, true)]
+    [InlineData(WriteDurability.Always, true, true)]
+    [InlineData(WriteDurability.WhenReplacing, false, false)]
+    [InlineData(WriteDurability.WhenReplacing, true, true)]
+    internal void OnlyAFileThatReplacesNothingMaySkipTheFlushToTheDevice(WriteDurability durability, bool exists, bool flushed)
+    {
+        using TemporaryDirectory directory = new();
+        var path = exists ? directory.WriteText("target.txt", "old") : directory.Combine("target.txt");
+
+        Assert.Equal(flushed, FileOperationsService.MustReachTheDevice(path, durability));
     }
 
     [Fact]
@@ -173,6 +210,7 @@ public sealed class FileOperationsServiceTests
                 await reader.CopyToAsync(copy, token);
                 onDisk = copy.ToArray();
             },
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 
@@ -197,6 +235,7 @@ public sealed class FileOperationsServiceTests
                 whileWriting = metadata.GetFileMetadata(Assert.Single(Directory.GetFiles(directory.FullPath))).UnixMode;
                 return Task.CompletedTask;
             },
+            WriteDurability.Always,
             mode | 0b1_000_000_000,
             BackupWorkspace.Token
         );
@@ -215,6 +254,7 @@ public sealed class FileOperationsServiceTests
         await this.service.WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync("new"u8.ToArray(), token),
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 
@@ -235,6 +275,7 @@ public sealed class FileOperationsServiceTests
                     await stream.WriteAsync(DeterministicData.RandomBytes(100_000, 162), token);
                     throw new InvalidOperationException("writer failed");
                 },
+                WriteDurability.Always,
                 cancellationToken: BackupWorkspace.Token
             )
         );
@@ -261,6 +302,7 @@ public sealed class FileOperationsServiceTests
                     await stream.WriteAsync("replacement"u8.ToArray(), BackupWorkspace.Token);
                     await cancellation.CancelAsync();
                 },
+                WriteDurability.Always,
                 cancellationToken: cancellation.Token
             )
         );
@@ -288,6 +330,7 @@ public sealed class FileOperationsServiceTests
         await new FileOperationsService(clock).WriteFileAtomicallyAsync(
             path,
             async (stream, token) => await stream.WriteAsync("new"u8.ToArray(), token),
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 
@@ -318,6 +361,7 @@ public sealed class FileOperationsServiceTests
                     FileShare.ReadWrite
                 );
             },
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 
@@ -340,6 +384,7 @@ public sealed class FileOperationsServiceTests
             () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
                 path,
                 async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
+                WriteDurability.Always,
                 cancellationToken: BackupWorkspace.Token
             )
         );
@@ -368,6 +413,7 @@ public sealed class FileOperationsServiceTests
             () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
                 path,
                 async (stream, token) => await stream.WriteAsync("replacement"u8.ToArray(), token),
+                WriteDurability.Always,
                 cancellationToken: cancellation.Token
             )
         );
@@ -383,7 +429,7 @@ public sealed class FileOperationsServiceTests
         var root = Path.GetPathRoot(Path.GetTempPath())!;
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => this.service.WriteFileAtomicallyAsync(root, static (_, _) => Task.CompletedTask, cancellationToken: BackupWorkspace.Token)
+            () => this.service.WriteFileAtomicallyAsync(root, static (_, _) => Task.CompletedTask, WriteDurability.Always, cancellationToken: BackupWorkspace.Token)
         );
     }
 
@@ -440,6 +486,7 @@ public sealed class FileOperationsServiceTests
                 temporary = Assert.Single(Directory.GetFiles(directory.FullPath));
                 return Task.CompletedTask;
             },
+            WriteDurability.Always,
             cancellationToken: BackupWorkspace.Token
         );
 

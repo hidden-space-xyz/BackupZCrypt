@@ -14,7 +14,8 @@ namespace BackupZCrypt.Application.FileSystem;
 internal static class FileOperationsServiceExtensions
 {
     /// <summary>
-    /// Atomically writes a block of bytes to a file without following an existing temporary entry.
+    /// Atomically writes a block of bytes to a file without following an existing temporary entry, and
+    /// always flushes it to the storage device first, as the packs and the manifest of a backup need.
     /// </summary>
     /// <param name="fileOperationsService">The service that performs the file operations.</param>
     /// <param name="finalPath">The path the completed file is published at.</param>
@@ -33,6 +34,7 @@ internal static class FileOperationsServiceExtensions
         return fileOperationsService.WriteFileAtomicallyAsync(
             finalPath,
             (stream, token) => stream.WriteAsync(bytes, token).AsTask(),
+            WriteDurability.Always,
             cancellationToken: cancellationToken
         );
     }

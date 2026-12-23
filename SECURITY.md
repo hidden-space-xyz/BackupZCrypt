@@ -54,7 +54,8 @@ Every cryptographic primitive below comes from [libsodium](https://doc.libsodium
   the backup folder never shows the name or exact size of any file
 - **Manifest** — The file list is encrypted and authenticated on its own, compressed and padded; only a short
   header with the format, the algorithms, the cost and the salt is readable, and it is bound to the ciphertext
-- **Durability** — Every pack, and then the manifest, is flushed to the disk before it is put in place
+- **Durability** — Every pack, and then the manifest, is flushed to the disk before it is put in place. A restore
+  does so only for the files it replaces: a power cut during or just after it can leave new files empty
 - **Restore** — Paths are confined to the destination and never followed through links, decompression and the
   cost of the key derivation are bounded, and every chunk is checked against its hash before any of it is
   written

@@ -120,6 +120,7 @@ public interface IFileOperationsService
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
+    /// <param name="durability">Whether the file is flushed to the storage device before the rename.</param>
     /// <param name="unixMode">
     /// The Unix permission bits the sibling is created with, so the file is never more open than they
     /// allow, not even while it is written, or <see langword="null"/> for the default ones. Ignored on
@@ -130,6 +131,7 @@ public interface IFileOperationsService
     public Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        WriteDurability durability,
         int? unixMode = null,
         CancellationToken cancellationToken = default
     );

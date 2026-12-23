@@ -242,9 +242,10 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The temporary file is flushed to the storage device before it is renamed. Without that, a
-    /// crash or power loss could persist the rename ahead of the data, leaving the target empty or
-    /// garbled instead of holding either its old or its new contents.
+    /// The temporary file is flushed to the storage device before it is renamed, unless the caller asks
+    /// for that only when a file is replaced and there is none. Without the flush, a crash or power
+    /// loss could persist the rename ahead of the data, leaving the target empty or garbled instead of
+    /// holding either its old or its new contents.
     /// </para>
     /// <para>
     /// On Windows the rename fails while another program, such as an antivirus or a synchronization
@@ -253,6 +254,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// </remarks>
     /// <param name="finalPath">The final path to publish.</param>
     /// <param name="writer">The callback that writes the complete temporary file.</param>
+    /// <param name="durability">Whether the file is flushed to the storage device before the rename.</param>
     /// <param name="unixMode">
     /// The Unix permission bits the temporary file is created with, or <see langword="null"/> for the
     /// default ones.
@@ -267,6 +269,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     public async Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        WriteDurability durability,
         int? unixMode = null,
         CancellationToken cancellationToken = default
     )
@@ -288,7 +291,11 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
             {
                 await writer(stream, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-                stream.Flush(flushToDisk: true);
+
+                if (MustReachTheDevice(finalPath, durability))
+                {
+                    stream.Flush(flushToDisk: true);
+                }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -300,6 +307,21 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
             _ = TryDeleteTemporaryFile(tempPath);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Determines whether a file has to be on the storage device before it is renamed into place.
+    /// </summary>
+    /// <remarks>
+    /// Nothing the application can observe tells whether a file was flushed, so the decision is exposed
+    /// to the test assembly.
+    /// </remarks>
+    /// <param name="finalPath">The path the file is published at.</param>
+    /// <param name="durability">The durability the caller asked for.</param>
+    /// <returns><see langword="true"/> if the file must be flushed to the device first.</returns>
+    internal static bool MustReachTheDevice(string finalPath, WriteDurability durability)
+    {
+        return durability is not WriteDurability.WhenReplacing || File.Exists(finalPath);
     }
 
     /// <summary>

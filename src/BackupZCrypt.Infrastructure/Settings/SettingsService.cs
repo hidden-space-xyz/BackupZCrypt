@@ -177,6 +177,7 @@ internal sealed class SettingsService(
                 .WriteFileAtomicallyAsync(
                     filePath,
                     (stream, token) => stream.WriteAsync(rawSettings, token).AsTask(),
+                    WriteDurability.Always,
                     cancellationToken: cancellationToken
                 )
                 .ConfigureAwait(false);

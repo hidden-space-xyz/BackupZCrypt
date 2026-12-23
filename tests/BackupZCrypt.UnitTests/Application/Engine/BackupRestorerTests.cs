@@ -235,6 +235,23 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    internal async Task RestoredFilesAreFlushedOnlyWhenReplacingWhileTheBackupItselfAlwaysIs()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+
+        _ = await engine.RestoreAsync();
+
+        Assert.Equal(
+            [
+                (Path.Join(EngineHarness.ChunksPath, Assert.Single(engine.PackFiles())), WriteDurability.Always),
+                (EngineHarness.ManifestPath, WriteDurability.Always),
+                (EngineHarness.RestoredFile("a.txt"), WriteDurability.WhenReplacing),
+            ],
+            engine.FileSystem.Writes
+        );
+    }
+
+    [Fact]
     internal async Task ARestoredFileIsCreatedWithItsRecordedModeEvenIfItsMetadataCannotBeApplied()
     {
         var engine = new EngineHarness();

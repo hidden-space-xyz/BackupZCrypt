@@ -26,6 +26,8 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     private readonly ConcurrentQueue<(FileOperation Operation, string Path)> log = new();
 
+    private readonly ConcurrentQueue<(string Path, WriteDurability Durability)> writes = new();
+
     private readonly ConcurrentQueue<MemoryRandomAccessFile> randomAccessFiles = new();
 
     public Func<FileOperation, string, Exception?>? Fault { get; set; }
@@ -33,6 +35,8 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
     public Func<string, Task>? BeforePublish { get; set; }
 
     public IReadOnlyList<(FileOperation Operation, string Path)> Log => [.. this.log];
+
+    public IReadOnlyList<(string Path, WriteDurability Durability)> Writes => [.. this.writes];
 
     public IReadOnlyList<MemoryRandomAccessFile> RandomAccessFiles => [.. this.randomAccessFiles];
 
@@ -314,6 +318,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
     public async Task WriteFileAtomicallyAsync(
         string finalPath,
         Func<Stream, CancellationToken, Task> writer,
+        WriteDurability durability,
         int? unixMode = null,
         CancellationToken cancellationToken = default
     )
@@ -321,6 +326,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         ArgumentNullException.ThrowIfNull(writer);
 
         var normalized = this.Record(FileOperation.Write, finalPath);
+        this.writes.Enqueue((normalized, durability));
 
         lock (this.gate)
         {
