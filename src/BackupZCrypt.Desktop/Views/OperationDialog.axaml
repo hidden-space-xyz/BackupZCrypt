@@ -242,9 +242,14 @@
           </Border>
 
           <Border Classes="notice danger" Padding="14,10" IsVisible="{Binding ShowErrors}">
-            <ScrollViewer MaxHeight="200">
+            <ScrollViewer Focusable="True" MaxHeight="200">
               <ItemsControl AutomationProperties.AutomationId="OperationErrors"
                             ItemsSource="{Binding Errors}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <Grid ColumnDefinitions="Auto,*" Margin="0,3">

@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Desktop.Assets;
@@ -343,6 +344,83 @@ public sealed class OperationDialogTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task LongListOfErrorsBuildsOnlyTheRowsInViewAndScrollsToTheLastOne()
+    {
+        const int Count = 3_000;
+
+        await session.RunAsync(async () =>
+        {
+            var operation = new OperationSession();
+            var script = new ScriptedOperation();
+            var step = script.ThenHold();
+            var running = operation.RunAsync(script.Run());
+            using var page = new DialogOverPage(operation);
+            await UiWait.CompletionAsync(step.Started, "the operation starts");
+
+            step.Complete(
+                ScriptedOperation.PartlySucceeded([.. Enumerable.Repeat(MessageCode.ReasonFileInUse, Count - 1), MessageCode.BackupInUse])
+            );
+            await UiWait.CompletionAsync(running, "the outcome is shown");
+            var list = page.Find<ItemsControl>("OperationErrors");
+            var scroll = list.FindAncestorOfType<ScrollViewer>();
+            Assert.NotNull(scroll);
+            await UiWait.UntilAsync(() => list.GetRealizedContainers().Any(), "the errors are listed");
+
+            Assert.Equal(Count, list.ItemCount);
+            var first = RowsInView(list, scroll);
+            Assert.Equal(Enumerable.Range(0, first.Count), first);
+
+            scroll.ScrollToEnd();
+            await UiWait.UntilAsync(() => list.ContainerFromIndex(Count - 1) is not null, "the last error is reached");
+
+            var last = RowsInView(list, scroll);
+            Assert.Equal(Enumerable.Range(Count - last.Count, last.Count), last);
+            var lastRow = list.ContainerFromIndex(Count - 1);
+            Assert.NotNull(lastRow);
+            Assert.Equal(
+                MessageLocalizer.Localize(new LocalizableMessage(MessageCode.BackupInUse)),
+                Assert.Single(lastRow.Descendants<TextBlock>()).Text
+            );
+            Assert.Equal(scroll.Viewport.Height, lastRow.TranslatePoint(new Point(0, lastRow.Bounds.Height), scroll)?.Y);
+        });
+    }
+
+    [Fact]
+    internal async Task ErrorsOutOfViewAreReachedWithTheKeyboard()
+    {
+        const int Count = 40;
+
+        await session.RunAsync(async () =>
+        {
+            var operation = new OperationSession();
+            var script = new ScriptedOperation();
+            var step = script.ThenHold();
+            var running = operation.RunAsync(script.Run());
+            using var page = new DialogOverPage(operation);
+            await UiWait.CompletionAsync(step.Started, "the operation starts");
+
+            step.Complete(ScriptedOperation.PartlySucceeded([.. Enumerable.Repeat(MessageCode.ReasonFileInUse, Count)]));
+            await UiWait.CompletionAsync(running, "the outcome is shown");
+            var list = page.Find<ItemsControl>("OperationErrors");
+            var scroll = list.FindAncestorOfType<ScrollViewer>();
+            Assert.NotNull(scroll);
+            await UiWait.UntilAsync(() => list.GetRealizedContainers().Any(), "the errors are listed");
+            Assert.Null(list.ContainerFromIndex(Count - 1));
+
+            Assert.True(scroll.Focus());
+
+            for (var press = 0; press < Count && list.ContainerFromIndex(Count - 1) is null; press++)
+            {
+                var offset = scroll.Offset.Y;
+                page.Host.Window.PressKey(Key.PageDown, PhysicalKey.PageDown);
+                await UiWait.UntilAsync(() => scroll.Offset.Y > offset, "the list moves on by a page");
+            }
+
+            Assert.NotNull(list.ContainerFromIndex(Count - 1));
+        });
+    }
+
+    [Fact]
     internal async Task FailedResultListsTheErrorsAndEnterClosesIt()
     {
         await session.RunAsync(async () =>
@@ -494,6 +572,23 @@ public sealed class OperationDialogTests(HeadlessSession session)
         Assert.Contains("open", classes);
         Assert.DoesNotContain("closing", classes);
         Assert.Equal("Card", focused?.Name);
+    }
+
+    private static List<int> RowsInView(ItemsControl list, ScrollViewer scroll)
+    {
+        var rows = list.GetRealizedContainers().ToList();
+
+        Assert.NotEmpty(rows);
+        Assert.All(
+            rows,
+            row =>
+            {
+                var top = row.TranslatePoint(default, scroll)?.Y;
+                Assert.True(top < scroll.Viewport.Height && top + row.Bounds.Height > 0, $"A row at {top} is out of view.");
+            }
+        );
+
+        return [.. rows.Select(list.IndexFromContainer).Order()];
     }
 
     /// <summary>
