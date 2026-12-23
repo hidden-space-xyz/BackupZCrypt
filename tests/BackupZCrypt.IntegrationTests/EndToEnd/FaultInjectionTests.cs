@@ -127,6 +127,66 @@ public sealed class FaultInjectionTests
     }
 
     [Fact]
+    internal async Task CreateOverABackupWhoseSourceDisappearsWhileItIsReadLeavesThePreviousBackupIntact()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousSource = workspace.SourceSnapshot();
+        var previousBackup = workspace.BackupSnapshot();
+        WriteFiles(workspace, seed: 50);
+        var disconnected = false;
+        workspace.Files.When(
+            call => IsSourceRead(workspace, call, "c.txt"),
+            _ =>
+            {
+                Volatile.Write(ref disconnected, true);
+                throw Faults.DeviceError();
+            }
+        );
+        workspace.Files.Fail(
+            call => Volatile.Read(ref disconnected)
+                && call.Operation == nameof(IFileOperationsService.GetDirectoryEntryNames)
+                && call.Path == workspace.SourcePath,
+            Faults.DeviceError
+        );
+
+        var result = await workspace.CreateAsync(workspace.CreateRequest(proceed: true));
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Equal(["SourcePathNotExist"], result.FailureMessages());
+        DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
+        DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
+    }
+
+    [Fact]
+    internal async Task CreateOverABackupWithAnUnreadableFileReplacesItAndReportsTheFile()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace);
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousPack = Assert.Single(workspace.PackFiles());
+        WriteFiles(workspace, seed: 60);
+        workspace.Files.Fail(call => IsSourceRead(workspace, call, "c.txt"), Faults.DeviceError);
+
+        var replaced = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(
+                [$"FileBackupErrorFormat(c.txt, ReasonIoErrorFormat({Faults.DeviceErrorMessage}))"],
+                Messages.Describe(replaced.Errors)
+            ),
+            () => Assert.Equal(3, replaced.TotalFiles),
+            () => Assert.Equal(2, replaced.ProcessedFiles),
+            () => Assert.NotEqual(previousPack, Assert.Single(workspace.PackFiles())),
+            () => Assert.Equal(["a.txt", "b.txt"], workspace.RestoreSnapshot().Files.Keys),
+            () => Assert.All(workspace.RestoreSnapshot().Files, file => Assert.Equal(workspace.SourceSnapshot().Files[file.Key], file.Value))
+        );
+    }
+
+    [Fact]
     internal async Task CreateThatCannotReadAnyFileFailsAndLeavesNoFolderBehind()
     {
         using BackupWorkspace workspace = new();

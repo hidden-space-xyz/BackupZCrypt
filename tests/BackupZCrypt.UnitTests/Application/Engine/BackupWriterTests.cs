@@ -116,6 +116,61 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    internal async Task ACreateWhoseSourceIsLeftEmptyWhileItIsReadFailsAndKeepsThePreviousBackup()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]), ("c.txt", [3]));
+        var previousManifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
+        var previousPacks = engine.PackFiles();
+        EmptyTheSourceWhenReading(engine, EngineHarness.SourceFile("c.txt"));
+
+        var result = await engine.CreateAsync();
+
+        MessageAssert.Codes([MessageCode.SourcePathNotExist], result.Errors);
+        Assert.Equal(previousManifest, engine.FileSystem.ReadFile(EngineHarness.ManifestPath));
+        Assert.Equal(previousPacks, engine.PackFiles());
+    }
+
+    [Theory]
+    [InlineData("in use")]
+    [InlineData("region locked")]
+    [InlineData("access denied")]
+    internal async Task AFileThatIsHeldOrDeniedSaysNothingAboutTheSourceAndIsReportedOnItsOwn(string problem)
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1]);
+        var bad = engine.AddSourceFile("b.txt", [2]);
+        engine.FileSystem.Fault = (operation, path) =>
+            operation is FileOperation.OpenRead && path == bad
+                ? problem switch
+                {
+                    "in use" => new IOException(problem, unchecked((int)0x80070020)),
+                    "region locked" => new IOException(problem, unchecked((int)0x80070021)),
+                    _ => new UnauthorizedAccessException(problem),
+                }
+                : null;
+
+        var result = await engine.CreateAsync();
+
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        MessageAssert.Codes([MessageCode.FileBackupErrorFormat], result.Value.Errors);
+        Assert.Equal(0, engine.FileSystem.CountOf(FileOperation.List, EngineHarness.SourcePath));
+    }
+
+    [Fact]
+    internal async Task AnUpdateWhoseSourceIsLeftEmptyWhileItIsReadKeepsThePreviousEntryOfTheFilesItCouldNotRead()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]));
+        var before = await engine.ReadManifestAsync();
+        EmptyTheSourceWhenReading(engine, engine.AddSourceFile("b.txt", [2, 2], Later));
+
+        var result = await engine.UpdateAsync();
+
+        MessageAssert.Codes([MessageCode.FileBackupErrorFormat], result.Value.Errors);
+        Assert.Equal(new UpdateSummary(1, 0), result.Value.Update);
+        Assert.Equal(ManifestText.Describe(before.Files), ManifestText.Describe((await engine.ReadManifestAsync()).Files));
+    }
+
+    [Fact]
     internal async Task AnUnexpectedFailureStopsTheWholeRunAndDeletesWhatItWrote()
     {
         var engine = new EngineHarness();
@@ -476,6 +531,24 @@ public sealed class BackupWriterTests
 
         Assert.Empty(BackupWriter.MergeDirectories(snapshot, null, [], []));
         Assert.Empty(BackupWriter.MergeDirectories(snapshot, ["previously-empty"], [], []));
+    }
+
+    private static void EmptyTheSourceWhenReading(EngineHarness engine, string file)
+    {
+        engine.FileSystem.Fault = (operation, path) =>
+        {
+            if (operation is not FileOperation.OpenRead || path != file)
+            {
+                return null;
+            }
+
+            foreach (var name in engine.FileSystem.FileNamesIn(EngineHarness.SourcePath))
+            {
+                engine.FileSystem.DeleteFile(Path.Join(EngineHarness.SourcePath, name));
+            }
+
+            return new IOException("The device is not connected.");
+        };
     }
 
     private static async Task<EngineHarness> CreatedAsync(params (string Path, byte[] Content)[] files)

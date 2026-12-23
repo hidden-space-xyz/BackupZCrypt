@@ -16,7 +16,7 @@ namespace BackupZCrypt.Application.Engine;
 /// and the manifest that lists them is published only once every pack is durably on disk.
 /// </summary>
 /// <param name="cipherFactory">The factory of the key schedule and chunk cipher an archive is written with.</param>
-/// <param name="fileOperationsService">The service the packs of a run are written with.</param>
+/// <param name="fileOperationsService">The service used to write the packs of a run and to check that the source folder is still there.</param>
 /// <param name="directoryScanService">The service used to walk the source tree.</param>
 /// <param name="fileMetadataService">The service used to read file metadata.</param>
 /// <param name="manifestService">The service used to write the encrypted backup manifest.</param>
@@ -41,7 +41,9 @@ internal sealed class BackupWriter(
     /// chunks are written to new packs under fresh random names, the manifest is swapped atomically
     /// only once every pack is on disk, and only then are the previous backup's packs pruned. A run
     /// that fails or is cancelled before that point deletes the packs it wrote and leaves the
-    /// previous backup exactly as it was.
+    /// previous backup exactly as it was. A source folder that disappears while it is read, such as
+    /// one on a disk that is unplugged, fails the run too, instead of replacing the previous backup
+    /// with the few files read until then.
     /// </remarks>
     /// <param name="sourcePath">The directory to back up.</param>
     /// <param name="destinationPath">The directory where the chunks directory and manifest are written.</param>
@@ -112,6 +114,7 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     workItems,
+                    sourcePath,
                     new ChunkTarget(
                         chunksDir,
                         cipher,
@@ -346,6 +349,7 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     plan.WorkItems,
+                    null,
                     target,
                     context,
                     tracker,
@@ -621,8 +625,17 @@ internal sealed class BackupWriter(
     /// first fatal error and cancels the remaining workers through a token linked to the caller's,
     /// so the caller can abandon the run without touching the manifest.
     /// </para>
+    /// <para>
+    /// A create passes its source folder, so a failed read is also fatal when the folder is no longer
+    /// there: the files left would fail one by one, and the previous backup would be replaced with
+    /// those read before. An update passes none, because its failed files keep their previous entry.
+    /// </para>
     /// </remarks>
     /// <param name="workItems">The files to capture.</param>
+    /// <param name="requiredSourcePath">
+    /// The source folder whose disappearance stops the run, or <see langword="null"/> to report every
+    /// failed read as confined to its file.
+    /// </param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk budget and pack writer.</param>
     /// <param name="tracker">The progress tracker of the run.</param>
@@ -630,6 +643,7 @@ internal sealed class BackupWriter(
     /// <returns>The entries produced, the files that failed, and the first fatal error if one occurred.</returns>
     private async Task<ChunkRunOutcome> ChunkFilesAsync(
         IReadOnlyList<ChunkWorkItem> workItems,
+        string? requiredSourcePath,
         ChunkTarget target,
         ChunkWriteContext context,
         ProgressTracker tracker,
@@ -683,10 +697,28 @@ internal sealed class BackupWriter(
                         }
                         catch (Exception ex) when (FileFailures.IsConfinedToOneFile(ex))
                         {
+                            var reason = FailureReason.From(ex);
+
+                            if (
+                                requiredSourcePath is not null
+                                && ex is IOException
+                                && reason.Code is not MessageCode.ReasonFileInUse
+                                && !this.HoldsAnyEntry(requiredSourcePath)
+                            )
+                            {
+                                _ = Interlocked.CompareExchange(
+                                    ref fatalError,
+                                    new LocalizableMessage(MessageCode.SourcePathNotExist),
+                                    null
+                                );
+                                await linkedCts.CancelAsync().ConfigureAwait(false);
+                                return;
+                            }
+
                             failures[index] = new LocalizableMessage(
                                 MessageCode.FileBackupErrorFormat,
                                 item.File.DisplayPath,
-                                FailureReason.From(ex)
+                                reason
                             );
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -729,6 +761,27 @@ internal sealed class BackupWriter(
         }
 
         return new ChunkRunOutcome(produced, errors, failedItems, null);
+    }
+
+    /// <summary>
+    /// Determines whether a folder can be listed and holds at least one entry.
+    /// </summary>
+    /// <remarks>
+    /// The folder is listed rather than probed, because the mount point of a disk that is gone still
+    /// exists on Unix, but holds nothing.
+    /// </remarks>
+    /// <param name="directoryPath">The folder to list.</param>
+    /// <returns><see langword="true"/> when the folder holds something.</returns>
+    private bool HoldsAnyEntry(string directoryPath)
+    {
+        try
+        {
+            return fileOperationsService.GetDirectoryEntryNames(directoryPath).Count > 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
