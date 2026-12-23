@@ -3,7 +3,8 @@ using BackupZCrypt.Desktop.ViewModels;
 namespace BackupZCrypt.TestUtilities.Desktop;
 
 /// <summary>
-/// A clipboard that records the secrets copied to it instead of touching the system clipboard.
+/// A clipboard that records the secrets copied to it instead of touching the system clipboard, and that a test
+/// can make busy so that nothing can be copied to it.
 /// </summary>
 internal sealed class FakeClipboardService : IClipboardService
 {
@@ -22,13 +23,20 @@ internal sealed class FakeClipboardService : IClipboardService
         }
     }
 
-    public Task SetSensitiveTextAsync(string text)
+    public bool IsBusy { get; set; }
+
+    public Task<bool> SetSensitiveTextAsync(string text)
     {
+        if (this.IsBusy)
+        {
+            return Task.FromResult(false);
+        }
+
         lock (this.gate)
         {
             this.writes.Add(text);
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 }

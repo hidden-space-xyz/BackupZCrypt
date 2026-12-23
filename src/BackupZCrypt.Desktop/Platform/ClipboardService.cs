@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -17,6 +19,11 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// How long a copied secret stays on the clipboard before it is cleared.
     /// </summary>
     internal static readonly TimeSpan SensitiveTextLifetime = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long a clear that failed waits before it is tried again.
+    /// </summary>
+    internal static readonly TimeSpan ClearRetryInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// How long a clipboard another program keeps busy may hold up the exit of the application.
@@ -65,13 +72,14 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
 
     /// <summary>
     /// Gets the clear scheduled when the last secret was copied, or <see langword="null"/> before any
-    /// was: it resolves to <see langword="true"/> once the clipboard has been checked, or to
-    /// <see langword="false"/> when the clear was cancelled first.
+    /// was: it stays pending while the clipboard cannot be cleared, and resolves to <see langword="true"/> once
+    /// the clipboard has been checked, or to <see langword="false"/> when the clear was cancelled first.
     /// </summary>
     internal Task<bool>? ScheduledClear { get; private set; }
 
     /// <summary>
-    /// Copies the supplied text to a clipboard.
+    /// Copies the supplied text to a clipboard, unless the platform refuses the write, as Windows does while
+    /// another program keeps the clipboard open.
     /// </summary>
     /// <remarks>
     /// The transfer object is disposed only once the clipboard write has completed, by which point the
@@ -79,12 +87,26 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// </remarks>
     /// <param name="clipboard">The clipboard to write to.</param>
     /// <param name="text">The text to place on the clipboard.</param>
-    /// <returns>A task that completes once the clipboard has been updated.</returns>
-    private static async Task SetTextAsync(IClipboard clipboard, string text)
+    /// <returns>
+    /// A task that resolves to <see langword="true"/> once the clipboard has been updated, or to
+    /// <see langword="false"/> when it could not be written.
+    /// </returns>
+    private static async Task<bool> TrySetTextAsync(IClipboard clipboard, string text)
     {
         using var dataTransfer = new DataTransfer();
         dataTransfer.Add(DataTransferItem.CreateText(text));
-        await clipboard.SetDataAsync(dataTransfer);
+
+        try
+        {
+            await clipboard.SetDataAsync(dataTransfer);
+
+            return true;
+        }
+        catch (Exception exception)
+            when (exception is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc/>
@@ -92,21 +114,23 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// <para>
     /// Clipboard managers and other programs can read whatever stays on the clipboard, so a copied
     /// password is cleared after the secret lifetime, or when the application exits if that comes first, but
-    /// only if the clipboard still holds it: whatever the user copied since is left alone.
+    /// only if the clipboard still holds it: whatever the user copied since is left alone. A clear that fails
+    /// is tried again until it succeeds.
     /// </para>
     /// <para>
     /// Nothing is copied when no clipboard can be resolved (with the default constructor, when the application
-    /// is not running a classic desktop lifetime or its main window exposes no clipboard). The clipboard is
+    /// is not running a classic desktop lifetime or its main window exposes no clipboard) or when the platform
+    /// refuses the write; the secret copied before is then still cleared when it was due. The clipboard is
     /// resolved only here, because the main window no longer exposes it by the time the application exits.
     /// </para>
     /// </remarks>
-    public async Task SetSensitiveTextAsync(string text)
+    public async Task<bool> SetSensitiveTextAsync(string text)
     {
         var clipboard = this.getClipboard();
 
-        if (clipboard is not null)
+        if (clipboard is null || !await TrySetTextAsync(clipboard, text))
         {
-            await SetTextAsync(clipboard, text);
+            return false;
         }
 
         if (this.pendingClear is not null)
@@ -118,6 +142,8 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
         this.pendingClear = new CancellationTokenSource();
         this.clearSecret = () => ClearAsync(clipboard, text);
         this.ScheduledClear = this.ClearLaterAsync(this.clearSecret, this.pendingClear.Token);
+
+        return true;
     }
 
     /// <summary>
@@ -127,7 +153,8 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// <remarks>
     /// The clipboard answers at once unless another program is using it. Only then does this wait, for
     /// <see cref="ExitClearTimeout"/> at most, and it keeps running the jobs of the UI thread meanwhile,
-    /// because the clipboard finishes its work there.
+    /// because the clipboard finishes its work there. This is the last attempt, so a failure to clear is
+    /// ignored.
     /// </remarks>
     public void Dispose()
     {
@@ -152,7 +179,8 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     }
 
     /// <summary>
-    /// Clears the clipboard once the secret's lifetime has passed, if it still holds that secret.
+    /// Clears the clipboard once the secret's lifetime has passed, if it still holds that secret, trying again
+    /// every <see cref="ClearRetryInterval"/> while the clear fails.
     /// </summary>
     /// <param name="clear">Clears the secret that was copied.</param>
     /// <param name="cancellationToken">A token cancelled when another secret is copied or the application exits.</param>
@@ -162,32 +190,38 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// </returns>
     private async Task<bool> ClearLaterAsync(Func<Task> clear, CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(SensitiveTextLifetime, this.timeProvider, cancellationToken);
+        var delay = SensitiveTextLifetime;
 
-            await Dispatcher.UIThread.InvokeAsync(clear);
-
-            return true;
-        }
-        catch (OperationCanceledException)
+        while (true)
         {
-            return false;
+            try
+            {
+                await Task.Delay(delay, this.timeProvider, cancellationToken);
+
+                await Dispatcher.UIThread.InvokeAsync(clear);
+
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                delay = ClearRetryInterval;
+            }
         }
     }
 
     /// <summary>
     /// Clears a clipboard if it still holds a secret.
     /// </summary>
-    /// <param name="clipboard">The clipboard the secret was copied to, or <see langword="null"/> when there was none.</param>
+    /// <param name="clipboard">The clipboard the secret was copied to.</param>
     /// <param name="text">The secret that was copied.</param>
     /// <returns>A task that completes once the clipboard has been checked.</returns>
-    private static async Task ClearAsync(IClipboard? clipboard, string text)
+    private static async Task ClearAsync(IClipboard clipboard, string text)
     {
-        if (
-            clipboard is not null
-            && string.Equals(await clipboard.TryGetTextAsync(), text, StringComparison.Ordinal)
-        )
+        if (string.Equals(await clipboard.TryGetTextAsync(), text, StringComparison.Ordinal))
         {
             await clipboard.ClearAsync();
         }

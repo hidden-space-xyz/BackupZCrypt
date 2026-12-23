@@ -400,6 +400,11 @@ internal static class Strings
     public static string CopyPasswordTooltip => Get();
 
     /// <summary>
+    /// Gets the hint shown when the password could not be copied to the clipboard.
+    /// </summary>
+    public static string CopyPasswordFailed => Get();
+
+    /// <summary>
     /// Gets the heading of the help section about deduplication.
     /// </summary>
     public static string DeduplicationSection => Get();

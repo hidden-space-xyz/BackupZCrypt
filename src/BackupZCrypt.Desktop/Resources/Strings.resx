@@ -606,6 +606,9 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copy password (cleared from the clipboard after 30 seconds)</value>
   </data>
+  <data name="CopyPasswordFailed" xml:space="preserve">
+    <value>Could not copy the password; another program may be using the clipboard. Try again.</value>
+  </data>
   <data name="DeduplicationSection" xml:space="preserve">
     <value>Deduplication</value>
   </data>

@@ -182,6 +182,31 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task CopyButtonSaysUnderThePasswordWhenItWasNotCopied()
+    {
+        await session.RunAsync(async () =>
+        {
+            using var page = await ShowAsync();
+            var copy = page.Find<Button>("CreateCopyPassword");
+            page.Find<PasswordTextBox>("CreatePassword").TypeText(TestPasswords.Strong);
+            page.Services.Clipboard.IsBusy = true;
+
+            copy.MouseClick();
+
+            var hint = RuleHint(page);
+            Assert.True(hint.IsEffectivelyShown());
+            Assert.Equal(Strings.CopyPasswordFailed, hint.Text);
+            Assert.Empty(page.Services.Clipboard.Writes);
+
+            page.Services.Clipboard.IsBusy = false;
+            copy.MouseClick();
+
+            Assert.False(hint.IsVisible);
+            Assert.Equal([TestPasswords.Strong], page.Services.Clipboard.Writes);
+        });
+    }
+
+    [Fact]
     internal async Task FolderButtonsFillThePathsWithTheFoldersPicked()
     {
         await session.RunAsync(async () =>

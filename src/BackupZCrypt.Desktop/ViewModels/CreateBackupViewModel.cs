@@ -98,7 +98,8 @@ internal sealed partial class CreateBackupViewModel(
 
     /// <summary>
     /// Gets or sets the rule the entered password currently breaks — too short, too long, or padded
-    /// with spaces — so the user can see why the start button is disabled.
+    /// with spaces — so the user can see why the start button is disabled, or that the password could not
+    /// be copied.
     /// </summary>
     [ObservableProperty]
     public partial string PasswordRuleHint { get; set; } = string.Empty;
@@ -267,13 +268,21 @@ internal sealed partial class CreateBackupViewModel(
 
     /// <summary>
     /// Copies the current password to the clipboard so the user can store it before starting, since a
-    /// lost password makes the backup unrecoverable.
+    /// lost password makes the backup unrecoverable, and says so under the password when it was not copied.
     /// </summary>
-    /// <returns>A task that completes once the clipboard has been written.</returns>
+    /// <returns>A task that completes once the clipboard has been written or the failure is shown.</returns>
     [RelayCommand(CanExecute = nameof(CanCopyPassword))]
     private async Task CopyPasswordAsync()
     {
-        await clipboardService.SetSensitiveTextAsync(Password);
+        if (await clipboardService.SetSensitiveTextAsync(Password))
+        {
+            UpdatePasswordRuleHint(Password);
+        }
+        else
+        {
+            PasswordRuleHint = Strings.CopyPasswordFailed;
+            ShowPasswordRuleHint = true;
+        }
     }
 
     /// <summary>

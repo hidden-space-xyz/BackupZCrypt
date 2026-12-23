@@ -225,6 +225,42 @@ public sealed class CreateBackupViewModelTests
     }
 
     [Theory]
+    [InlineData(TestPasswords.Strong, "")]
+    [InlineData("short", nameof(Strings.PasswordHintTooShort))]
+    internal async Task SaysThatThePasswordWasNotCopiedUntilItIs(string password, string ruleHintKey)
+    {
+        var ruleHint = ruleHintKey.Length is 0 ? string.Empty : Strings.GetByKey(ruleHintKey);
+        var page = this.harness.CreatePage();
+        page.Password = password;
+        this.harness.Clipboard.IsBusy = true;
+
+        await page.CopyPasswordCommand.ExecuteAsync(null);
+
+        Assert.Equal((Strings.CopyPasswordFailed, true), (page.PasswordRuleHint, page.ShowPasswordRuleHint));
+        Assert.Empty(this.harness.Clipboard.Writes);
+
+        this.harness.Clipboard.IsBusy = false;
+        await page.CopyPasswordCommand.ExecuteAsync(null);
+
+        Assert.Equal((ruleHint, ruleHint.Length > 0), (page.PasswordRuleHint, page.ShowPasswordRuleHint));
+        Assert.Equal([password], this.harness.Clipboard.Writes);
+    }
+
+    [Fact]
+    internal async Task ForgetsAFailedCopyOnceThePasswordChanges()
+    {
+        var page = this.harness.CreatePage();
+        page.Password = TestPasswords.Strong;
+        this.harness.Clipboard.IsBusy = true;
+        await page.CopyPasswordCommand.ExecuteAsync(null);
+        Assert.True(page.ShowPasswordRuleHint);
+
+        page.Password = string.Empty;
+
+        Assert.Equal((string.Empty, false), (page.PasswordRuleHint, page.ShowPasswordRuleHint));
+    }
+
+    [Theory]
     [InlineData(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.Full, false, "XChaCha20-Poly1305", "Scrypt", "Full")]
     [InlineData(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None, true, "AEGIS-256", "Argon2id", "None")]
     internal async Task ShowsAndUsesTheSavedSettingsForNewBackups(

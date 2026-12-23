@@ -606,6 +606,9 @@
   <data name="CopyPasswordTooltip" xml:space="preserve">
     <value>Copiar contraseña (se borra del portapapeles a los 30 segundos)</value>
   </data>
+  <data name="CopyPasswordFailed" xml:space="preserve">
+    <value>No se pudo copiar la contraseña; puede que otro programa esté usando el portapapeles. Inténtalo de nuevo.</value>
+  </data>
   <data name="DeduplicationSection" xml:space="preserve">
     <value>Deduplicación</value>
   </data>

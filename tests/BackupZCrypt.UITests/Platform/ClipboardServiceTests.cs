@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,7 +17,8 @@ namespace BackupZCrypt.UITests.Platform;
 /// <summary>
 /// Tests the clipboard adapter against the headless platform's clipboard: a copied secret is cleared once its
 /// lifetime has passed, or at once when the service is disposed of as the application exits, but never when the
-/// user has copied something else since, and a superseded clear never runs.
+/// user has copied something else since, and a superseded clear never runs. While another program keeps the
+/// clipboard busy, a clear is tried again and a copy is reported as failed.
 /// </summary>
 /// <remarks>
 /// The secret's lifetime is measured on a fake clock the tests advance, and every claim that something does not
@@ -86,6 +88,81 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
             Assert.False(await FinishedClearAsync(firstClear));
             Assert.True(await FinishedClearAsync(service.ScheduledClear));
             Assert.Equal("first-secret", await clipboard.TryGetTextAsync());
+        });
+    }
+
+    [Theory]
+    [InlineData(typeof(COMException))]
+    [InlineData(typeof(TimeoutException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(OperationCanceledException))]
+    internal async Task FailedClearIsTriedAgainUntilItSucceeds(Type failure)
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            var time = new FakeTimeProvider();
+            var attempts = 0;
+            var busy = BusyClipboard.Over(clipboard, () => ++attempts < 3 ? FailureOf(failure) : Task.CompletedTask);
+            using var service = new ClipboardService(() => busy, time);
+
+            Assert.True(await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
+            time.Advance(ClipboardService.SensitiveTextLifetime);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, attempts);
+
+            time.Advance(ClipboardService.ClearRetryInterval - TimeSpan.FromTicks(1));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, attempts);
+
+            time.Advance(TimeSpan.FromTicks(1));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, attempts);
+            Assert.False(service.ScheduledClear?.IsCompleted);
+            Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
+
+            time.Advance(ClipboardService.ClearRetryInterval);
+
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Null(await clipboard.TryGetTextAsync());
+        });
+    }
+
+    [Theory]
+    [InlineData(typeof(COMException))]
+    [InlineData(typeof(TimeoutException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(OperationCanceledException))]
+    internal async Task FailedCopyIsReportedAndLeavesTheClearOfThePreviousSecretPending(Type failure)
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            var time = new FakeTimeProvider();
+            var isBusy = false;
+            var busy = BusyClipboard.Over(
+                clipboard,
+                () => Task.CompletedTask,
+                () => isBusy ? FailureOf(failure) : Task.CompletedTask
+            );
+            using var service = new ClipboardService(() => busy, time);
+
+            Assert.True(await service.SetSensitiveTextAsync("first-secret"));
+            var firstClear = service.ScheduledClear;
+            time.Advance(TimeSpan.FromTicks(1));
+            isBusy = true;
+
+            Assert.False(await service.SetSensitiveTextAsync("second-secret"));
+            Assert.Same(firstClear, service.ScheduledClear);
+            Assert.False(firstClear?.IsCompleted);
+            Assert.Equal("first-secret", await clipboard.TryGetTextAsync());
+
+            time.Advance(ClipboardService.SensitiveTextLifetime - TimeSpan.FromTicks(1));
+
+            Assert.True(await FinishedClearAsync(firstClear));
+            Assert.Null(await clipboard.TryGetTextAsync());
         });
     }
 
@@ -206,6 +283,68 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task DisposingClearsASecretWhoseClearHasFailed()
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            var time = new FakeTimeProvider();
+            var attempts = 0;
+            var busy = BusyClipboard.Over(
+                clipboard,
+                () => ++attempts < 2 ? FailureOf(typeof(COMException)) : Task.CompletedTask
+            );
+            var service = new ClipboardService(() => busy, time);
+
+            Assert.True(await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
+            time.Advance(ClipboardService.SensitiveTextLifetime);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, attempts);
+            service.Dispose();
+
+            Assert.Equal(2, attempts);
+            Assert.Null(await clipboard.TryGetTextAsync());
+            Assert.False(await FinishedClearAsync(service.ScheduledClear));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    internal async Task DisposingIgnoresAClipboardThatCannotBeCleared(bool failsLater)
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            var attempts = 0;
+            var busy = BusyClipboard.Over(
+                clipboard,
+                async () =>
+                {
+                    attempts++;
+
+                    if (failsLater)
+                    {
+                        await Task.Yield();
+                    }
+
+                    await FailureOf(typeof(COMException));
+                }
+            );
+            var service = new ClipboardService(() => busy, new FakeTimeProvider());
+
+            Assert.True(await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
+            service.Dispose();
+
+            Assert.Equal(1, attempts);
+            Assert.False(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
+        });
+    }
+
+    [Fact]
     internal async Task WithoutAClipboardNothingIsWritten()
     {
         await session.RunAsync(async () =>
@@ -213,13 +352,11 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
             await clipboard.SetTextAsync("untouched");
-            var time = new FakeTimeProvider();
-            using var service = new ClipboardService(() => null, time);
+            using var service = new ClipboardService(() => null, new FakeTimeProvider());
 
-            await service.SetSensitiveTextAsync("secret");
-            time.Advance(ClipboardService.SensitiveTextLifetime);
+            Assert.False(await service.SetSensitiveTextAsync("secret"));
 
-            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Null(service.ScheduledClear);
             Assert.Equal("untouched", await clipboard.TryGetTextAsync());
         });
     }
@@ -257,8 +394,14 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         return await clear;
     }
 
+    private static Task FailureOf(Type exception)
+    {
+        return Task.FromException((Exception)Activator.CreateInstance(exception)!);
+    }
+
     /// <summary>
-    /// A clipboard whose content can be read only once it is free, as while another program has it open.
+    /// A clipboard whose content can be read, and written if told so, only once it is free, as while another
+    /// program has it open.
     /// </summary>
     [SuppressMessage(
         "Performance",
@@ -271,26 +414,38 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
 
         private Func<Task>? whenFree;
 
-        public static IClipboard Over(IClipboard inner, Func<Task> whenFree)
+        private Func<Task>? whenWritable;
+
+        public static IClipboard Over(IClipboard inner, Func<Task> whenFree, Func<Task>? whenWritable = null)
         {
             var clipboard = Create<IClipboard, BusyClipboard>();
             var proxy = Assert.IsType<BusyClipboard>(clipboard, exactMatch: false);
             proxy.inner = inner;
             proxy.whenFree = whenFree;
+            proxy.whenWritable = whenWritable;
             return clipboard;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            return targetMethod?.Name is nameof(IClipboard.TryGetDataAsync)
-                ? this.ReadAsync()
-                : targetMethod?.Invoke(this.inner, args);
+            return targetMethod?.Name switch
+            {
+                nameof(IClipboard.TryGetDataAsync) => this.ReadAsync(),
+                nameof(IClipboard.SetDataAsync) when this.whenWritable is not null => this.WriteAsync((IAsyncDataTransfer?)args?[0]),
+                _ => targetMethod?.Invoke(this.inner, args),
+            };
         }
 
         private async Task<IAsyncDataTransfer?> ReadAsync()
         {
             await this.whenFree!();
             return await this.inner!.TryGetDataAsync();
+        }
+
+        private async Task WriteAsync(IAsyncDataTransfer? dataTransfer)
+        {
+            await this.whenWritable!();
+            await this.inner!.SetDataAsync(dataTransfer);
         }
     }
 }
