@@ -191,9 +191,15 @@ internal sealed class BackupOperations(
     /// Classifies the folder a user picked as an archive by probing it through the manifest service.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// <see cref="ManifestKind.Missing"/> already means "no readable manifest was found there", so a
     /// probe that throws — an unreadable directory, a permission error — is reported as exactly that
     /// rather than surfacing an exception the caller would map to the same answer anyway.
+    /// </para>
+    /// <para>
+    /// The probe runs on the thread pool, so a sleeping disk or an unreachable network share never
+    /// blocks the thread that asks, which for a page is the UI thread.
+    /// </para>
     /// </remarks>
     /// <param name="backupPath">The path the user picked, as typed.</param>
     /// <param name="cancellationToken">A token to cancel the inspection.</param>
@@ -214,7 +220,10 @@ internal sealed class BackupOperations(
 
         try
         {
-            return await manifestService.DetectManifestKindAsync(normalizedPath, cancellationToken);
+            return await Task.Run(
+                () => manifestService.DetectManifestKindAsync(normalizedPath, cancellationToken),
+                cancellationToken
+            );
         }
         catch (Exception exception)
             when (exception is not OutOfMemoryException and not OperationCanceledException)

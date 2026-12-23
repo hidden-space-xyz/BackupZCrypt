@@ -7,7 +7,9 @@ using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.TestUtilities.Fakes;
+using BackupZCrypt.TestUtilities.Threading;
 using BackupZCrypt.UnitTests.Application.Support;
+using BackupZCrypt.UnitTests.Desktop.Support;
 
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -733,6 +735,28 @@ public sealed class BackupOperationsTests
         var kind = await fixture.Operations.DetectManifestKindAsync(" \"" + Source + "\" ", TestContext.Current.CancellationToken);
 
         Assert.Equal(ManifestKind.Unsupported, kind);
+    }
+
+    [Fact]
+    internal async Task TheProbeDoesNotRunOnTheContextThatAsksForIt()
+    {
+        var fixture = new Fixture();
+        ManualSynchronizationContext context = new();
+        SynchronizationContext? seenByProbe = context;
+        _ = fixture.Manifests.DetectManifestKindAsync(Source, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            seenByProbe = SynchronizationContext.Current;
+            return ManifestKind.Encrypted;
+        });
+
+        var detection = SynchronizationContexts.RunWithin(
+            context,
+            () => fixture.Operations.DetectManifestKindAsync(Source, TestContext.Current.CancellationToken)
+        );
+        await context.DrainUntilCompletedAsync(detection);
+
+        Assert.Null(seenByProbe);
+        Assert.Equal(ManifestKind.Encrypted, await detection);
     }
 
     [Fact]
