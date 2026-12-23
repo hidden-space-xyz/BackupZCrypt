@@ -1,3 +1,4 @@
+using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.IntegrationTests.Support;
@@ -83,6 +84,60 @@ public sealed class FaultInjectionTests
         DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
         DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
         Assert.Empty(BackupWorkspace.TemporaryFiles(workspace.BackupPath));
+    }
+
+    [Fact]
+    internal async Task UpdateThatOnlyRemovesFilesSucceedsAndFreesDeadPacksWhenTheDiskIsTooFullToRewriteOne()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("removed-alone.bin", DeterministicData.RandomBytes(64_000, 120));
+        _ = (await workspace.CreateAsync()).Completed();
+        var deadPack = Assert.Single(workspace.PackFiles());
+        _ = workspace.WriteSource("removed.bin", DeterministicData.RandomBytes(64_000, 121));
+        _ = workspace.WriteSource("kept.bin", DeterministicData.RandomBytes(64_000, 122));
+        _ = (await workspace.UpdateAsync()).Completed();
+        var halfDeadPack = Assert.Single(workspace.PackFiles(), pack => pack != deadPack);
+        File.Delete(workspace.SourceFile("removed-alone.bin"));
+        File.Delete(workspace.SourceFile("removed.bin"));
+        workspace.Files.ClearCalls();
+        FailPackWrites(workspace, Faults.DiskFull);
+
+        var updated = (await workspace.UpdateAsync(workspace.UpdateRequest(proceed: true))).Completed();
+        var attemptedPacks = workspace.Files.PathsOf(nameof(IFileOperationsService.WriteFileAtomicallyAsync), workspace.ChunksPath);
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
+        Assert.Multiple(
+            () => Assert.Equal(new UpdateSummary(1, 2), updated.Update),
+            () => Assert.Empty(updated.Errors),
+            () => Assert.Single(attemptedPacks),
+            () => Assert.Equal([halfDeadPack], workspace.PackFiles())
+        );
+    }
+
+    [Fact]
+    internal async Task ManifestThatCannotBeWrittenAfterAPackWasRewrittenLeavesThePreviousBackupIntact()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSource("removed.bin", DeterministicData.RandomBytes(64_000, 123));
+        _ = workspace.WriteSource("kept.bin", DeterministicData.RandomBytes(64_000, 124));
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousSource = workspace.SourceSnapshot();
+        var previousBackup = workspace.BackupSnapshot();
+        File.Delete(workspace.SourceFile("removed.bin"));
+        workspace.Files.ClearCalls();
+        workspace.Files.Fail(call => IsWrite(call) && call.Path == workspace.ManifestPath, Faults.DiskFull);
+
+        var result = await workspace.UpdateAsync(workspace.UpdateRequest(proceed: true));
+        var rewrittenPacks = workspace.Files.PathsOf(nameof(IFileOperationsService.WriteFileAtomicallyAsync), workspace.ChunksPath);
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Equal([$"ManifestWriteFailedFormat({Faults.DiskFullMessage})"], result.FailureMessages());
+        Assert.Single(rewrittenPacks);
+        DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
+        DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
     }
 
     [Fact]

@@ -453,6 +453,38 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    internal async Task ARewrittenPackThatCannotBeWrittenIsGivenUpAndTheFilesTheUpdateReadAreStillPublished()
+    {
+        var engine = await CreatedAsync(
+            ("kept.bin", DeterministicData.RandomBytes(4000, 7)),
+            ("removed.bin", DeterministicData.RandomBytes(4000, 8))
+        );
+        var oldPack = Assert.Single(engine.PackFiles());
+        var kept = (await engine.ReadManifestAsync()).Files[0];
+        _ = engine.AddSourceFile("new.bin", DeterministicData.RandomBytes(4000, 9));
+        engine.FileSystem.DeleteFile(EngineHarness.SourceFile("removed.bin"));
+        var packWrites = 0;
+        engine.FileSystem.Fault = (operation, path) =>
+            operation is FileOperation.Write
+            && BackupLayout.IsPackFileName(Path.GetFileName(path))
+            && Interlocked.Increment(ref packWrites) is 2
+                ? new IOException("disk full")
+                : null;
+
+        var result = await engine.UpdateAsync();
+
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.Empty(result.Value.Errors);
+        Assert.Equal(2, packWrites);
+        var manifest = await engine.ReadManifestAsync();
+        Assert.Equal(["kept.bin", "new.bin"], manifest.Files.Select(static file => file.OriginalPath));
+        Assert.Equal(ManifestText.Describe(kept), ManifestText.Describe(manifest.Files[0]));
+        Assert.Equal(2, engine.PackFiles().Count);
+        Assert.Contains(oldPack, engine.PackFiles());
+        Assert.True((await engine.VerifyAsync()).Value.IsSuccess);
+    }
+
+    [Fact]
     internal async Task AnUnexpectedFailureStopsTheUpdate()
     {
         var engine = await CreatedAsync(("a.txt", [1]));

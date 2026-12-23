@@ -4,6 +4,10 @@ namespace BackupZCrypt.Application.Engine;
 /// The resources one create or update shares between its files: the budget bounding the chunks
 /// processed at once, and the pack writer that records the pack files the run wrote.
 /// </summary>
+/// <remarks>
+/// An update holds a second one for the packs it rewrites, so a failure to write those deletes them
+/// without touching the packs that hold the files of the run.
+/// </remarks>
 /// <param name="chunks">The budget a chunk takes room in while it is compressed, encrypted, and appended to a pack.</param>
 /// <param name="packs">The writer every stored chunk of the run is appended to, owned by the context.</param>
 internal sealed class ChunkWriteContext(MemoryBudget chunks, PackWriter packs) : IDisposable

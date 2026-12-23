@@ -360,7 +360,7 @@ internal sealed class ChunkStore(
 
     /// <summary>
     /// Rewrites the packs that hold the most dead bytes when too much of the backup is dead, moving
-    /// their live chunks into the run's packs and pointing the entries at the new locations.
+    /// their live chunks into new packs and pointing the entries at the new locations.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -374,14 +374,18 @@ internal sealed class ChunkStore(
     /// A pack that cannot be read, or one of whose chunks fails authentication, is left as it is:
     /// none of its chunks moves, and verification reports the damage.
     /// </para>
+    /// <para>
+    /// Every pack read stays on disk, so the entries passed in remain valid until the returned ones are
+    /// published. A caller that cannot write the new packs deletes them and keeps the entries it had.
+    /// </para>
     /// </remarks>
     /// <param name="entries">The entries of the manifest about to be written.</param>
     /// <param name="previousPacks">The names of the packs the backup's previous manifest referenced.</param>
     /// <param name="target">The chunks directory and cipher of the run.</param>
-    /// <param name="packs">The pack writer moved chunks are appended to.</param>
+    /// <param name="packs">The pack writer moved chunks are appended to, which takes no other chunk.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The entries, with the chunks that moved pointing at their new locations.</returns>
-    /// <exception cref="InvalidOperationException">A pack of the run could not be written.</exception>
+    /// <exception cref="InvalidOperationException">A new pack could not be written.</exception>
     internal async Task<IReadOnlyList<ChunkManifestFileEntry>> RepackAsync(
         IReadOnlyList<ChunkManifestFileEntry> entries,
         IReadOnlySet<string> previousPacks,
@@ -440,7 +444,7 @@ internal sealed class ChunkStore(
     }
 
     /// <summary>
-    /// Reads one pack, seals each of its live chunks again, and appends them to the run's packs,
+    /// Reads one pack, seals each of its live chunks again, and appends them to the new packs,
     /// recording where each one moved; nothing moves unless every chunk of the pack opens.
     /// </summary>
     /// <param name="pack">The pack to rewrite and the live chunks it holds, in pack order.</param>
@@ -449,7 +453,7 @@ internal sealed class ChunkStore(
     /// <param name="moved">The new reference of every chunk moved so far, keyed by chunk hash.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns><see langword="true"/> when the pack's chunks moved.</returns>
-    /// <exception cref="InvalidOperationException">A pack of the run could not be written.</exception>
+    /// <exception cref="InvalidOperationException">A new pack could not be written.</exception>
     private async Task<bool> TryRepackAsync(
         PackUsage pack,
         ChunkTarget target,
@@ -713,7 +717,8 @@ internal sealed class ChunkStore(
 
     /// <summary>
     /// Deletes every pack file a run wrote, after the run failed or was cancelled before its manifest
-    /// was published, and removes the chunks directory again when that leaves it empty.
+    /// was published, or those an update rewrote when one of them could not be written, and removes the
+    /// chunks directory again when that leaves it empty.
     /// </summary>
     /// <remarks>
     /// The pack write still in flight is awaited first, so none is renamed into place afterwards.
@@ -721,7 +726,7 @@ internal sealed class ChunkStore(
     /// manifest can still read. Cleanup is best-effort: a file that cannot be deleted stays behind
     /// as an orphan the next successful run prunes.
     /// </remarks>
-    /// <param name="context">The run's pack writer, which records the pack files it wrote.</param>
+    /// <param name="context">The context whose pack writer records the pack files to delete.</param>
     /// <param name="chunksDir">The chunks directory.</param>
     /// <returns>A task that completes once cleanup has finished.</returns>
     internal async Task DeleteWrittenPacksAsync(ChunkWriteContext context, string chunksDir)

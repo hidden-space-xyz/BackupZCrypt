@@ -77,6 +77,37 @@ public sealed class CancellationTests
     }
 
     [Fact]
+    internal async Task UpdateCancelledWhileItRewritesAPackLeavesThePreviousBackupIntact()
+    {
+        using BackupWorkspace workspace = new();
+        WriteFiles(workspace, 3);
+        _ = (await workspace.CreateAsync()).Completed();
+        var previousSource = workspace.SourceSnapshot();
+        var previousBackup = workspace.BackupSnapshot();
+        File.Delete(workspace.SourceFile("file0.txt"));
+        File.Delete(workspace.SourceFile("file1.txt"));
+        _ = workspace.WriteSource("new.txt", DeterministicData.CompressibleBytes(20_000, 350));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
+        var packWrites = 0;
+        workspace.Files.When(
+            call => call.Operation == nameof(IFileOperationsService.WriteFileAtomicallyAsync)
+                && InterceptingFileOperations.IsUnder(call.Path, workspace.ChunksPath)
+                && Interlocked.Increment(ref packWrites) is 2,
+            _ => cancellation.Cancel()
+        );
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => workspace.Operations.UpdateAsync(workspace.UpdateRequest(proceed: true), null, cancellation.Token)
+        );
+        workspace.Files.ClearRules();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.Equal(2, packWrites);
+        DirectorySnapshot.AssertEquivalent(previousBackup, workspace.BackupSnapshot());
+        DirectorySnapshot.AssertEquivalent(previousSource, workspace.RestoreSnapshot());
+    }
+
+    [Fact]
     internal async Task RestoreCancelledPartwayLeavesOnlyCompleteFilesAndNoTemporaryFile()
     {
         using BackupWorkspace workspace = new();

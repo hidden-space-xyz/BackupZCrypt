@@ -226,7 +226,10 @@ internal sealed class BackupWriter(
     /// <para>
     /// Chunks of removed or changed files stay in their packs as dead bytes until the pack holds no
     /// live chunk and is pruned, or until too much of the backup is dead and the update rewrites the
-    /// most wasteful packs, as <see cref="ChunkStore.RepackAsync"/> describes.
+    /// most wasteful packs, as <see cref="ChunkStore.RepackAsync"/> describes. Those are written once
+    /// every pack of the update's own is on disk, and a failure to write them, usually because the disk
+    /// is full, only leaves the backup as wasteful as it was: the update is published without them, and
+    /// pruning then frees the packs that hold no live chunk.
     /// </para>
     /// </remarks>
     /// <param name="sourcePath">The source directory whose current state is compared against the backup.</param>
@@ -335,6 +338,10 @@ internal sealed class BackupWriter(
             EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
+        using ChunkWriteContext repackContext = new(
+            EngineLimits.CreateChunkBudget(),
+            new PackWriter(fileOperationsService, chunksDir)
+        );
         var committed = false;
 
         try
@@ -362,28 +369,42 @@ internal sealed class BackupWriter(
                 return Result<BackupResult>.Failure(run.FatalError);
             }
 
-            var entries = await chunkStore
-                .RepackAsync(
-                    [
-                        .. plan.CarriedOver
-                            .Concat(run.Entries)
-                            .Concat(
-                                run.FailedItems
-                                    .Where(static item => item.PreviousEntry is not null)
-                                    .Select(static item => item.PreviousEntry!)
-                            )
-                            .Select(entry => ChunkStore.WithStoredLocations(entry, storedChunks))
-                            .OrderBy(static e => e.OriginalPath, StringComparer.Ordinal),
-                    ],
-                    existingManifest.Files
-                        .SelectMany(static f => f.Chunks)
-                        .Select(static c => c.Pack)
-                        .ToHashSet(StringComparer.Ordinal),
-                    target,
-                    context.Packs,
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
+            await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
+
+            IReadOnlyList<ChunkManifestFileEntry> entries =
+            [
+                .. plan.CarriedOver
+                    .Concat(run.Entries)
+                    .Concat(
+                        run.FailedItems
+                            .Where(static item => item.PreviousEntry is not null)
+                            .Select(static item => item.PreviousEntry!)
+                    )
+                    .Select(entry => ChunkStore.WithStoredLocations(entry, storedChunks))
+                    .OrderBy(static e => e.OriginalPath, StringComparer.Ordinal),
+            ];
+
+            try
+            {
+                var repacked = await chunkStore
+                    .RepackAsync(
+                        entries,
+                        existingManifest.Files
+                            .SelectMany(static f => f.Chunks)
+                            .Select(static c => c.Pack)
+                            .ToHashSet(StringComparer.Ordinal),
+                        target,
+                        repackContext.Packs,
+                        cancellationToken
+                    )
+                    .ConfigureAwait(false);
+                await repackContext.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                entries = repacked;
+            }
+            catch (InvalidOperationException)
+            {
+                await chunkStore.DeleteWrittenPacksAsync(repackContext, chunksDir).ConfigureAwait(false);
+            }
 
             ChunkManifestData newManifest = new(
                 new ManifestHeader(
@@ -397,8 +418,6 @@ internal sealed class BackupWriter(
                 MergeDirectories(snapshot, existingManifest.Directories, entries, FailedPaths(run))
             );
             ManifestEntries.Validate(newManifest.Files);
-
-            await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
             var manifestErrors = await manifestService
                 .SaveChunkManifestAsync(
@@ -444,6 +463,7 @@ internal sealed class BackupWriter(
         {
             if (!committed)
             {
+                await chunkStore.DeleteWrittenPacksAsync(repackContext, chunksDir).ConfigureAwait(false);
                 await chunkStore.DeleteWrittenPacksAsync(context, chunksDir).ConfigureAwait(false);
             }
         }
