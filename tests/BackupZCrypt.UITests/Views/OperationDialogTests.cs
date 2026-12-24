@@ -459,7 +459,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
         await session.RunAsync(async () =>
         {
             var operation = new OperationSession();
-            ScriptedOperation script = new ScriptedOperation().Then(
+            var script = new ScriptedOperation().Then(
                 ScriptedOperation.PartlySucceeded(
                     Enumerable.Repeat(MessageCode.InvalidPassword, errors),
                     Enumerable.Repeat(MessageCode.FatFileSystemWarning, warnings)
@@ -467,12 +467,12 @@ public sealed class OperationDialogTests(HeadlessSession session)
             );
             await UiWait.CompletionAsync(operation.RunAsync(script.Run()), "the outcome is shown");
             using var page = new DialogOverPage(operation, SmallestWindow);
-            Button close = page.Find<Button>("OperationCloseButton");
-            Border card = page.Dialog.Descendants<Border>().Single(static border => border.Name is "Card");
+            var close = page.Find<Button>("OperationCloseButton");
+            var card = page.Dialog.Descendants<Border>().Single(static border => border.Name is "Card");
             await UiWait.UntilAsync(() => card.RenderTransform?.Value == Matrix.Identity, "the card settles in place");
 
-            double top = close.TranslatePoint(default, page.Host.Window)!.Value.Y;
-            double cardTop = card.TranslatePoint(default, page.Host.Window)!.Value.Y;
+            var top = close.TranslatePoint(default, page.Host.Window)!.Value.Y;
+            var cardTop = card.TranslatePoint(default, page.Host.Window)!.Value.Y;
 
             Assert.InRange(cardTop, 24, SmallestWindow.Height);
             Assert.InRange(top + close.Bounds.Height, 0, cardTop + card.Bounds.Height - card.Padding.Bottom);
@@ -494,7 +494,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
         await session.RunAsync(async () =>
         {
             var operation = new OperationSession();
-            ScriptedOperation script = new ScriptedOperation().Then(ScriptedOperation.Failed(MessageCode.InvalidPassword));
+            var script = new ScriptedOperation().Then(ScriptedOperation.Failed(MessageCode.InvalidPassword));
             await UiWait.CompletionAsync(operation.RunAsync(script.Run()), "the outcome is shown");
             using var page = new DialogOverPage(operation);
 
@@ -667,7 +667,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
 
         public DialogOverPage(OperationSession? operation, Size? windowSize = null)
         {
-            Size size = windowSize ?? new Size(900, 700);
+            var size = windowSize ?? new Size(900, 700);
             this.PageButton.Click += (_, _) => this.PageButtonClicks++;
             this.Host = TestWindow.Show(new StackPanel { Children = { this.PageBox, this.PageButton } }, size.Width, size.Height);
             _ = this.PageBox.Focus();
@@ -749,7 +749,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
 
         private bool Panel(string name)
         {
-            Panel? panel = this.Dialog.FindControl<Panel>(name);
+            var panel = this.Dialog.FindControl<Panel>(name);
             Assert.NotNull(panel);
             return panel.IsVisible;
         }

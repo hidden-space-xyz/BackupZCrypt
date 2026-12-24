@@ -312,7 +312,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     public IRandomAccessFile OpenRandomAccess(string filePath)
     {
-        MemoryRandomAccessFile file = new(this.Node(FileOperation.OpenRandomAccess, filePath).Content, this.ReadFault);
+        var file = new MemoryRandomAccessFile(this.Node(FileOperation.OpenRandomAccess, filePath).Content, this.ReadFault);
         this.randomAccessFiles.Enqueue(file);
         return file;
     }
@@ -338,7 +338,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
             }
         }
 
-        using MemoryStream stream = new();
+        using var stream = new MemoryStream();
         await writer(stream, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -388,7 +388,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
             List<string> emptyDirectories = [];
             List<InaccessibleDirectory> inaccessibleDirectories = [];
             List<string> skippedLinks = [];
-            Stack<string> pending = new([root]);
+            var pending = new Stack<string>([root]);
 
             while (pending.TryPop(out var directory))
             {

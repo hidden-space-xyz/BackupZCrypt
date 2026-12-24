@@ -88,7 +88,7 @@ public sealed class ZstdCompressionStrategyTests
     internal void Decompress_OfDamagedData_Throws(string damage)
     {
         var frame = this.Compress(DeterministicData.CompressibleBytes(10_000, 3));
-        byte[] source = damage switch
+        var source = damage switch
         {
             "damaged magic number" => [(byte)(frame[0] ^ 0xFF), .. frame[1..]],
             "truncated frame" => frame[..^1],

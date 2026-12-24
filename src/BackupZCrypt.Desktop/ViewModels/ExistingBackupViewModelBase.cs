@@ -63,7 +63,7 @@ internal abstract partial class ExistingBackupViewModelBase(
     /// <returns>A task that completes once the detection state reflects the current path.</returns>
     public override async Task OnNavigatedToAsync()
     {
-        int version = Volatile.Read(ref detectionVersion);
+        var version = Volatile.Read(ref detectionVersion);
 
         await base.OnNavigatedToAsync();
 

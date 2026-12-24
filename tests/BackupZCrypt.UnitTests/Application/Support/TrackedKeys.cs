@@ -63,7 +63,7 @@ internal static class TrackedKeys
 
         public IEncryptionKey ExpandKey(ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> context)
         {
-            Key key = new();
+            var key = new Key();
             this.expanded.Enqueue(key);
             return key;
         }
@@ -102,7 +102,7 @@ internal static class TrackedKeys
 
         public IChunkHashKey ExpandKey(ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> context)
         {
-            Key key = new();
+            var key = new Key();
             this.expanded.Enqueue(key);
             return key;
         }

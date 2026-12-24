@@ -44,7 +44,7 @@ public sealed class RestoreBackupViewModelTests
 
         await page.Session.ContinueAnywayCommand.ExecuteAsync(null);
 
-        RestoreBackupRequest started = new(PageHarness.BackupFolder, PageHarness.RestoreFolder, TestPasswords.Strong);
+        var started = new RestoreBackupRequest(PageHarness.BackupFolder, PageHarness.RestoreFolder, TestPasswords.Strong);
         Assert.Equal([started, started with { ProceedOnWarnings = true }], this.harness.RequestsOf<RestoreBackupRequest>());
         Assert.True(page.Session.ResultIsSuccess);
     }

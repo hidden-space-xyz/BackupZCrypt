@@ -47,7 +47,7 @@ internal sealed partial class UpdateBackupViewModel(
     /// <returns>The execution of the operation with the captured request.</returns>
     protected override OperationExecution CaptureExecution()
     {
-        UpdateBackupRequest request = new(SourcePath, DestinationPath, Password);
+        var request = new UpdateBackupRequest(SourcePath, DestinationPath, Password);
 
         return (proceedOnWarnings, progress, cancellationToken) =>
             Operations.UpdateAsync(

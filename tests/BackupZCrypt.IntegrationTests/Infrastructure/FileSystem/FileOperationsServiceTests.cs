@@ -20,7 +20,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task GetFilesListsEveryFileAtEveryDepth()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var top = directory.WriteText("top.txt", "1");
         var nested = directory.WriteText(Path.Join("a", "b", "nested.txt"), "2");
         var log = directory.WriteText(Path.Join("a", "other.log"), "3");
@@ -34,7 +34,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task GetFilesNeitherFollowsNorReturnsALinkedFolder()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var root = directory.CreateDirectory("root");
         var kept = directory.WriteText(Path.Join("root", "kept.txt"), "1");
         var outside = directory.CreateDirectory("outside");
@@ -54,7 +54,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal void GetDirectoryEntryNamesListsTheFilesAndFoldersOfOneLevelOnly()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         _ = directory.WriteText("file.txt", "1");
         _ = directory.WriteText(Path.Join("folder", "nested.txt"), "2");
 
@@ -64,7 +64,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal void GetDirectoryEntryNamesOfAMissingFolderThrows()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         _ = Assert.Throws<DirectoryNotFoundException>(() => this.service.GetDirectoryEntryNames(directory.Combine("missing")));
     }
@@ -72,7 +72,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task ExistenceChecksTellFilesFromFolders()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var file = directory.WriteText("file.txt", "1");
         var folder = directory.Combine("a", "b");
         await this.service.CreateDirectoryAsync(folder, BackupWorkspace.Token);
@@ -89,7 +89,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal void DeleteEmptyDirectoryRefusesAFolderThatStillHoldsAFile()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var folder = directory.CreateDirectory("folder");
         var file = directory.WriteText(Path.Join("folder", "kept.txt"), "1");
         var empty = directory.CreateDirectory("empty");
@@ -106,7 +106,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal void MoveFileReplacesAnExistingTargetAndDeleteFileRemovesIt()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var source = directory.WriteText("source.txt", "new");
         var target = directory.WriteText("target.txt", "old");
 
@@ -126,13 +126,13 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task ReadStreamSharesTheFileWithAProgramThatKeepsItOpenForWriting()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = DeterministicData.RandomBytes(10_000, 160);
         var path = directory.WriteFile("shared.log", content);
-        await using FileStream writer = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        await using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
 
         await using var reader = this.service.OpenReadStream(path, 4096);
-        using MemoryStream copy = new();
+        using var copy = new MemoryStream();
         await reader.CopyToAsync(copy, BackupWorkspace.Token);
 
         Assert.Equal(content, copy.ToArray());
@@ -141,7 +141,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyPublishesTheWholeFileAndLeavesNoTemporaryFile()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = DeterministicData.RandomBytes(200_000, 161);
         var path = directory.Combine("published.bin");
 
@@ -159,7 +159,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyPublishesANewFileAndItsReplacementWhenOnlyReplacementsAreFlushed()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("target.txt");
 
         foreach (var content in new[] { "first", "second" })
@@ -183,7 +183,7 @@ public sealed class FileOperationsServiceTests
     [InlineData(WriteDurability.WhenReplacing, true, true)]
     internal void OnlyAFileThatReplacesNothingMaySkipTheFlushToTheDevice(WriteDurability durability, bool exists, bool flushed)
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = exists ? directory.WriteText("target.txt", "old") : directory.Combine("target.txt");
 
         Assert.Equal(flushed, FileOperationsService.MustReachTheDevice(path, durability));
@@ -192,7 +192,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyHandsEveryWriteToTheFileInsteadOfBufferingIt()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         byte[]? onDisk = null;
 
         await this.service.WriteFileAtomicallyAsync(
@@ -206,7 +206,7 @@ public sealed class FileOperationsServiceTests
                     FileAccess.Read,
                     FileShare.ReadWrite
                 );
-                using MemoryStream copy = new();
+                using var copy = new MemoryStream();
                 await reader.CopyToAsync(copy, token);
                 onDisk = copy.ToArray();
             },
@@ -222,10 +222,10 @@ public sealed class FileOperationsServiceTests
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no Unix permission bits.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("private.key");
         const int mode = 0b110_000_000;
-        FileMetadataService metadata = new();
+        var metadata = new FileMetadataService();
         int? whileWriting = null;
 
         await this.service.WriteFileAtomicallyAsync(
@@ -247,7 +247,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyReplacesAReadOnlyFile()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "old");
         File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
 
@@ -264,7 +264,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyThatFailsKeepsThePreviousFileAndRemovesItsTemporaryFile()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "previous");
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -290,7 +290,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyCancelledAfterWritingNeverPublishes()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "previous");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
 
@@ -316,10 +316,10 @@ public sealed class FileOperationsServiceTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "old");
         using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        InstantClock clock = new(wait =>
+        var clock = new InstantClock(wait =>
         {
             if (wait is 2)
             {
@@ -344,10 +344,10 @@ public sealed class FileOperationsServiceTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a file another program holds.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("target.txt");
         FileStream? holder = null;
-        InstantClock clock = new(_ => holder!.Dispose());
+        var clock = new InstantClock(_ => holder!.Dispose());
 
         await new FileOperationsService(clock).WriteFileAtomicallyAsync(
             path,
@@ -375,10 +375,10 @@ public sealed class FileOperationsServiceTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "previous");
         using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        InstantClock clock = new(static _ => { });
+        var clock = new InstantClock(static _ => { });
 
         _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => new FileOperationsService(clock).WriteFileAtomicallyAsync(
@@ -399,11 +399,11 @@ public sealed class FileOperationsServiceTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename over a file another program holds.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("target.txt", "previous");
         using var holder = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
-        InstantClock clock = new(_ =>
+        var clock = new InstantClock(_ =>
         {
             holder.Dispose();
             cancellation.Cancel();
@@ -426,7 +426,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task WriteFileAtomicallyIntoAMissingFolderIsReportedAsSuchBeforeAnythingIsWritten()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var started = false;
 
         _ = await Assert.ThrowsAsync<DirectoryNotFoundException>(
@@ -459,7 +459,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task ReadAllBytesBoundedReadsAFileExactlyAtTheLimit()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = DeterministicData.RandomBytes(4_096, 163);
         var path = directory.WriteFile("exact.bin", content);
         var empty = directory.WriteFile("empty.bin", []);
@@ -471,7 +471,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task ReadAllBytesBoundedRefusesAFileOverTheLimitOrANegativeLimit()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteFile("large.bin", DeterministicData.RandomBytes(4_097, 164));
 
         _ = await Assert.ThrowsAsync<InvalidDataException>(
@@ -485,7 +485,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal void ClearReadOnlyFlagClearsOnlyTheReadOnlyFlagAndIgnoresAMissingFile()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("locked.txt", "1");
         File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
 
@@ -498,7 +498,7 @@ public sealed class FileOperationsServiceTests
     [Fact]
     internal async Task TemporaryNamesOfAtomicWritesAreRecognizedAsLeftoversOfThisProgram()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("target.txt");
         string? temporary = null;
 

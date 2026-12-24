@@ -22,7 +22,7 @@ public sealed class ManifestKindDetectionTests
     [MemberData(nameof(FixtureNames))]
     internal async Task CommittedArchiveIsDetectedAsEncrypted(string name)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         OnDiskFormatFixtures.CopyDeployed(OnDiskFormatFixtures.Named(name), workspace.BackupPath);
 
         Assert.Equal(ManifestKind.Encrypted, await workspace.Operations.DetectManifestKindAsync(workspace.BackupPath, BackupWorkspace.Token));
@@ -40,11 +40,11 @@ public sealed class ManifestKindDetectionTests
     [InlineData("cost-beyond-accepted-range", ManifestKind.Unsupported)]
     internal async Task ManifestContentIsClassified(string shape, ManifestKind expected)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         OnDiskFormatFixtures.CopyDeployed(OnDiskFormatFixtures.All[0], workspace.BackupPath);
         var manifest = await File.ReadAllBytesAsync(workspace.ManifestPath, BackupWorkspace.Token);
 
-        byte[] shaped = shape switch
+        var shaped = shape switch
         {
             "intact" => manifest,
             "empty" => [],
@@ -65,7 +65,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task ManifestHeldByAnotherProgramIsReportedAsInUseAndNotAsDamaged()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSourceText("a.txt", "content");
         _ = (await workspace.CreateAsync()).Completed();
 
@@ -83,11 +83,11 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task ManifestAnotherProgramOnlyReadsCanBeOpened()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSourceText("a.txt", "content");
         _ = (await workspace.CreateAsync()).Completed();
 
-        await using FileStream reader = new(workspace.ManifestPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        await using var reader = new FileStream(workspace.ManifestPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
         Assert.True((await workspace.VerifyAsync()).Completed().IsSuccess);
     }
@@ -95,7 +95,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task FolderWithoutAManifestIsMissing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = Directory.CreateDirectory(workspace.BackupPath);
         await File.WriteAllTextAsync(Path.Join(workspace.BackupPath, "notes.txt"), "not a backup", BackupWorkspace.Token);
 
@@ -105,7 +105,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task ManifestNameTakenByAFolderIsMissing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = Directory.CreateDirectory(workspace.ManifestPath);
 
         Assert.Equal(ManifestKind.Missing, await workspace.Operations.DetectManifestKindAsync(workspace.BackupPath, BackupWorkspace.Token));
@@ -114,7 +114,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task PathThatDoesNotExistIsNotFound()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
 
         Assert.Equal(ManifestKind.PathNotFound, await workspace.Operations.DetectManifestKindAsync(workspace.BackupPath, BackupWorkspace.Token));
     }
@@ -122,7 +122,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task PathToAFileIsNotADirectory()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var file = workspace.WriteSourceText("archive.bzc", "a file, not a folder");
 
         Assert.Equal(ManifestKind.NotADirectory, await workspace.Operations.DetectManifestKindAsync(file, BackupWorkspace.Token));
@@ -135,7 +135,7 @@ public sealed class ManifestKindDetectionTests
     [InlineData("\"\"")]
     internal async Task PathThatCannotNameAFolderIsNotFound(string path)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
 
         Assert.Equal(ManifestKind.PathNotFound, await workspace.Operations.DetectManifestKindAsync(path, BackupWorkspace.Token));
     }
@@ -143,7 +143,7 @@ public sealed class ManifestKindDetectionTests
     [Fact]
     internal async Task QuotedPathWithSurroundingSpacesIsUnquotedBeforeItIsInspected()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         OnDiskFormatFixtures.CopyDeployed(OnDiskFormatFixtures.All[0], workspace.BackupPath);
 
         Assert.Equal(

@@ -259,7 +259,7 @@ internal sealed class BackupOperations(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        using OperationScope scope = new();
+        using var scope = new OperationScope();
         var engine = chunkedBackupService.WithScope(scope);
 
         var validationResult = await this.ValidateRequestAsync(request, scope, engine, cancellationToken);

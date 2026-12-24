@@ -35,7 +35,7 @@ internal static class ManifestEntries
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
-        HashSet<string> paths = new(StringComparer.Ordinal);
+        var paths = new HashSet<string>(StringComparer.Ordinal);
         Dictionary<ChunkHash, ChunkManifestChunkRef> chunks = [];
 
         foreach (var file in manifestFiles)

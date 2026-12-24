@@ -35,7 +35,7 @@ internal sealed class SystemStorageService : ISystemStorageService
     {
         try
         {
-            DriveInfo driveInfo = new(rootPath);
+            var driveInfo = new DriveInfo(rootPath);
             return driveInfo.IsReady ? driveInfo.AvailableFreeSpace : -1;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -80,7 +80,7 @@ internal sealed class SystemStorageService : ISystemStorageService
     {
         try
         {
-            DriveInfo driveInfo = new(rootPath);
+            var driveInfo = new DriveInfo(rootPath);
             return driveInfo.IsReady ? driveInfo.DriveFormat : null;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -100,7 +100,7 @@ internal sealed class SystemStorageService : ISystemStorageService
     {
         if (Path.IsPathFullyQualified(fullPath))
         {
-            for (string? folder = fullPath; !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
+            for (var folder = fullPath; !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
             {
                 if (Directory.Exists(folder))
                 {

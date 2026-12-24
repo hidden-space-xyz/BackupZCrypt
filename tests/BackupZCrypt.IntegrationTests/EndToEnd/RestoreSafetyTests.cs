@@ -19,7 +19,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task RestoreIntoAFolderWithFilesAsksFirstThenReplacesOnlyTheFilesItRestores()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 80));
         _ = workspace.WriteSource("sub/b.txt", DeterministicData.CompressibleBytes(2_000, 81));
         _ = (await workspace.CreateAsync()).Completed();
@@ -52,7 +52,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task RestoreIntoTheFolderHoldingTheBackupRefusesTheFilesThatWouldLandInsideIt()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var target = workspace.Root.CreateDirectory("target");
         var backup = Path.Join(target, "archive");
         _ = workspace.WriteSource("archive/inside.txt", DeterministicData.CompressibleBytes(1_000, 85));
@@ -92,7 +92,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task RestoreIntoAFolderInsideTheBackupIsRefused()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 87));
         _ = (await workspace.CreateAsync()).Completed();
         var before = workspace.BackupSnapshot();
@@ -115,7 +115,7 @@ public sealed class RestoreSafetyTests
         string reason
     )
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 88));
         _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(1_000, 89));
         _ = (await workspace.CreateAsync()).Completed();
@@ -142,7 +142,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task RecordedFolderThatEscapesTheDestinationIsRefusedAndTheFilesAreRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 90));
         _ = (await workspace.CreateAsync()).Completed();
         await workspace.RewriteManifestAsync(static manifest => manifest with { Directories = ["../escaped-folder", "kept-folder"] });
@@ -169,7 +169,7 @@ public sealed class RestoreSafetyTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows reads a drive letter in a recorded name as a root.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 91));
         _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(1_000, 92));
         _ = (await workspace.CreateAsync()).Completed();
@@ -198,7 +198,7 @@ public sealed class RestoreSafetyTests
             "This file system tells names apart by letter case, so both files are restored."
         );
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.CompressibleBytes(1_000, 93);
         _ = workspace.WriteSource("report.txt", content);
         _ = (await workspace.CreateAsync()).Completed();
@@ -221,7 +221,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task RecordedTimeTheFileSystemMayNotStoreStillRestoresTheContent()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.CompressibleBytes(1_000, 100);
         _ = workspace.WriteSource("old.txt", content);
         _ = (await workspace.CreateAsync()).Completed();
@@ -242,7 +242,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task LinkInsideTheDestinationIsNeverFollowed()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("docs/notes.md", DeterministicData.CompressibleBytes(1_000, 94));
         _ = workspace.WriteSource("top.txt", DeterministicData.CompressibleBytes(1_000, 95));
         _ = (await workspace.CreateAsync()).Completed();
@@ -263,7 +263,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task UpdateRefusesAChunksFolderReplacedByALinkAndWritesNothingThroughIt()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 96));
         _ = (await workspace.CreateAsync()).Completed();
         var elsewhere = workspace.Root.Combine("elsewhere");
@@ -281,7 +281,7 @@ public sealed class RestoreSafetyTests
     [Fact]
     internal async Task UpdateRefusesALockFileReplacedByALink()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 98));
         _ = (await workspace.CreateAsync()).Completed();
         var elsewhere = workspace.Root.CreateDirectory("elsewhere");

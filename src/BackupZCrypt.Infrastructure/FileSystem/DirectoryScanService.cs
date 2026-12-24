@@ -46,7 +46,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
         List<string> emptyDirectories = [];
         List<InaccessibleDirectory> inaccessibleDirectories = [];
         List<string> skippedLinks = [];
-        Stack<string> pending = new();
+        var pending = new Stack<string>();
 
         AddEntries(root, ListDirectory(root), isRoot: true);
 
@@ -115,7 +115,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
     /// <returns>The folder's entries.</returns>
     private static List<ScannedEntry> ListDirectory(string directory)
     {
-        FileSystemEnumerable<ScannedEntry> enumerable = new(
+        var enumerable = new FileSystemEnumerable<ScannedEntry>(
             directory,
             static (ref entry) =>
             {

@@ -1,5 +1,4 @@
 using BackupZCrypt.Application.Backup;
-using BackupZCrypt.Application.Common;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.FileSystem;
 
@@ -13,18 +12,18 @@ public sealed class NetworkShareTests
     [Fact]
     internal async Task ABackupOnANetworkShareIsCreatedUpdatedVerifiedAndRestored()
     {
-        using BackupWorkspace workspace = new();
-        string backup = Path.Join(NetworkShare.OfOrSkip(workspace.Root.FullPath), "backup");
-        string restored = Path.Join(NetworkShare.OfOrSkip(workspace.Root.FullPath), "restore");
+        using var workspace = new BackupWorkspace();
+        var backup = Path.Join(NetworkShare.OfOrSkip(workspace.Root.FullPath), "backup");
+        var restored = Path.Join(NetworkShare.OfOrSkip(workspace.Root.FullPath), "restore");
         _ = workspace.WriteSourceText("a.txt", "first");
 
-        BackupResult created = (await workspace.CreateAsync(workspace.CreateRequest() with { DestinationPath = backup })).Completed();
+        var created = (await workspace.CreateAsync(workspace.CreateRequest() with { DestinationPath = backup })).Completed();
         _ = workspace.WriteSourceText("b.txt", "second");
-        BackupResult updated = (
+        var updated = (
             await workspace.UpdateAsync(new UpdateBackupRequest(workspace.SourcePath, backup, BackupWorkspace.Password))
         ).Completed();
-        BackupResult verified = (await workspace.VerifyAsync(new VerifyBackupRequest(backup, BackupWorkspace.Password))).Completed();
-        BackupResult recovered = (
+        var verified = (await workspace.VerifyAsync(new VerifyBackupRequest(backup, BackupWorkspace.Password))).Completed();
+        var recovered = (
             await workspace.RestoreAsync(new RestoreBackupRequest(backup, restored, BackupWorkspace.Password))
         ).Completed();
 

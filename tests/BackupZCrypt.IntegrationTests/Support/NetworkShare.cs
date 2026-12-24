@@ -13,7 +13,7 @@ internal static class NetworkShare
     /// <returns>The path of the folder on the share.</returns>
     internal static string OfOrSkip(string directoryPath)
     {
-        string share = @"\\localhost\" + directoryPath[0] + "$" + directoryPath[2..];
+        var share = @"\\localhost\" + directoryPath[0] + "$" + directoryPath[2..];
 
         Assert.SkipUnless(OperatingSystem.IsWindows() && Directory.Exists(share), "The system does not share its drives.");
         return share;

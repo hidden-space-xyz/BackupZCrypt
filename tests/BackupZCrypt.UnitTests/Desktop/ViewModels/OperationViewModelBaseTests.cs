@@ -28,9 +28,9 @@ public sealed class OperationViewModelBaseTests
     {
         var page = this.harness.Page(kind);
         PageHarness.FillValidInputs(page);
-        CanExecuteChangedCounter startChanges = new(page.StartCommand);
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(outcome.Task);
+        var startChanges = new CanExecuteChangedCounter(page.StartCommand);
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(outcome.Task);
 
         Assert.True(page.StartCommand.CanExecute(null));
 
@@ -55,10 +55,10 @@ public sealed class OperationViewModelBaseTests
     internal async Task HandsTheOperationTheProgressAndCancellationOfItsSession(PageKind kind)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<(IProgress<BackupStatus>? Progress, CancellationToken Token)> called =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var context = new ManualSynchronizationContext();
+        var called =
+            new TaskCompletionSource<(IProgress<BackupStatus>? Progress, CancellationToken Token)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
         this.harness.AnswerEveryOperationWith(call =>
         {
             called.SetResult((call.ArgAt<IProgress<BackupStatus>?>(1), call.ArgAt<CancellationToken>(2)));

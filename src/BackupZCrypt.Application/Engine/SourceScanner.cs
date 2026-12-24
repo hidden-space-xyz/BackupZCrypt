@@ -76,7 +76,7 @@ internal static class SourceScanner
             }
         }
 
-        HashSet<string> emptyDirectories = new(StringComparer.Ordinal);
+        var emptyDirectories = new HashSet<string>(StringComparer.Ordinal);
         List<string> unsupportedDirectories = [];
 
         foreach (var directory in scan.EmptyDirectories)
@@ -186,7 +186,7 @@ internal static class SourceScanner
 
         try
         {
-            string candidate = ManifestPathPolicy.ToManifestPath(MakeRelative(sourcePath, fullPath));
+            var candidate = ManifestPathPolicy.ToManifestPath(MakeRelative(sourcePath, fullPath));
             ManifestPathPolicy.ValidateRelative(candidate);
             manifestPath = candidate;
             return true;
@@ -209,7 +209,7 @@ internal static class SourceScanner
     /// <returns>The relative path.</returns>
     private static string MakeRelative(string sourcePath, string fullPath)
     {
-        string prefix = Path.EndsInDirectorySeparator(sourcePath) ? sourcePath : sourcePath + Path.DirectorySeparatorChar;
+        var prefix = Path.EndsInDirectorySeparator(sourcePath) ? sourcePath : sourcePath + Path.DirectorySeparatorChar;
 
         return fullPath.Length > prefix.Length && fullPath.StartsWith(prefix, StringComparison.Ordinal)
             ? fullPath[prefix.Length..]

@@ -65,7 +65,7 @@ internal sealed class FileLockService : IFileLockService
                 return false;
             }
 
-            using FileStream probe = new(
+            using var probe = new FileStream(
                 lockFilePath,
                 FileMode.Open,
                 FileAccess.Read,

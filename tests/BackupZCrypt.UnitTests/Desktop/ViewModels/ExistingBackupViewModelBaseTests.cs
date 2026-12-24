@@ -108,7 +108,7 @@ public sealed class ExistingBackupViewModelBaseTests
     internal async Task TheRememberedBackupFolderIsInspectedOnceWhenThePageIsFirstShown()
     {
         this.harness.Settings.Seed(new RecentPathSettings(LastDestinationPath: PageHarness.BackupFolder));
-        RestoreBackupViewModel page = this.harness.RestorePage();
+        var page = this.harness.RestorePage();
 
         await page.OnNavigatedToAsync();
 
@@ -166,12 +166,12 @@ public sealed class ExistingBackupViewModelBaseTests
     [Fact]
     internal void OffersStartOnceASlowDetectionFindsTheBackup()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<ManifestKind> detection = new();
+        var context = new ManualSynchronizationContext();
+        var detection = new TaskCompletionSource<ManifestKind>();
         this.harness.Operations.DetectManifestKindAsync(PageHarness.BackupFolder, Arg.Any<CancellationToken>()).Returns(detection.Task);
         var page = this.harness.RestorePage();
         SynchronizationContexts.RunWithin(context, () => PageHarness.FillValidInputs(page));
-        CanExecuteChangedCounter startChanges = new(page.StartCommand);
+        var startChanges = new CanExecuteChangedCounter(page.StartCommand);
 
         Assert.False(page.StartCommand.CanExecute(null));
 
@@ -189,8 +189,8 @@ public sealed class ExistingBackupViewModelBaseTests
     [Fact]
     internal void IgnoresADetectionThatFinishesAfterTheBackupFolderChanged()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<ManifestKind> slow = new();
+        var context = new ManualSynchronizationContext();
+        var slow = new TaskCompletionSource<ManifestKind>();
         this.harness.Operations.DetectManifestKindAsync("/slow", Arg.Any<CancellationToken>()).Returns(slow.Task);
         var page = this.harness.RestorePage();
         SynchronizationContexts.RunWithin(context, () => page.SourcePath = "/slow");
@@ -207,8 +207,8 @@ public sealed class ExistingBackupViewModelBaseTests
     [Fact]
     internal void IgnoresADetectionThatFinishesAfterTheBackupFolderWasCleared()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<ManifestKind> slow = new();
+        var context = new ManualSynchronizationContext();
+        var slow = new TaskCompletionSource<ManifestKind>();
         this.harness.Operations.DetectManifestKindAsync("/slow", Arg.Any<CancellationToken>()).Returns(slow.Task);
         var page = this.harness.VerifyPage();
         SynchronizationContexts.RunWithin(context, () => page.SourcePath = "/slow");

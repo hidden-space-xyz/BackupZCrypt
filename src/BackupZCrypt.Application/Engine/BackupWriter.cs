@@ -97,7 +97,7 @@ internal sealed class BackupWriter(
         }
 
         byte[]? masterSalt = null;
-        using ChunkWriteContext context = new(
+        using var context = new ChunkWriteContext(
             EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
@@ -118,7 +118,7 @@ internal sealed class BackupWriter(
 
             List<ChunkWorkItem> workItems = [.. snapshot.Files.Select(static f => new ChunkWorkItem(f, null, f.Length))];
 
-            ProgressTracker tracker = new(
+            var tracker = new ProgressTracker(
                 progress,
                 stopwatch,
                 workItems.Count,
@@ -155,7 +155,7 @@ internal sealed class BackupWriter(
                 );
             }
 
-            ChunkManifestData manifestData = new(
+            var manifestData = new ChunkManifestData(
                 algorithms,
                 masterSalt,
                 [.. run.Entries.OrderBy(static f => f.OriginalPath, StringComparer.Ordinal)],
@@ -350,7 +350,7 @@ internal sealed class BackupWriter(
         _ = await chunkStore.TryPruneBackupAsync(destinationPath, chunksDir, previousPacks, cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<string, ChunkManifestFileEntry> existingFileIndex = new(StringComparer.Ordinal);
+        var existingFileIndex = new Dictionary<string, ChunkManifestFileEntry>(StringComparer.Ordinal);
         foreach (var entry in existingManifest.Files)
         {
             existingFileIndex[entry.OriginalPath] = entry;
@@ -368,11 +368,11 @@ internal sealed class BackupWriter(
             .ConfigureAwait(false);
         var target = new ChunkTarget(chunksDir, cipher, existingManifest.Header.Compression, storedChunks);
 
-        using ChunkWriteContext context = new(
+        using var context = new ChunkWriteContext(
             EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
-        using ChunkWriteContext repackContext = new(
+        using var repackContext = new ChunkWriteContext(
             EngineLimits.CreateChunkBudget(),
             new PackWriter(fileOperationsService, chunksDir)
         );
@@ -380,7 +380,7 @@ internal sealed class BackupWriter(
 
         try
         {
-            ProgressTracker tracker = new(
+            var tracker = new ProgressTracker(
                 progress,
                 stopwatch,
                 plan.WorkItems.Count,
@@ -405,7 +405,7 @@ internal sealed class BackupWriter(
 
             await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
-            List<ChunkManifestFileEntry> unreadRenames = FindUnreadRenames(plan.Removed, run.FailedItems);
+            var unreadRenames = FindUnreadRenames(plan.Removed, run.FailedItems);
 
             IReadOnlyList<ChunkManifestFileEntry> entries =
             [
@@ -434,7 +434,7 @@ internal sealed class BackupWriter(
                 await chunkStore.DeleteWrittenPacksAsync(repackContext, chunksDir).ConfigureAwait(false);
             }
 
-            ChunkManifestData newManifest = new(
+            var newManifest = new ChunkManifestData(
                 new ManifestHeader(
                     backup.Preamble.Algorithm,
                     backup.Preamble.KeyDerivation,
@@ -590,7 +590,7 @@ internal sealed class BackupWriter(
 
         List<ChunkManifestFileEntry> carriedOver = [];
         List<ChunkWorkItem> workItems = [];
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         for (var index = 0; index < snapshot.Files.Count; index++)
         {
@@ -686,7 +686,7 @@ internal sealed class BackupWriter(
         IEnumerable<string> failedPaths
     )
     {
-        HashSet<string> directories = new(snapshot.EmptyDirectories, StringComparer.Ordinal);
+        var directories = new HashSet<string>(snapshot.EmptyDirectories, StringComparer.Ordinal);
         directories.UnionWith(snapshot.IncompleteDirectories);
         directories.UnionWith(FoldersAbove(failedPaths));
         directories.UnionWith((previousDirectories ?? []).Where(snapshot.IsInsideInaccessibleDirectory));
@@ -723,7 +723,7 @@ internal sealed class BackupWriter(
     /// <returns>The folders above the paths.</returns>
     private static HashSet<string> FoldersAbove(IEnumerable<string> paths)
     {
-        HashSet<string> folders = new(StringComparer.Ordinal);
+        var folders = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var path in paths)
         {
@@ -786,7 +786,7 @@ internal sealed class BackupWriter(
         }
 
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        MemoryBudget windows = new(EngineLimits.FileWindowBudget, EngineLimits.MaximumConcurrentFiles);
+        var windows = new MemoryBudget(EngineLimits.FileWindowBudget, EngineLimits.MaximumConcurrentFiles);
 
         try
         {

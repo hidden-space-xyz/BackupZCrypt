@@ -24,8 +24,8 @@ public sealed class ChoiceListBoxTests(HeadlessSession session)
         await session.RunAsync(() =>
         {
             var list = new ChoiceListBox { ItemsSource = Options, SelectedIndex = 1 };
-            using TestWindow host = TestWindow.Show(list, 300, 300);
-            List<ListBoxItem> items = list.Descendants<ListBoxItem>();
+            using var host = TestWindow.Show(list, 300, 300);
+            var items = list.Descendants<ListBoxItem>();
 
             items[1].MouseClick(modifiers: modifiers);
             Assert.Equal("two", list.SelectedItem);
@@ -41,8 +41,8 @@ public sealed class ChoiceListBoxTests(HeadlessSession session)
         await session.RunAsync(() =>
         {
             var list = new ChoiceListBox { ItemsSource = Options, SelectedIndex = 1 };
-            using TestWindow host = TestWindow.Show(list, 300, 300);
-            TopLevel topLevel = TopLevel.GetTopLevel(list)!;
+            using var host = TestWindow.Show(list, 300, 300);
+            var topLevel = TopLevel.GetTopLevel(list)!;
             Assert.True(list.Descendants<ListBoxItem>()[1].Focus());
 
             topLevel.PressKey(Key.Space, PhysicalKey.Space, RawInputModifiers.Control);

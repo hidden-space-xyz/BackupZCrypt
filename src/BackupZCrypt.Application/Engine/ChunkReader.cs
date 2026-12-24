@@ -76,7 +76,7 @@ internal sealed class ChunkReader(
     {
         ManifestPathPolicy.ValidateRelative(fileEntry.OriginalPath);
 
-        Queue<PendingChunk> window = new();
+        var window = new Queue<PendingChunk>();
 
         try
         {

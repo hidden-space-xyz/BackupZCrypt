@@ -14,13 +14,13 @@ public sealed class AboutViewModelTests
     [Fact]
     internal void DescribesTheAlgorithmsTheCatalogOffersInCatalogOrder()
     {
-        TestAlgorithmCatalog catalog = new(
+        var catalog = new TestAlgorithmCatalog(
             [EncryptionAlgorithm.XChaCha20Poly1305],
             [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.Full, CompressionMode.Automatic, CompressionMode.None]
         );
 
-        AboutViewModel page = new(catalog);
+        var page = new AboutViewModel(catalog);
 
         AlgorithmInfo[] encryption =
         [
@@ -43,13 +43,13 @@ public sealed class AboutViewModelTests
     [Fact]
     internal void DescribesHkdfAfterThePasswordBasedKeyDerivations()
     {
-        TestAlgorithmCatalog catalog = new(
+        var catalog = new TestAlgorithmCatalog(
             [EncryptionAlgorithm.Aegis256],
             [KeyDerivationAlgorithm.Scrypt, KeyDerivationAlgorithm.Argon2id],
             [CompressionMode.None]
         );
 
-        AboutViewModel page = new(catalog);
+        var page = new AboutViewModel(catalog);
 
         AlgorithmInfo[] expected =
         [
@@ -68,7 +68,7 @@ public sealed class AboutViewModelTests
         using var culture = CultureScope.Use(cultureName);
         var version = typeof(AboutViewModel).Assembly.GetName().Version!.ToString(3);
 
-        AboutViewModel page = new(TestAlgorithmCatalog.Complete);
+        var page = new AboutViewModel(TestAlgorithmCatalog.Complete);
 
         Assert.Equal(caption + version, page.VersionText);
     }

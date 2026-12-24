@@ -177,7 +177,7 @@ public class ManifestCodecBenchmarks
             .ToArray();
         var overhead = ChunkCrypto.GetSealOverhead(this.algorithm);
         var firstModified = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        List<ChunkManifestFileEntry> files = new(this.FileCount);
+        var files = new List<ChunkManifestFileEntry>(this.FileCount);
 
         for (var index = 0; index < this.FileCount; index++)
         {

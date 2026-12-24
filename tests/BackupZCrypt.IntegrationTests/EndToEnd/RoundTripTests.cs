@@ -45,7 +45,7 @@ public sealed class RoundTripTests
         CompressionMode compression
     )
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var (files, bytes) = SourceTrees.WriteMixed(workspace);
 
         var created = (await workspace.CreateAsync(workspace.CreateRequest(encryption, keyDerivation, compression))).Completed();
@@ -73,7 +73,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task FileLargerThanTheLargestChunkIsSplitAndRestoredWhole()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.RandomBytes(BackupConstants.MaximumChunkSize + (64 * 1024), 11);
         _ = workspace.WriteSource("large.bin", content);
 
@@ -93,7 +93,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task ManySmallFilesArePackedIntoOnePackAndRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
 
         for (var index = 0; index < 300; index++)
         {
@@ -119,7 +119,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task DeeplyNestedFileIsRestoredAtTheSameDepth()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var relative = string.Join('/', Enumerable.Range(0, 25).Select(static level => $"d{level:D2}")) + "/leaf.txt";
         _ = workspace.WriteSource(relative, DeterministicData.CompressibleBytes(2_000, 12));
 
@@ -133,7 +133,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task RestoreIntoADestinationTypedWithATrailingSeparatorRestoresEveryFile()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("top.txt", DeterministicData.CompressibleBytes(1_000, 13));
         _ = workspace.WriteSource("sub/nested.txt", DeterministicData.CompressibleBytes(1_000, 14));
         _ = (await workspace.CreateAsync()).Completed();
@@ -152,7 +152,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task IdenticalFilesAreStoredOnceAndAllRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.RandomBytes(300_000, 13);
         _ = workspace.WriteSource("a.bin", content);
         _ = workspace.WriteSource("nested/b.bin", content);
@@ -174,7 +174,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task ContentSharedByAFileThatIsCompressedAndOneThatIsNotRestoresInBoth()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.CompressibleBytes(60_000, 14);
         _ = workspace.WriteSource("text.txt", content);
         _ = workspace.WriteSource("image.jpg", content);
@@ -190,7 +190,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task SourceOfOnlyEmptyFilesAndFoldersRoundTripsWithoutAnyPack()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("empty.txt", []);
         _ = workspace.WriteSource("folder/also-empty.dat", []);
         _ = workspace.CreateSourceDirectory("folder/nothing-here");
@@ -211,7 +211,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task SourceLargerThanOnePackIsSpreadOverSeveralPacksAndRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
 
         for (var index = 0; index < 5; index++)
         {
@@ -235,7 +235,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task CreatingOverAnExistingBackupAsksFirstThenReplacesItAndPrunesItsPacks()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("first.txt", DeterministicData.CompressibleBytes(5_000, 15));
         _ = (await workspace.CreateAsync()).Completed();
         var oldPacks = workspace.PackFiles();
@@ -261,7 +261,7 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task CreatingOverPacksLeftWithoutAManifestAsksFirstThenDeletesThem()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("first.txt", DeterministicData.CompressibleBytes(5_000, 24));
         _ = (await workspace.CreateAsync()).Completed();
         var oldPacks = workspace.PackFiles();
@@ -283,8 +283,8 @@ public sealed class RoundTripTests
     [Fact]
     internal async Task RestoreReappliesModificationTimesAndTheReadOnlyFlag()
     {
-        using BackupWorkspace workspace = new();
-        DateTime modified = new(2001, 2, 3, 4, 5, 6, 789, DateTimeKind.Utc);
+        using var workspace = new BackupWorkspace();
+        var modified = new DateTime(2001, 2, 3, 4, 5, 6, 789, DateTimeKind.Utc);
         var plain = workspace.WriteSource("plain.txt", DeterministicData.CompressibleBytes(1_000, 17));
         var locked = workspace.WriteSource("folder/locked.txt", DeterministicData.CompressibleBytes(1_000, 18));
         var empty = workspace.WriteSource("empty.txt", []);
@@ -311,7 +311,7 @@ public sealed class RoundTripTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows records a hidden flag.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var hidden = workspace.WriteSource("hidden.txt", DeterministicData.CompressibleBytes(500, 19));
         _ = workspace.WriteSource("visible.txt", DeterministicData.CompressibleBytes(500, 20));
         File.SetAttributes(hidden, File.GetAttributes(hidden) | FileAttributes.Hidden);

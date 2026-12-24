@@ -23,7 +23,7 @@ public sealed class OperationGuardTests
     [InlineData("verify")]
     internal async Task OperationOnABackupAnotherRunIsWritingIsRefusedAndChangesNothing(string operation)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 140));
         _ = (await workspace.CreateAsync()).Completed();
         _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(2_000, 141));
@@ -51,7 +51,7 @@ public sealed class OperationGuardTests
     [Fact]
     internal async Task CreateIntoAFolderHoldingOtherFilesIsRefusedAndTheFolderIsLeftAlone()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 142));
         _ = workspace.Root.WriteText(Path.Join("backup", "notes.txt"), "the user's own file");
         var before = workspace.BackupSnapshot();
@@ -65,7 +65,7 @@ public sealed class OperationGuardTests
     [Fact]
     internal async Task CreateFromAFolderWithoutFilesIsRefusedAndCreatesNothing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.CreateSourceDirectory("only/empty/folders");
 
         var result = await workspace.CreateAsync();
@@ -77,7 +77,7 @@ public sealed class OperationGuardTests
     [Fact]
     internal async Task RestoreOfAFolderWithoutABackupIsRefusedAndCreatesNothing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = Directory.CreateDirectory(workspace.BackupPath);
 
         var result = await workspace.RestoreAsync();
@@ -94,7 +94,7 @@ public sealed class OperationGuardTests
         KeyDerivationAlgorithm other
     )
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 143));
         _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(2_000, 144));
         List<int> derivations = [];

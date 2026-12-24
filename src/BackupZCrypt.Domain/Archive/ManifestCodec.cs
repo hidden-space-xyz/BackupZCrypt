@@ -332,7 +332,7 @@ public static class ManifestCodec
 
         try
         {
-            ChunkManifestDocument document = new(
+            var document = new ChunkManifestDocument(
                 manifestData.Header.Compression,
                 [
                     .. manifestData
@@ -391,9 +391,9 @@ public static class ManifestCodec
     /// <exception cref="InvalidOperationException">The document is longer than the format can record.</exception>
     private static byte[] BuildPayload(ChunkManifestDocument document, ICompressionStrategy compression)
     {
-        using DocumentCompressor compressor = new(compression);
+        using var compressor = new DocumentCompressor(compression);
 
-        using (Utf8JsonWriter writer = new(compressor, new JsonWriterOptions { SkipValidation = true }))
+        using (var writer = new Utf8JsonWriter(compressor, new JsonWriterOptions { SkipValidation = true }))
         {
             JsonSerializer.Serialize(
                 writer,
@@ -555,7 +555,7 @@ public static class ManifestCodec
         ChunkManifestDocument document
     )
     {
-        Dictionary<string, string> packNames = new(StringComparer.Ordinal);
+        var packNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         return new ChunkManifestData(
             new ManifestHeader(

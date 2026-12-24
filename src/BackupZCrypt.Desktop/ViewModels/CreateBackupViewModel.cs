@@ -179,7 +179,7 @@ internal sealed partial class CreateBackupViewModel(
     /// <returns>The execution of the operation with the captured request.</returns>
     protected override OperationExecution CaptureExecution()
     {
-        CreateBackupRequest request = new(
+        var request = new CreateBackupRequest(
             SourcePath,
             DestinationPath,
             Password,

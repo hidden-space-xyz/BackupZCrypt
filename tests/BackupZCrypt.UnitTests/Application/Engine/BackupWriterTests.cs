@@ -159,13 +159,13 @@ public sealed class BackupWriterTests
     [Fact]
     internal async Task AnUpdateWhoseSourceIsLeftEmptyWhileItIsReadFailsAndKeepsThePreviousBackup()
     {
-        EngineHarness engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]), ("old.txt", [3]));
-        byte[] previousManifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
-        IReadOnlyList<string> previousPacks = engine.PackFiles();
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]), ("old.txt", [3]));
+        var previousManifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
+        var previousPacks = engine.PackFiles();
         engine.FileSystem.MoveFile(EngineHarness.SourceFile("old.txt"), EngineHarness.SourceFile("renamed.txt"));
         EmptyTheSourceWhenReading(engine, EngineHarness.SourceFile("renamed.txt"));
 
-        Result<BackupResult> result = await engine.UpdateAsync();
+        var result = await engine.UpdateAsync();
 
         MessageAssert.Codes([MessageCode.SourcePathNotExist], result.Errors);
         Assert.Equal(previousManifest, engine.FileSystem.ReadFile(EngineHarness.ManifestPath));
@@ -175,15 +175,15 @@ public sealed class BackupWriterTests
     [Fact]
     internal async Task AnUpdateWhoseSourceIsLeftEmptyWhileItIsWalkedFailsAndKeepsThePreviousBackup()
     {
-        EngineHarness engine = await CreatedAsync(("old/a.txt", [1]));
-        byte[] previousManifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
+        var engine = await CreatedAsync(("old/a.txt", [1]));
+        var previousManifest = engine.FileSystem.ReadFile(EngineHarness.ManifestPath);
         engine.FileSystem.MoveFile(EngineHarness.SourceFile("old/a.txt"), EngineHarness.SourceFile("renamed/a.txt"));
         _ = engine.FileSystem.AddDirectory(EngineHarness.SourceFile("renamed"));
         engine.FileSystem.MarkInaccessible(EngineHarness.SourceFile("renamed"));
         engine.FileSystem.Fault = (operation, path) =>
             operation is FileOperation.List && path == EngineHarness.SourcePath ? new IOException("The device is not ready.") : null;
 
-        Result<BackupResult> result = await engine.UpdateAsync();
+        var result = await engine.UpdateAsync();
 
         MessageAssert.Codes([MessageCode.SourcePathNotExist], result.Errors);
         Assert.Equal(previousManifest, engine.FileSystem.ReadFile(EngineHarness.ManifestPath));
@@ -200,7 +200,7 @@ public sealed class BackupWriterTests
         Assert.True((await engine.CreateAsync()).IsSuccess);
         engine.FileSystem.DeleteFile(EngineHarness.SourceFile("deleted.txt"));
         engine.FileSystem.DeleteFile(EngineHarness.SourceFile("old/a.txt"));
-        string renamed = engine.AddSourceFile("renamed/a.txt", [2, 2], Later);
+        var renamed = engine.AddSourceFile("renamed/a.txt", [2, 2], Later);
         engine.FileSystem.Fault = (operation, path) =>
             operation == failing && path == renamed ? new IOException("The device is not ready.") : null;
 
@@ -212,7 +212,7 @@ public sealed class BackupWriterTests
         Assert.True((await engine.VerifyAsync()).Value.IsSuccess);
 
         engine.FileSystem.Fault = null;
-        Result<BackupResult> next = await engine.UpdateAsync();
+        var next = await engine.UpdateAsync();
 
         Assert.Equal(new UpdateSummary(0, 1), next.Value.Update);
         Assert.Equal(["renamed/a.txt"], (await engine.ReadManifestAsync()).Files.Select(static file => file.OriginalPath));
@@ -221,13 +221,13 @@ public sealed class BackupWriterTests
     [Fact]
     internal async Task ANewFileThatCannotBeReadDoesNotKeepADeletedFileItDoesNotMatch()
     {
-        EngineHarness engine = await CreatedAsync(("deleted.txt", [1]), ("kept.txt", [2]));
+        var engine = await CreatedAsync(("deleted.txt", [1]), ("kept.txt", [2]));
         engine.FileSystem.DeleteFile(EngineHarness.SourceFile("deleted.txt"));
-        string added = engine.AddSourceFile("new.txt", [1], Later);
+        var added = engine.AddSourceFile("new.txt", [1], Later);
         engine.FileSystem.Fault = (operation, path) =>
             operation is FileOperation.OpenRead && path == added ? new UnauthorizedAccessException() : null;
 
-        Result<BackupResult> result = await engine.UpdateAsync();
+        var result = await engine.UpdateAsync();
 
         Assert.Equal(new UpdateSummary(1, 1), result.Value.Update);
         Assert.Equal(["kept.txt"], (await engine.ReadManifestAsync()).Files.Select(static file => file.OriginalPath));

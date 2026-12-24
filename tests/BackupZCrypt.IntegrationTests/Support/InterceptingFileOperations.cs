@@ -155,7 +155,7 @@ internal sealed class InterceptingFileOperations(IFileOperationsService inner) :
 
     private void Intercept(string operation, string path)
     {
-        FileCall call = new(operation, path);
+        var call = new FileCall(operation, path);
         this.calls.Enqueue(call);
 
         foreach (var rule in this.rules)

@@ -103,7 +103,7 @@ public sealed class BackupOpenerTests
         _ = this.manifests.ReadChunkManifestPreambleAsync(Root, Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException("in use", unchecked((int)0x80070020)));
 
-        (OpenedBackup? backup, LocalizableMessage? error) = await this.OpenAsync(null);
+        var (backup, error) = await this.OpenAsync(null);
 
         Assert.Null(backup);
         MessageAssert.Equal(
@@ -119,7 +119,7 @@ public sealed class BackupOpenerTests
         _ = this.manifests.ReadChunkManifestPreambleAsync(Root, Arg.Any<CancellationToken>()).Returns((ManifestPreamble?)null);
         _ = this.manifests.InspectManifestAsync(Root, Arg.Any<CancellationToken>()).Returns(ManifestKind.Unreadable);
 
-        (_, LocalizableMessage? error) = await this.OpenAsync(null);
+        var (_, error) = await this.OpenAsync(null);
 
         MessageAssert.Equal(
             MessageAssert.Message(MessageCode.ManifestUnreadableFormat, MessageAssert.Message(MessageCode.ReasonFileInUse)),

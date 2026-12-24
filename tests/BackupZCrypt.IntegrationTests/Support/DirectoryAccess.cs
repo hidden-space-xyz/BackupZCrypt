@@ -40,9 +40,9 @@ internal static class DirectoryAccess
     [SupportedOSPlatform("windows")]
     private static Restorer DenyOnWindows(string directoryPath)
     {
-        DirectoryInfo directory = new(directoryPath);
+        var directory = new DirectoryInfo(directoryPath);
         var user = WindowsIdentity.GetCurrent().User ?? throw new InvalidOperationException("The current user has no security identifier.");
-        FileSystemAccessRule rule = new(user, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        var rule = new FileSystemAccessRule(user, FileSystemRights.ListDirectory, AccessControlType.Deny);
 
         var security = directory.GetAccessControl();
         security.AddAccessRule(rule);

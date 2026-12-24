@@ -13,7 +13,7 @@ public sealed class CoalescingStatusProgressTests
     [Fact]
     internal void DeliversNothingUntilTheCapturedContextRuns()
     {
-        ManualSynchronizationContext context = new();
+        var context = new ManualSynchronizationContext();
         List<BackupStatus> delivered = [];
         var progress = SynchronizationContexts.RunWithin(context, () => new CoalescingStatusProgress(delivered.Add));
 
@@ -29,7 +29,7 @@ public sealed class CoalescingStatusProgressTests
     [Fact]
     internal void MergesReportsThatArriveBeforeADeliveryIntoOneFurthestStatus()
     {
-        ManualSynchronizationContext context = new();
+        var context = new ManualSynchronizationContext();
         List<BackupStatus> delivered = [];
         var progress = SynchronizationContexts.RunWithin(context, () => new CoalescingStatusProgress(delivered.Add));
 
@@ -47,7 +47,7 @@ public sealed class CoalescingStatusProgressTests
     [Fact]
     internal void NeverDeliversLessProgressThanItAlreadyDelivered()
     {
-        ManualSynchronizationContext context = new();
+        var context = new ManualSynchronizationContext();
         List<BackupStatus> delivered = [];
         var progress = SynchronizationContexts.RunWithin(context, () => new CoalescingStatusProgress(delivered.Add));
         progress.Report(Status(5, 500, TimeSpan.FromSeconds(3)));
@@ -65,10 +65,10 @@ public sealed class CoalescingStatusProgressTests
     [Fact]
     internal void LetsAReportWithOtherTotalsReplaceTheProgressOfTheEarlierPhase()
     {
-        ManualSynchronizationContext context = new();
+        var context = new ManualSynchronizationContext();
         List<BackupStatus> delivered = [];
         var progress = SynchronizationContexts.RunWithin(context, () => new CoalescingStatusProgress(delivered.Add));
-        BackupStatus restorePhase = new(0, 4, 0, 40, TimeSpan.FromSeconds(1));
+        var restorePhase = new BackupStatus(0, 4, 0, 40, TimeSpan.FromSeconds(1));
 
         progress.Report(Status(9, 900, TimeSpan.FromSeconds(10)));
         progress.Report(restorePhase);
@@ -81,8 +81,8 @@ public sealed class CoalescingStatusProgressTests
     internal async Task DeliversOnTheThreadPoolWhenNoContextWasCapturedInsteadOfOnTheReportingThread()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using ManualResetEventSlim reportReturned = new();
-        TaskCompletionSource<(BackupStatus Status, bool ReportHadReturned)> delivery = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var reportReturned = new ManualResetEventSlim();
+        var delivery = new TaskCompletionSource<(BackupStatus Status, bool ReportHadReturned)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var progress = SynchronizationContexts.RunWithin(null, () => new CoalescingStatusProgress(status =>
             delivery.SetResult((status, reportReturned.Wait(TimeSpan.FromSeconds(10), cancellationToken)))
         ));

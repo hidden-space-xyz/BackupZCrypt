@@ -64,7 +64,7 @@ public sealed class PathSample : IEquatable<PathSample>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
-        HashCode hash = new();
+        var hash = new HashCode();
         hash.Add(this.IsTruncated);
 
         foreach (var path in this.Paths)

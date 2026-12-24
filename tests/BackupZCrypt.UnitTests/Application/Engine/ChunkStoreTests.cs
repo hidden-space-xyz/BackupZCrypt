@@ -339,7 +339,7 @@ public sealed class ChunkStoreTests : IDisposable
         var relocated = moved with { Pack = "22222222222222222222222222222222", Offset = 4096 };
         var pending = Chunk(3);
         var failed = Chunk(4);
-        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> cache = new()
+        var cache = new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>()
         {
             [kept.Hash] = new(Task.FromResult(kept)),
             [moved.Hash] = new(Task.FromResult(relocated)),
@@ -358,7 +358,7 @@ public sealed class ChunkStoreTests : IDisposable
     internal void AnEntryWhoseLocationsAllAgreeIsReturnedAsItIs()
     {
         var chunk = Chunk(1);
-        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> cache = new()
+        var cache = new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>()
         {
             [chunk.Hash] = new(Task.FromResult(chunk with { })),
         };

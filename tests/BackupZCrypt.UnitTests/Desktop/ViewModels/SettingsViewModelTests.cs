@@ -316,7 +316,7 @@ public sealed class SettingsViewModelTests
         store.SaveAsync(Arg.Any<BackupCreationSettings>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
         store.SaveAsync(Arg.Any<LanguageSettings>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(MessageCode.UnexpectedErrorFormat, "The file is locked."));
-        SettingsViewModel page = new(store, TestAlgorithmCatalog.Complete);
+        var page = new SettingsViewModel(store, TestAlgorithmCatalog.Complete);
         await page.OnNavigatedToAsync();
         page.SelectedEncryption = page.EncryptionOptions[1];
         page.SelectedLanguage = page.LanguageOptions[2];

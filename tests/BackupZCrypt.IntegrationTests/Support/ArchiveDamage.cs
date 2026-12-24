@@ -7,7 +7,7 @@ internal static class ArchiveDamage
 {
     internal static async Task FlipByteAsync(string path, long offset)
     {
-        await using FileStream stream = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         stream.Position = offset;
         var value = stream.ReadByte();
         Assert.NotEqual(-1, value);
@@ -17,7 +17,7 @@ internal static class ArchiveDamage
 
     internal static void Truncate(string path, long length)
     {
-        using FileStream stream = new(path, FileMode.Open, FileAccess.Write, FileShare.None);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
         Assert.True(length < stream.Length, "Truncating must shorten the file.");
         stream.SetLength(length);
     }

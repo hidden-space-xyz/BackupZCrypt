@@ -23,7 +23,7 @@ internal static class ByteSizeFormatter
     /// </returns>
     public static string Format(long bytes)
     {
-        double size = Math.Abs((double)bytes);
+        var size = Math.Abs((double)bytes);
         var suffixIndex = 0;
         while (size >= 1024 && suffixIndex < Suffixes.Length - 1)
         {

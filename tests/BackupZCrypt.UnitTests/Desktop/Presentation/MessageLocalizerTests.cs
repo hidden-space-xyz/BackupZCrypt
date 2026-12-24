@@ -99,7 +99,7 @@ public sealed class MessageLocalizerTests
     internal void TranslatesANestedReasonIntoTheSameLanguageAsTheSentence(string cultureName, string expected)
     {
         using var culture = CultureScope.Use(cultureName);
-        LocalizableMessage message = new(MessageCode.FileBackupErrorFormat, FilePath, Reason);
+        var message = new LocalizableMessage(MessageCode.FileBackupErrorFormat, FilePath, Reason);
 
         Assert.Equal(expected, MessageLocalizer.Localize(message));
     }
@@ -110,7 +110,7 @@ public sealed class MessageLocalizerTests
     internal void WritesAmountsOfStorageWithASizeUnit(string cultureName, string expected)
     {
         using var culture = CultureScope.Use(cultureName);
-        LocalizableMessage message = new(MessageCode.LowDiskSpaceFormat, new ByteCount(1536), new ByteCount(1_073_741_824));
+        var message = new LocalizableMessage(MessageCode.LowDiskSpaceFormat, new ByteCount(1536), new ByteCount(1_073_741_824));
 
         Assert.Equal(expected, MessageLocalizer.Localize(message));
     }
@@ -118,7 +118,7 @@ public sealed class MessageLocalizerTests
     [Fact]
     internal void ListsEveryPathOfACompleteSample()
     {
-        LocalizableMessage message = new(MessageCode.SourceLinksSkippedFormat, 2, TwoPaths);
+        var message = new LocalizableMessage(MessageCode.SourceLinksSkippedFormat, 2, TwoPaths);
 
         Assert.Equal(
             "Symbolic links and junctions are not followed or backed up (2): a.txt, b.txt",
@@ -130,7 +130,7 @@ public sealed class MessageLocalizerTests
     internal void ClosesATruncatedSampleWithAnEllipsis()
     {
         var sample = PathSample.Of([.. Enumerable.Range(1, 7).Select(static i => $"link{i}")]);
-        LocalizableMessage message = new(MessageCode.SourceLinksSkippedFormat, 7, sample);
+        var message = new LocalizableMessage(MessageCode.SourceLinksSkippedFormat, 7, sample);
 
         Assert.Equal(
             "Symbolic links and junctions are not followed or backed up (7): link1, link2, link3, link4, link5, …",

@@ -1,5 +1,4 @@
 using BackupZCrypt.Application.Common;
-using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.Data;
 using BackupZCrypt.TestUtilities.FileSystem;
@@ -16,7 +15,7 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task LinkedFolderIsSkippedWithAWarningAndItsTargetIsNotBackedUp()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 150));
         var outside = workspace.Root.CreateDirectory("outside");
         _ = workspace.Root.WriteText(Path.Join("outside", "secret.txt"), "must not be backed up");
@@ -41,7 +40,7 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task SourceHoldingOnlyALinkIsRefused()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var outside = workspace.Root.CreateDirectory("outside");
         _ = workspace.Root.WriteText(Path.Join("outside", "secret.txt"), "must not be backed up");
         FileSystemLinks.CreateDirectoryLinkOrSkip(workspace.SourceFile("linked"), outside);
@@ -55,7 +54,7 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task UnreadableFolderIsReportedAndEverythingElseIsBackedUp()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 151));
         _ = workspace.WriteSource("locked/b.txt", DeterministicData.CompressibleBytes(1_000, 152));
         using var denial = DirectoryAccess.DenyListingOrSkip(workspace.SourceFile("locked"));
@@ -77,7 +76,7 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task FolderHoldingOnlyAnUnreadableFolderIsStillRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 157));
         _ = workspace.CreateSourceDirectory(Path.Join("holder", "locked"));
         using var denial = DirectoryAccess.DenyListingOrSkip(workspace.SourceFile(Path.Join("holder", "locked")));
@@ -100,7 +99,7 @@ public sealed class SourceEdgeCaseTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows file systems keep a name that is not valid Unicode.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var invalidName = Path.Join("holder", "bad\uD800name");
         _ = workspace.WriteSource("good.txt", DeterministicData.CompressibleBytes(1_000, 158));
         var invalidFolder = workspace.CreateSourceDirectory(invalidName);
@@ -127,7 +126,7 @@ public sealed class SourceEdgeCaseTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows file systems keep a name that is not valid Unicode.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var invalidName = "bad\uD800name.txt";
         _ = workspace.WriteSource("good.txt", DeterministicData.CompressibleBytes(1_000, 155));
         _ = workspace.WriteSource(invalidName, DeterministicData.CompressibleBytes(1_000, 156));
@@ -154,7 +153,7 @@ public sealed class SourceEdgeCaseTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows drops the spaces and dots a path ends with.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSourceText("dot", "the file without the dot");
         _ = workspace.WriteSourceText(Path.Join("folder", "kept.txt"), "the folder without the space");
         RawFiles.Write(workspace.SourceFile("dot."), "the file with the dot");
@@ -163,9 +162,9 @@ public sealed class SourceEdgeCaseTests
 
         try
         {
-            string[] pending = (await workspace.CreateAsync()).PendingWarnings();
-            BackupResult created = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
-            ChunkManifestData manifest = await workspace.ReadManifestAsync();
+            var pending = (await workspace.CreateAsync()).PendingWarnings();
+            var created = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+            var manifest = await workspace.ReadManifestAsync();
 
             Assert.Multiple(
                 () => Assert.Equal(
@@ -195,12 +194,12 @@ public sealed class SourceEdgeCaseTests
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows drops the spaces and dots a path ends with.");
 
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSourceText("dot", "the file without the dot");
         _ = workspace.WriteSourceText("dot.", "the file with the dot");
         _ = workspace.WriteSourceText(Path.Join("folder ", "inside.txt "), "the folder with the space");
 
-        BackupResult created = (await workspace.CreateAsync()).Completed();
+        var created = (await workspace.CreateAsync()).Completed();
         _ = (await workspace.RestoreAsync()).Completed();
 
         Assert.True(created.IsSuccess);
@@ -210,15 +209,15 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task FileWithACorruptModificationTimeIsBackedUpAndLaterCarriedOverLikeAnyOther()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSourceText("good.txt", "good");
         RawFiles.CorruptModificationTimeOrSkip(workspace.WriteSourceText("corrupt.txt", "corrupt date"));
 
-        BackupResult created = (await workspace.CreateAsync()).Completed();
-        BackupResult updated = (await workspace.UpdateAsync()).Completed();
+        var created = (await workspace.CreateAsync()).Completed();
+        var updated = (await workspace.UpdateAsync()).Completed();
         _ = (await workspace.RestoreAsync()).Completed();
 
-        string restored = Path.Join(workspace.RestorePath, "corrupt.txt");
+        var restored = Path.Join(workspace.RestorePath, "corrupt.txt");
         Assert.Multiple(
             () => Assert.True(created.IsSuccess),
             () => Assert.Equal(2, created.ProcessedFiles),
@@ -231,7 +230,7 @@ public sealed class SourceEdgeCaseTests
     [Fact]
     internal async Task NamesThatDifferOnlyInUnicodeNormalizationAreBackedUpOnceAndTheOtherIsReported()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var decomposed = "cafe\u0301.txt";
         var composed = "café.txt";
         var decomposedContent = DeterministicData.CompressibleBytes(1_000, 153);

@@ -15,12 +15,12 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task ScanReportsEveryFileWithItsSizeAndTimeAndOnlyTheFoldersThatHoldNothing()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var small = directory.WriteText("small.txt", "12345");
         var nested = directory.WriteText(Path.Join("a", "b", "nested.txt"), "1234567890");
         var empty = directory.WriteFile("empty.bin", []);
         var leaf = directory.CreateDirectory(Path.Join("holder", "leaf"));
-        DateTime modified = new(2010, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var modified = new DateTime(2010, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(nested, modified);
 
         var scan = await this.service.ScanDirectoryAsync(directory.FullPath, BackupWorkspace.Token);
@@ -41,7 +41,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task EmptyRootIsNotReportedAsAnEmptyFolder()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         var scan = await this.service.ScanDirectoryAsync(directory.FullPath, BackupWorkspace.Token);
 
@@ -54,7 +54,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task LinkedFolderIsReportedAsSkippedAndNeverEntered()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var root = directory.CreateDirectory("root");
         var kept = directory.WriteText(Path.Join("root", "kept.txt"), "1");
         var holder = directory.CreateDirectory(Path.Join("root", "holder"));
@@ -75,7 +75,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task LinkedFileIsReportedAsSkipped()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var root = directory.CreateDirectory("root");
         var target = directory.WriteText("target.txt", "1");
         var link = Path.Join(root, "linked.txt");
@@ -92,7 +92,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task UnreadableFolderIsReportedWithItsErrorAndItsSiblingsAreStillScanned()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var sibling = directory.WriteText("sibling.txt", "1");
         var locked = directory.CreateDirectory("locked");
         _ = directory.WriteText(Path.Join("locked", "hidden.txt"), "2");
@@ -112,7 +112,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task MissingRootIsReportedAsNotFound()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         _ = await Assert.ThrowsAsync<DirectoryNotFoundException>(
             () => this.service.ScanDirectoryAsync(directory.Combine("missing"), BackupWorkspace.Token)
@@ -122,7 +122,7 @@ public sealed class DirectoryScanServiceTests
     [Fact]
     internal async Task CancelledScanStops()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         _ = directory.WriteText(Path.Join("a", "file.txt"), "1");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
         await cancellation.CancelAsync();

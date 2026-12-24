@@ -76,11 +76,11 @@ internal sealed class BackupPreviewer(
         SourceSnapshot snapshot
     )
     {
-        HashSet<string> sourcePaths = new(
+        var sourcePaths = new HashSet<string>(
             snapshot.Files.Select(static file => file.RelativePath),
             StringComparer.Ordinal
         );
-        Dictionary<string, ChunkManifestFileEntry> recordedFiles = new(StringComparer.Ordinal);
+        var recordedFiles = new Dictionary<string, ChunkManifestFileEntry>(StringComparer.Ordinal);
         List<string> removedPaths = [];
         var matchedFiles = 0;
 

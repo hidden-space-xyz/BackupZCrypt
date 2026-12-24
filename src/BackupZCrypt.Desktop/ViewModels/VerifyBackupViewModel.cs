@@ -76,7 +76,7 @@ internal sealed partial class VerifyBackupViewModel(
     /// <returns>The execution of the operation with the captured request.</returns>
     protected override OperationExecution CaptureExecution()
     {
-        VerifyBackupRequest request = new(SourcePath, Password);
+        var request = new VerifyBackupRequest(SourcePath, Password);
 
         return (_, progress, cancellationToken) => Operations.VerifyAsync(request, progress, cancellationToken);
     }

@@ -18,7 +18,7 @@ int[] iconSizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const int WindowIconSize = 256;
 const float ViewBoxSize = 256f;
 
-using SKSvg svg = new();
+using var svg = new SKSvg();
 var picture = svg.Load(source);
 
 if (picture is null)
@@ -40,7 +40,7 @@ await File.WriteAllBytesAsync(
 );
 
 await using (var ico = File.Create(Path.Join(resources, "BackupZCrypt.ico")))
-await using (BinaryWriter writer = new(ico))
+await using (var writer = new BinaryWriter(ico))
 {
     writer.Write((ushort)0);
     writer.Write((ushort)1);

@@ -85,13 +85,13 @@ public sealed class SettingsViewTests(HeadlessSession session)
         await session.RunAsync(async () =>
         {
             var stored = new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.None);
-            using PageHost<SettingsViewModel> page = await ShowAsync(store =>
+            using var page = await ShowAsync(store =>
             {
                 store.Seed(stored);
                 store.Seed(new LanguageSettings("es"));
             });
-            ListBoxItem chosen = page.Find<ListBox>(automationId).Descendants<ListBoxItem>().Single(static item => item.IsSelected);
-            object? option = chosen.DataContext;
+            var chosen = page.Find<ListBox>(automationId).Descendants<ListBoxItem>().Single(static item => item.IsSelected);
+            var option = chosen.DataContext;
 
             if (keyboard)
             {

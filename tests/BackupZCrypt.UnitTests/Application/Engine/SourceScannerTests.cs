@@ -224,7 +224,7 @@ public sealed class SourceScannerTests
     internal async Task NamesWindowsAltersAreReportedExactlyAsListedInsteadOfAsTheEntryTheyWouldReach()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows drops the spaces and dots a path ends with.");
-        IDirectoryScanService scan = Substitute.For<IDirectoryScanService>();
+        var scan = Substitute.For<IDirectoryScanService>();
         _ = scan.ScanDirectoryAsync(Source, Arg.Any<CancellationToken>()).Returns(
             new DirectoryScan(
                 [
@@ -238,7 +238,7 @@ public sealed class SourceScannerTests
             )
         );
 
-        SourceSnapshot? snapshot = await SourceScanner.ScanAsync(scan, Source, TestContext.Current.CancellationToken);
+        var snapshot = await SourceScanner.ScanAsync(scan, Source, TestContext.Current.CancellationToken);
 
         Assert.NotNull(snapshot);
         Assert.Equal(["dot"], snapshot.Files.Select(static file => file.RelativePath));
@@ -271,7 +271,7 @@ public sealed class SourceScannerTests
     [InlineData("deleted.txt", false)]
     internal void AFileLeftOutBecauseOfItsNameMayStillExist(string manifestPath, bool expected)
     {
-        SourceSnapshot snapshot = Snapshot(
+        var snapshot = Snapshot(
             inaccessible: ["locked"],
             unsupported: ["bad\ud800.txt", "dot.", Path.Join("inner", "space.txt ")]
         );

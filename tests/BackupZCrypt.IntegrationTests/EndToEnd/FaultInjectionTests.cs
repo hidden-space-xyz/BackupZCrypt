@@ -19,7 +19,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task PackThatCannotBeWrittenFailsTheCreateAndLeavesNoFolderBehind()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         FailPackWrites(workspace, Faults.DiskFull);
 
@@ -32,7 +32,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task PackThatCannotBeWrittenFailsTheUpdateAndLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -52,7 +52,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task ManifestThatCannotBeWrittenFailsTheCreateAndDeletesThePacksItWrote()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         workspace.Files.Fail(call => IsWrite(call) && call.Path == workspace.ManifestPath, Faults.AccessDenied);
 
@@ -68,7 +68,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task ManifestThatCannotBeWrittenFailsTheUpdateAndLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -89,7 +89,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task UpdateThatOnlyRemovesFilesSucceedsAndFreesDeadPacksWhenTheDiskIsTooFullToRewriteOne()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("removed-alone.bin", DeterministicData.RandomBytes(64_000, 120));
         _ = (await workspace.CreateAsync()).Completed();
         var deadPack = Assert.Single(workspace.PackFiles());
@@ -119,7 +119,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task ManifestThatCannotBeWrittenAfterAPackWasRewrittenLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("removed.bin", DeterministicData.RandomBytes(64_000, 123));
         _ = workspace.WriteSource("kept.bin", DeterministicData.RandomBytes(64_000, 124));
         _ = (await workspace.CreateAsync()).Completed();
@@ -143,7 +143,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task FileHeldByAnotherProgramIsReportedAndEveryOtherFileIsBackedUp()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         workspace.Files.Fail(call => IsSourceRead(workspace, call, "b.txt"), Faults.SharingViolation);
 
@@ -162,7 +162,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task FileDeletedAfterTheSourceWasScannedIsReportedAndTheOthersAreBackedUp()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         workspace.Files.When(
             call => call.Operation == nameof(IFileOperationsService.CreateDirectoryAsync) && call.Path == workspace.ChunksPath,
@@ -184,7 +184,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task CreateOverABackupWhoseSourceDisappearsWhileItIsReadLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -218,7 +218,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task CreateOverABackupWithAnUnreadableFileReplacesItAndReportsTheFile()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         var previousPack = Assert.Single(workspace.PackFiles());
@@ -244,7 +244,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task CreateThatCannotReadAnyFileFailsAndLeavesNoFolderBehind()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         workspace.Files.Fail(call => IsSourceRead(workspace, call), Faults.AccessDenied);
 
@@ -265,7 +265,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task FailedCreateIntoANewNestedFolderRemovesEveryFolderItCreated()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         workspace.Files.Fail(call => IsSourceRead(workspace, call), Faults.AccessDenied);
         var destination = workspace.Root.Combine("new", "nested", "archive");
@@ -279,7 +279,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task DeviceErrorPartwayThroughALargeFileRecordsNoEntryForIt()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("large.bin", DeterministicData.RandomBytes(BackupConstants.MaximumChunkSize + (512 * 1024), 110));
         _ = workspace.WriteSource("small.txt", DeterministicData.CompressibleBytes(2_000, 111));
         workspace.Files.ReadStreamWrapper = (path, stream) =>
@@ -308,7 +308,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task RestoredFileThatCannotBeWrittenIsReportedAndTheOthersAreRestored()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         workspace.Files.Fail(call => IsWrite(call) && call.Path == Path.Join(workspace.RestorePath, "b.txt"), Faults.AccessDenied);
@@ -328,7 +328,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task RestoreThatCannotWriteAnyFileFails()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         workspace.Files.Fail(call => IsWrite(call) && InterceptingFileOperations.IsUnder(call.Path, workspace.RestorePath), Faults.DiskFull);
@@ -350,7 +350,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task PackThatCannotBeOpenedDuringVerifyIsReportedButNotSetAsideAsDamaged()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = workspace.WriteSource("empty.txt", []);
         _ = (await workspace.CreateAsync()).Completed();
@@ -373,7 +373,7 @@ public sealed class FaultInjectionTests
     [Fact]
     internal async Task PackThatCannotBeDeletedAfterAReplacingCreateIsPrunedByTheNextRun()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace);
         _ = (await workspace.CreateAsync()).Completed();
         var oldPack = Assert.Single(workspace.PackFiles());

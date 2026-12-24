@@ -114,7 +114,7 @@ public sealed class AppTests(HeadlessSession session)
     {
         await session.RunAsync(() =>
         {
-            using ThemeTexts texts = ThemeTexts.AfterStartupIn(languageCode);
+            using var texts = ThemeTexts.AfterStartupIn(languageCode);
 
             Assert.Equal(entries, MenuEntriesOf(new TextBox { Text = "text" }));
         });
@@ -136,7 +136,7 @@ public sealed class AppTests(HeadlessSession session)
     {
         await session.RunAsync(() =>
         {
-            using ThemeTexts texts = ThemeTexts.AfterStartupIn(languageCode);
+            using var texts = ThemeTexts.AfterStartupIn(languageCode);
 
             Assert.Equal(entries, MenuEntriesOf(new ScrollBar { Orientation = Orientation.Vertical, Maximum = 10, Height = 150 }));
         });
@@ -199,11 +199,11 @@ public sealed class AppTests(HeadlessSession session)
 
     private static List<object?> MenuEntriesOf(Control control)
     {
-        using TestWindow host = TestWindow.Show(control, 400, 200);
+        using var host = TestWindow.Show(control, 400, 200);
 
         control.MouseClick(MouseButton.Right);
 
-        MenuFlyout menu = Assert.IsType<MenuFlyout>(control.ContextFlyout, exactMatch: false);
+        var menu = Assert.IsType<MenuFlyout>(control.ContextFlyout, exactMatch: false);
         Assert.True(menu.IsOpen);
         return [.. menu.Items.OfType<MenuItem>().Select(static item => item.Header)];
     }
@@ -220,7 +220,7 @@ public sealed class AppTests(HeadlessSession session)
 
         private ThemeTexts(IResourceDictionary started)
         {
-            foreach ((object key, object? text) in started.Where(static entry => entry is { Key: string, Value: string }))
+            foreach ((var key, var text) in started.Where(static entry => entry is { Key: string, Value: string }))
             {
                 this.resources.Add(key, text);
                 this.added.Add(key);

@@ -128,7 +128,7 @@ public sealed class OnDiskFormatCompatibilityTests
 
     private static BackupWorkspace OpenFixture(string name)
     {
-        BackupWorkspace workspace = new(static services => services.UseMemoizedRealKeyDerivation());
+        var workspace = new BackupWorkspace(static services => services.UseMemoizedRealKeyDerivation());
         OnDiskFormatFixtures.CopyDeployed(OnDiskFormatFixtures.Named(name), workspace.BackupPath);
         return workspace;
     }

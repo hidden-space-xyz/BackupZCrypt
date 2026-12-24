@@ -56,7 +56,7 @@ internal sealed partial class RestoreBackupViewModel(
     /// <returns>The execution of the operation with the captured request.</returns>
     protected override OperationExecution CaptureExecution()
     {
-        RestoreBackupRequest request = new(SourcePath, DestinationPath, Password);
+        var request = new RestoreBackupRequest(SourcePath, DestinationPath, Password);
 
         return (proceedOnWarnings, progress, cancellationToken) =>
             Operations.RestoreAsync(

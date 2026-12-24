@@ -15,11 +15,11 @@ public sealed class ProgressTests
     [Fact]
     internal async Task CreateAndRestoreOfOneLargeFileReportSteadilyRisingProgressThatEndsAtTheTotals()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var length = BackupConstants.MaximumChunkSize + (128 * 1024);
         _ = workspace.WriteSource("large.bin", DeterministicData.RandomBytes(length, 120));
-        RecordingProgress<BackupStatus> creating = new();
-        RecordingProgress<BackupStatus> restoring = new();
+        var creating = new RecordingProgress<BackupStatus>();
+        var restoring = new RecordingProgress<BackupStatus>();
 
         _ = (await workspace.CreateAsync(progress: creating)).Completed();
         _ = (await workspace.RestoreAsync(progress: restoring)).Completed();
@@ -33,14 +33,14 @@ public sealed class ProgressTests
     [Fact]
     internal async Task VerifyReportsEveryFileOnceAndEveryDistinctChunkOnce()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var shared = DeterministicData.RandomBytes(10_000, 121);
         _ = workspace.WriteSource("a.bin", shared);
         _ = workspace.WriteSource("b.bin", shared);
         _ = workspace.WriteSource("c.txt", DeterministicData.CompressibleBytes(5_000, 122));
         _ = workspace.WriteSource("empty.txt", []);
         _ = (await workspace.CreateAsync()).Completed();
-        RecordingProgress<BackupStatus> verifying = new();
+        var verifying = new RecordingProgress<BackupStatus>();
 
         var verified = (await workspace.VerifyAsync(progress: verifying)).Completed();
 
@@ -53,13 +53,13 @@ public sealed class ProgressTests
     [Fact]
     internal async Task UpdateReportsProgressOverTheFilesItRewritesOnly()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("same-1.txt", DeterministicData.CompressibleBytes(30_000, 123));
         _ = workspace.WriteSource("same-2.txt", DeterministicData.CompressibleBytes(30_000, 124));
         _ = workspace.WriteSource("changed.txt", DeterministicData.CompressibleBytes(3_000, 125));
         _ = (await workspace.CreateAsync()).Completed();
         _ = workspace.WriteSource("changed.txt", DeterministicData.CompressibleBytes(8_000, 126));
-        RecordingProgress<BackupStatus> updating = new();
+        var updating = new RecordingProgress<BackupStatus>();
 
         _ = (await workspace.UpdateAsync(progress: updating)).Completed();
 
@@ -69,7 +69,7 @@ public sealed class ProgressTests
     [Fact]
     internal async Task CreateAndRestoreOfManyFilesReachTheirTotalsFromAStartAtZero()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         long total = 0;
 
         for (var index = 0; index < 40; index++)
@@ -79,8 +79,8 @@ public sealed class ProgressTests
             _ = workspace.WriteSource($"files/{index:D2}.txt", content);
         }
 
-        RecordingProgress<BackupStatus> creating = new();
-        RecordingProgress<BackupStatus> restoring = new();
+        var creating = new RecordingProgress<BackupStatus>();
+        var restoring = new RecordingProgress<BackupStatus>();
 
         _ = (await workspace.CreateAsync(progress: creating)).Completed();
         _ = (await workspace.RestoreAsync(progress: restoring)).Completed();

@@ -227,7 +227,7 @@ public sealed class BackupOperationsTests
         _ = fixture.FileSystem.AddDirectory(Destination);
         _ = fixture.Locks.AcquireExclusiveLock(Arg.Any<string>()).Throws(new IOException("full", unchecked((int)0x80070070)));
 
-        Result<BackupOutcome> result = await fixture.RunAsync(operation);
+        var result = await fixture.RunAsync(operation);
 
         MessageAssert.Equal(
             [
@@ -758,7 +758,7 @@ public sealed class BackupOperationsTests
     internal async Task TheProbeDoesNotRunOnTheContextThatAsksForIt()
     {
         var fixture = new Fixture();
-        ManualSynchronizationContext context = new();
+        var context = new ManualSynchronizationContext();
         SynchronizationContext? seenByProbe = context;
         _ = fixture.Manifests.DetectManifestKindAsync(Source, Arg.Any<CancellationToken>()).Returns(_ =>
         {

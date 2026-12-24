@@ -23,7 +23,7 @@ public sealed class OperationSessionTests
     [Fact]
     internal void StartsIdleWithNoPanelToShow()
     {
-        OperationSession session = new();
+        var session = new OperationSession();
 
         Assert.Equal(OperationPhase.Idle, session.Phase);
         Assert.False(session.IsRunning);
@@ -37,10 +37,10 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task ShowsARunningOperationAsIndeterminateUntilItReportsProgress()
     {
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(outcome.Task);
-        OperationSession session = new();
-        PropertyChangedRecorder changes = new(session);
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(outcome.Task);
+        var session = new OperationSession();
+        var changes = new PropertyChangedRecorder(session);
 
         var running = session.RunAsync(Run(execution));
 
@@ -72,10 +72,10 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task RefusesToStartASecondOperationWhileOneRuns()
     {
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution first = new(outcome.Task);
-        RecordingExecution second = new(Task.FromResult(Outcomes.Succeeded()));
-        OperationSession session = new();
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new RecordingExecution(outcome.Task);
+        var second = new RecordingExecution(Task.FromResult(Outcomes.Succeeded()));
+        var session = new OperationSession();
         var running = session.RunAsync(Run(first));
 
         var exception = Assert.Throws<InvalidOperationException>(() => { _ = session.RunAsync(Run(second)); });
@@ -93,7 +93,7 @@ public sealed class OperationSessionTests
     [Fact]
     internal void RejectsAMissingOperation()
     {
-        OperationSession session = new();
+        var session = new OperationSession();
 
         var exception = Assert.Throws<ArgumentNullException>(() => { _ = session.RunAsync(null!); });
 
@@ -104,11 +104,11 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task ShowsTheSummaryOfACompletedOperationAndAnnouncesItsSuccess()
     {
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromResult(Outcomes.Completed(new BackupResult(new TimeSpan(1, 2, 3), 1536, 1234, 1234)))
         );
-        OperationSession session = new();
-        CanExecuteChangedCounter dismissResultChanges = new(session.DismissResultCommand);
+        var session = new OperationSession();
+        var dismissResultChanges = new CanExecuteChangedCounter(session.DismissResultCommand);
         List<(object? Sender, OperationPhase Phase, string Title)> announcements = [];
         session.Succeeded += (sender, _) => announcements.Add((sender, session.Phase, session.ResultTitle));
 
@@ -149,9 +149,9 @@ public sealed class OperationSessionTests
     )
     {
         using var culture = CultureScope.Use(cultureName);
-        BackupResult result = new(new TimeSpan(1, 2, 0, 5), 1_610_612_736, 1_234_567, 1_234_567);
-        RecordingExecution execution = new(Task.FromResult(Outcomes.Completed(result)));
-        OperationSession session = new();
+        var result = new BackupResult(new TimeSpan(1, 2, 0, 5), 1_610_612_736, 1_234_567, 1_234_567);
+        var execution = new RecordingExecution(Task.FromResult(Outcomes.Completed(result)));
+        var session = new OperationSession();
 
         await session.RunAsync(Run(execution));
 
@@ -163,7 +163,7 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task ListsTheWarningsOfACompletedOperationWithoutCountingItAsPartial()
     {
-        BackupResult result = new(
+        var result = new BackupResult(
             TimeSpan.FromSeconds(1),
             10,
             1,
@@ -174,8 +174,8 @@ public sealed class OperationSessionTests
                 new LocalizableMessage(MessageCode.WeakPasswordWarning),
             ]
         );
-        RecordingExecution execution = new(Task.FromResult(Outcomes.Completed(result)));
-        OperationSession session = new();
+        var execution = new RecordingExecution(Task.FromResult(Outcomes.Completed(result)));
+        var session = new OperationSession();
         var announcements = 0;
         session.Succeeded += (_, _) => announcements++;
 
@@ -204,10 +204,10 @@ public sealed class OperationSessionTests
         LocalizableMessage[] errors = withError
             ? [new(MessageCode.FileBackupErrorFormat, "c.txt", new LocalizableMessage(MessageCode.ReasonFileInUse))]
             : [];
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromResult(Outcomes.Completed(new BackupResult(TimeSpan.FromSeconds(2), 300, processed, total, errors)))
         );
-        OperationSession session = new();
+        var session = new OperationSession();
         var announcements = 0;
         session.Succeeded += (_, _) => announcements++;
 
@@ -237,9 +237,9 @@ public sealed class OperationSessionTests
         string expectedDetails
     )
     {
-        BackupResult result = new(TimeSpan.FromSeconds(2), 300, changedFiles, changedFiles, update: new UpdateSummary(unchanged, removed));
-        RecordingExecution execution = new(Task.FromResult(Outcomes.Completed(result)));
-        OperationSession session = new();
+        var result = new BackupResult(TimeSpan.FromSeconds(2), 300, changedFiles, changedFiles, update: new UpdateSummary(unchanged, removed));
+        var execution = new RecordingExecution(Task.FromResult(Outcomes.Completed(result)));
+        var session = new OperationSession();
 
         await session.RunAsync(Run(execution));
 
@@ -251,8 +251,8 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task CountsAnEmptyOperationThatIsNotAnUpdateAsZeroFilesProcessed()
     {
-        RecordingExecution execution = new(Task.FromResult(Outcomes.Completed(new BackupResult(TimeSpan.Zero, 0, 0, 0))));
-        OperationSession session = new();
+        var execution = new RecordingExecution(Task.FromResult(Outcomes.Completed(new BackupResult(TimeSpan.Zero, 0, 0, 0))));
+        var session = new OperationSession();
 
         await session.RunAsync(Run(execution));
 
@@ -264,7 +264,7 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task ListsTheReasonsAnOperationCouldNotBePerformed()
     {
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromResult(
                 Outcomes.Failed(
                     new LocalizableMessage(MessageCode.InvalidPassword),
@@ -272,7 +272,7 @@ public sealed class OperationSessionTests
                 )
             )
         );
-        OperationSession session = new();
+        var session = new OperationSession();
         var announcements = 0;
         session.Succeeded += (_, _) => announcements++;
 
@@ -294,7 +294,7 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task AsksToConfirmWarningsAndRunsTheSameOperationAgainPastThem()
     {
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromResult(
                 Outcomes.AwaitingConfirmation(
                     new LocalizableMessage(MessageCode.WeakPasswordWarning),
@@ -303,9 +303,9 @@ public sealed class OperationSessionTests
             ),
             Task.FromResult(Outcomes.Succeeded())
         );
-        OperationSession session = new();
-        CanExecuteChangedCounter continueChanges = new(session.ContinueAnywayCommand);
-        CanExecuteChangedCounter dismissChanges = new(session.DismissWarningsCommand);
+        var session = new OperationSession();
+        var continueChanges = new CanExecuteChangedCounter(session.ContinueAnywayCommand);
+        var dismissChanges = new CanExecuteChangedCounter(session.DismissWarningsCommand);
 
         await session.RunAsync(Run(execution));
 
@@ -343,10 +343,10 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task DropsTheOperationWhenItsWarningsAreDismissed()
     {
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromResult(Outcomes.AwaitingConfirmation(new LocalizableMessage(MessageCode.WeakPasswordWarning)))
         );
-        OperationSession session = new();
+        var session = new OperationSession();
         await session.RunAsync(Run(execution));
 
         session.DismissWarningsCommand.Execute(null);
@@ -367,12 +367,12 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task IgnoresPanelCommandsThatArriveWhileAnOperationRuns()
     {
-        TaskCompletionSource<Result<BackupOutcome>> continued = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(
+        var continued = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(
             Task.FromResult(Outcomes.AwaitingConfirmation(new LocalizableMessage(MessageCode.WeakPasswordWarning))),
             continued.Task
         );
-        OperationSession session = new();
+        var session = new OperationSession();
         await session.RunAsync(Run(execution));
         var continuing = session.ContinueAnywayCommand.ExecuteAsync(null);
         _ = await execution.CallAsync(1);
@@ -394,8 +394,8 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task ClosesTheResultWhenDismissed()
     {
-        RecordingExecution execution = new(Task.FromResult(Outcomes.Succeeded()));
-        OperationSession session = new();
+        var execution = new RecordingExecution(Task.FromResult(Outcomes.Succeeded()));
+        var session = new OperationSession();
         await session.RunAsync(Run(execution));
 
         session.DismissResultCommand.Execute(null);
@@ -412,9 +412,9 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task CancelsTheRunningOperationAndSaysSo()
     {
-        TaskCompletionSource<Result<BackupOutcome>> neverCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(neverCompleted.Task);
-        OperationSession session = new();
+        var neverCompleted = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(neverCompleted.Task);
+        var session = new OperationSession();
         var announcements = 0;
         session.Succeeded += (_, _) => announcements++;
         var running = session.RunAsync(Run(execution));
@@ -448,10 +448,10 @@ public sealed class OperationSessionTests
     )
     {
         using var culture = CultureScope.Use(cultureName);
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromException<Result<BackupOutcome>>(new InvalidOperationException("Disk exploded"))
         );
-        OperationSession session = new();
+        var session = new OperationSession();
 
         await session.RunAsync(Run(execution));
 
@@ -465,11 +465,11 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task LetsAnOutOfMemoryFailureEscapeAndReturnsToIdle()
     {
-        RecordingExecution execution = new(
+        var execution = new RecordingExecution(
             Task.FromException<Result<BackupOutcome>>(new InsufficientMemoryException()),
             Task.FromResult(Outcomes.Succeeded())
         );
-        OperationSession session = new();
+        var session = new OperationSession();
 
         await Assert.ThrowsAsync<InsufficientMemoryException>(() => session.RunAsync(Run(execution)));
 
@@ -485,10 +485,10 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task AppliesProgressOnlyOnTheContextTheOperationWasStartedFrom()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(outcome.Task);
-        OperationSession session = new();
+        var context = new ManualSynchronizationContext();
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(outcome.Task);
+        var session = new OperationSession();
         var running = SynchronizationContexts.RunWithin(context, () => session.RunAsync(Run(execution)));
         var call = await execution.CallAsync(0);
 
@@ -526,10 +526,10 @@ public sealed class OperationSessionTests
         string expectedText
     )
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(outcome.Task);
-        OperationSession session = new();
+        var context = new ManualSynchronizationContext();
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(outcome.Task);
+        var session = new OperationSession();
         var running = SynchronizationContexts.RunWithin(context, () => session.RunAsync(Run(execution)));
         var call = await execution.CallAsync(0);
 
@@ -547,10 +547,10 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task KeepsShowingTheLongestElapsedTimeTheOperationReported()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(outcome.Task);
-        OperationSession session = new();
+        var context = new ManualSynchronizationContext();
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(outcome.Task);
+        var session = new OperationSession();
         var running = SynchronizationContexts.RunWithin(context, () => session.RunAsync(Run(execution)));
         var call = await execution.CallAsync(0);
         call.Progress.Report(new BackupStatus(10, 10, 100, 100, TimeSpan.FromHours(2)));
@@ -569,9 +569,9 @@ public sealed class OperationSessionTests
     [Fact]
     internal async Task StartsEveryRunFromAnEmptyPanel()
     {
-        ManualSynchronizationContext context = new();
-        TaskCompletionSource<Result<BackupOutcome>> secondOutcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        BackupResult firstResult = new(
+        var context = new ManualSynchronizationContext();
+        var secondOutcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstResult = new BackupResult(
             TimeSpan.FromHours(2),
             100,
             5,
@@ -580,9 +580,9 @@ public sealed class OperationSessionTests
             warnings: [new LocalizableMessage(MessageCode.WeakPasswordWarning)],
             update: new UpdateSummary(1, 2)
         );
-        TaskCompletionSource<Result<BackupOutcome>> firstOutcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        RecordingExecution execution = new(firstOutcome.Task, secondOutcome.Task);
-        OperationSession session = new();
+        var firstOutcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new RecordingExecution(firstOutcome.Task, secondOutcome.Task);
+        var session = new OperationSession();
         var first = SynchronizationContexts.RunWithin(context, () => session.RunAsync(Run(execution)));
         (await execution.CallAsync(0)).Progress.Report(new BackupStatus(5, 10, 50, 100, TimeSpan.FromHours(2)));
         firstOutcome.SetResult(Outcomes.Completed(firstResult));

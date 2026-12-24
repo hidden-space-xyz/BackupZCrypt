@@ -109,7 +109,7 @@ public sealed class CreateBackupViewModelTests
     internal void LetsTheStartButtonReactToEveryInput()
     {
         var page = this.harness.CreatePage();
-        CanExecuteChangedCounter startChanges = new(page.StartCommand);
+        var startChanges = new CanExecuteChangedCounter(page.StartCommand);
         List<int> counts = [];
 
         page.SourcePath = PageHarness.SourceFolder;
@@ -210,7 +210,7 @@ public sealed class CreateBackupViewModelTests
     internal async Task CopiesThePasswordAsASecretTheClipboardClearsLater()
     {
         var page = this.harness.CreatePage();
-        CanExecuteChangedCounter copyChanges = new(page.CopyPasswordCommand);
+        var copyChanges = new CanExecuteChangedCounter(page.CopyPasswordCommand);
 
         Assert.False(page.CopyPasswordCommand.CanExecute(null));
 
@@ -276,7 +276,7 @@ public sealed class CreateBackupViewModelTests
         this.harness.Settings.Seed(new BackupCreationSettings(encryption, keyDerivation, compression, checkPasswordBreach));
         this.harness.AnswerEveryOperationWith(Task.FromResult(Outcomes.Succeeded()));
         var page = this.harness.CreatePage();
-        PropertyChangedRecorder changes = new(page);
+        var changes = new PropertyChangedRecorder(page);
 
         await page.OnNavigatedToAsync();
 
@@ -290,7 +290,7 @@ public sealed class CreateBackupViewModelTests
         PageHarness.FillValidInputs(page);
         await page.StartCommand.ExecuteAsync(null);
 
-        CreateBackupRequest expected = new(
+        var expected = new CreateBackupRequest(
             PageHarness.SourceFolder,
             PageHarness.BackupFolder,
             TestPasswords.Strong,
@@ -327,7 +327,7 @@ public sealed class CreateBackupViewModelTests
     [Fact]
     internal async Task KeepsTheSettingsOfARunningBackupWhenThePageIsShownAgain()
     {
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
         this.harness.AnswerEveryOperationWith(outcome.Task);
         this.harness.Settings.Seed(
             new BackupCreationSettings(EncryptionAlgorithm.Aegis256, KeyDerivationAlgorithm.Argon2id, CompressionMode.None)
@@ -392,7 +392,7 @@ public sealed class CreateBackupViewModelTests
 
         await page.Session.ContinueAnywayCommand.ExecuteAsync(null);
 
-        CreateBackupRequest started = new(
+        var started = new CreateBackupRequest(
             PageHarness.SourceFolder,
             PageHarness.BackupFolder,
             TestPasswords.Strong,

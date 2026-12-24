@@ -31,7 +31,7 @@ public static class HostFileName
             return true;
         }
 
-        string path = ProbeRoot + name.Replace('~', '_');
+        var path = ProbeRoot + name.Replace('~', '_');
         return string.Equals(Path.GetFullPath(path), path, StringComparison.Ordinal);
     }
 }

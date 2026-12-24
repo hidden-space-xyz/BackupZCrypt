@@ -15,7 +15,7 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void LockIsSeenAsHeldWhileItIsHeldAndItsFileIsGoneOnceReleased()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("backup.lock");
 
         bool heldWhileHeld;
@@ -37,12 +37,12 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void SecondLockOnTheSameFileIsRefusedUntilTheFirstIsReleased()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.Combine("backup.lock");
 
         using (this.service.AcquireExclusiveLock(path))
         {
-            IOException refusal = Assert.ThrowsAny<IOException>(() => this.service.AcquireExclusiveLock(path));
+            var refusal = Assert.ThrowsAny<IOException>(() => this.service.AcquireExclusiveLock(path));
             Assert.True(FileSharing.IsViolation(refusal));
         }
 
@@ -53,7 +53,7 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void LockFileLeftBehindByAnEndedRunIsNotHeldAndCanBeTaken()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("backup.lock", "left behind");
 
         var heldBefore = this.service.IsLockHeld(path);
@@ -69,7 +69,7 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void MissingLockFileOrFolderIsNotHeld()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         Assert.False(this.service.IsLockHeld(directory.Combine("backup.lock")));
         Assert.False(this.service.IsLockHeld(directory.Combine("missing", "backup.lock")));
@@ -78,9 +78,9 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void LockFileThatCannotBeCreatedIsNotReportedAsHeldByAnotherProcess()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
-        IOException failure = Assert.ThrowsAny<IOException>(
+        var failure = Assert.ThrowsAny<IOException>(
             () => this.service.AcquireExclusiveLock(directory.Combine("missing", "backup.lock"))
         );
 
@@ -90,7 +90,7 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void LockFileThatIsAFileLinkIsRefusedAndNeverReportedAsHeld()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var target = directory.WriteText("target.txt", "not a lock");
         var path = directory.Combine("backup.lock");
         FileSystemLinks.CreateFileLinkOrSkip(path, target);
@@ -103,7 +103,7 @@ public sealed class FileLockServiceTests
     [Fact]
     internal void LockFileThatIsALinkIsRefusedAndNeverReportedAsHeld()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var target = directory.CreateDirectory("target");
         var path = directory.Combine("backup.lock");
         FileSystemLinks.CreateDirectoryLinkOrSkip(path, target);

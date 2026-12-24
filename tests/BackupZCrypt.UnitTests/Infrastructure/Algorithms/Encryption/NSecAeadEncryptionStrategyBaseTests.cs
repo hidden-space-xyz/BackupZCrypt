@@ -135,7 +135,7 @@ public sealed class NSecAeadEncryptionStrategyBaseTests
         using var otherKey = strategy.ExpandKey(MasterKey, "other"u8);
         var nonce = Nonce(algorithm, 3);
         var ciphertext = Encrypt(strategy, key, nonce, Pattern(256));
-        byte[] associatedData = changed switch
+        var associatedData = changed switch
         {
             "associated data" => [.. AssociatedData[..^1], (byte)(AssociatedData[^1] ^ 1)],
             "missing associated data" => [],

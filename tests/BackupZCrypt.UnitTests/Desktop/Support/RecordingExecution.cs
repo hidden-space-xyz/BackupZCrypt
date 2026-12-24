@@ -52,7 +52,7 @@ internal sealed class RecordingExecution(params Task<Result<BackupOutcome>>[] ou
     )
     {
         var index = Interlocked.Increment(ref this.callCount) - 1;
-        ExecutionCall call = new(proceedOnWarnings, progress, cancellationToken);
+        var call = new ExecutionCall(proceedOnWarnings, progress, cancellationToken);
         this.received.Enqueue(call);
 
         if (index >= outcomes.Length)

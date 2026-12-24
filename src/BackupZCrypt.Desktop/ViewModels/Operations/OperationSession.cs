@@ -292,8 +292,8 @@ internal sealed partial class OperationSession : ObservableObject
         IsProgressIndeterminate = true;
         Phase = OperationPhase.Running;
 
-        using CancellationTokenSource cts = new();
-        using CancellationTokenSource elapsedCts = new();
+        using var cts = new CancellationTokenSource();
+        using var elapsedCts = new CancellationTokenSource();
         operationCts = cts;
         startTimestamp = TimeProvider.System.GetTimestamp();
         UpdateElapsedText();
@@ -301,7 +301,7 @@ internal sealed partial class OperationSession : ObservableObject
 
         try
         {
-            CoalescingStatusProgress progress = new(ReportProgress);
+            var progress = new CoalescingStatusProgress(ReportProgress);
 
             var result = await Task.Run(
                 () => run.Execute(proceedOnWarnings, progress, cts.Token),
@@ -353,7 +353,7 @@ internal sealed partial class OperationSession : ObservableObject
     /// <returns>A task that completes once the operation has ended.</returns>
     private async Task RefreshElapsedAsync(CancellationToken cancellationToken)
     {
-        using PeriodicTimer timer = new(ElapsedRefreshInterval);
+        using var timer = new PeriodicTimer(ElapsedRefreshInterval);
 
         try
         {

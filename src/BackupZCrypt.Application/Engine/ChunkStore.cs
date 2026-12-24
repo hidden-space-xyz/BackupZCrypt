@@ -124,7 +124,7 @@ internal sealed class ChunkStore(
                 tracker.AddBytes(chunkLength);
             }
 
-            List<ChunkManifestChunkRef> chunkRefs = new(pending.Count);
+            var chunkRefs = new List<ChunkManifestChunkRef>(pending.Count);
             foreach (var chunk in pending)
             {
                 chunkRefs.Add(await chunk.ConfigureAwait(false));
@@ -283,7 +283,7 @@ internal sealed class ChunkStore(
         IReadOnlyList<ChunkManifestFileEntry> manifestFiles
     )
     {
-        ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>> storedChunks = new();
+        var storedChunks = new ConcurrentDictionary<ChunkHash, Lazy<Task<ChunkManifestChunkRef>>>();
 
         foreach (var chunk in manifestFiles.SelectMany(static file => file.Chunks))
         {
@@ -317,7 +317,7 @@ internal sealed class ChunkStore(
     )
     {
         HashSet<ChunkHash> inspectedHashes = [];
-        Dictionary<string, long> packSizes = new(StringComparer.Ordinal);
+        var packSizes = new Dictionary<string, long>(StringComparer.Ordinal);
 
         foreach (
             var chunk in manifestFiles
@@ -483,7 +483,7 @@ internal sealed class ChunkStore(
         CancellationToken cancellationToken
     )
     {
-        List<(ChunkManifestChunkRef Chunk, PooledBuffer StoredChunk)> resealed = new(pack.Chunks.Count);
+        var resealed = new List<(ChunkManifestChunkRef Chunk, PooledBuffer StoredChunk)>(pack.Chunks.Count);
 
         try
         {
@@ -649,7 +649,7 @@ internal sealed class ChunkStore(
     {
         try
         {
-            HashSet<string> expectedFileNames = new(
+            var expectedFileNames = new HashSet<string>(
                 referencedPacks.Select(static pack => pack + BackupConstants.AppFileExtension),
                 StringComparer.OrdinalIgnoreCase
             );

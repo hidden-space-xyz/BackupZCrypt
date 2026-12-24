@@ -57,7 +57,7 @@ internal static class DesktopResources
         var set = Manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)
             ?? throw new InvalidOperationException($"No resources are embedded for the culture '{culture.Name}'.");
 
-        Dictionary<string, string> entries = new(StringComparer.Ordinal);
+        var entries = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (DictionaryEntry entry in set)
         {

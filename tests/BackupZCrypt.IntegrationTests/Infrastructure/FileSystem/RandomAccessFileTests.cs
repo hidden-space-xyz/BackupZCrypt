@@ -16,7 +16,7 @@ public sealed class RandomAccessFileTests
     [Fact]
     internal async Task ReadsAtAnyOffsetAndReportsTheLengthTheFileHadWhenOpened()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = DeterministicData.RandomBytes(10_000, 170);
         var path = directory.WriteFile("pack.bin", content);
         using var file = this.service.OpenRandomAccess(path);
@@ -40,7 +40,7 @@ public sealed class RandomAccessFileTests
     [Fact]
     internal async Task KeepsReadingAFileThatIsRenamedAndThenDeletedWhileOpen()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = DeterministicData.RandomBytes(4_000, 171);
         var path = directory.WriteFile("pack.bin", content);
         var renamed = directory.Combine("pack.bin.corrupt");
@@ -58,20 +58,20 @@ public sealed class RandomAccessFileTests
     [Fact]
     internal void DisposingReleasesTheFileForExclusiveUse()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteFile("pack.bin", DeterministicData.RandomBytes(100, 172));
 
         var file = this.service.OpenRandomAccess(path);
         file.Dispose();
 
-        using FileStream exclusive = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Equal(100, exclusive.Length);
     }
 
     [Fact]
     internal void OpeningAMissingFileIsReportedAsNotFound()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         _ = Assert.Throws<FileNotFoundException>(() => this.service.OpenRandomAccess(directory.Combine("missing.bin")));
     }

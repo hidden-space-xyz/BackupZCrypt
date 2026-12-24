@@ -126,7 +126,7 @@ internal sealed partial class OperationStatusView : UserControl
                 && OverlayLayer.GetOverlayLayer(this) is { } layer
             )
             {
-                OperationDialog dialog = new() { DataContext = vm };
+                var dialog = new OperationDialog() { DataContext = vm };
                 layer.Children.Add(dialog);
 
                 try

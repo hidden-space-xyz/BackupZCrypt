@@ -14,7 +14,7 @@ public sealed class SystemStorageServiceTests
     [Fact]
     internal void DriveHoldingTheTemporaryFolderIsReadyWithFreeSpaceAndAFormat()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         var root = this.service.GetPathRoot(directory.FullPath);
 
@@ -50,10 +50,10 @@ public sealed class SystemStorageServiceTests
     internal void NetworkShareIsReadyWhileItCanBeReached()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows names network shares by their path.");
-        using TemporaryDirectory directory = new();
-        string share = NetworkShare.OfOrSkip(directory.FullPath);
+        using var directory = new TemporaryDirectory();
+        var share = NetworkShare.OfOrSkip(directory.FullPath);
 
-        string? root = this.service.GetPathRoot(share);
+        var root = this.service.GetPathRoot(share);
 
         Assert.StartsWith(@"\\localhost\", root, StringComparison.Ordinal);
         Assert.True(this.service.IsDriveReady(root!));
@@ -64,8 +64,8 @@ public sealed class SystemStorageServiceTests
     internal void DrivePathWithoutALetterIsReadyWhenItExists()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has device paths.");
-        using TemporaryDirectory directory = new();
-        string file = directory.WriteText("file.txt", "content");
+        using var directory = new TemporaryDirectory();
+        var file = directory.WriteText("file.txt", "content");
 
         Assert.True(this.service.IsDriveReady(@"\\?\" + directory.FullPath));
         Assert.False(this.service.IsDriveReady(@"\\?\" + directory.Combine("missing")));
@@ -75,8 +75,8 @@ public sealed class SystemStorageServiceTests
     [Fact]
     internal void VolumeOfAPathIsFoundThroughTheNearestFolderThatExists()
     {
-        using TemporaryDirectory directory = new();
-        string file = directory.WriteText("file.txt", "content");
+        using var directory = new TemporaryDirectory();
+        var file = directory.WriteText("file.txt", "content");
 
         Assert.Equal(directory.FullPath, SystemStorageService.FindNearestFolder(directory.FullPath));
         Assert.Equal(directory.FullPath, SystemStorageService.FindNearestFolder(directory.Combine("missing", "deeper")));

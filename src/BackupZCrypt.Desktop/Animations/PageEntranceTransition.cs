@@ -83,7 +83,7 @@ internal sealed class PageEntranceTransition : IPageTransition
         to.RenderTransform = TranslateY(Offset);
         to.IsVisible = true;
 
-        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         Dispatcher.UIThread.Post(
             () =>

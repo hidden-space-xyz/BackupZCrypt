@@ -17,7 +17,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task CreateCancelledWhileReadingTheSourceRemovesEverythingItWrote()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 6);
         var source = workspace.SourceSnapshot();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
@@ -39,7 +39,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task CreateOverABackupCancelledAsItsManifestIsPublishedLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 3);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -61,7 +61,7 @@ public sealed class CancellationTests
     internal async Task CreateRunAgainAfterItsValidationWasCancelledBacksUpTheSourceAsItNowIs()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
-        using BackupWorkspace workspace = new(services => services.UseBreachChecker(new CancellingBreachChecker(cancellation)));
+        using var workspace = new BackupWorkspace(services => services.UseBreachChecker(new CancellingBreachChecker(cancellation)));
         WriteFiles(workspace, 2);
         var request = workspace.CreateRequest() with { CheckPasswordBreach = true };
 
@@ -81,7 +81,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task UpdateCancelledAsItsManifestIsPublishedLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 3);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -102,7 +102,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task UpdateCancelledWhileItRewritesAPackLeavesThePreviousBackupIntact()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 3);
         _ = (await workspace.CreateAsync()).Completed();
         var previousSource = workspace.SourceSnapshot();
@@ -133,7 +133,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task RestoreCancelledPartwayLeavesOnlyCompleteFilesAndNoTemporaryFile()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 8);
         _ = (await workspace.CreateAsync()).Completed();
         var source = workspace.SourceSnapshot();
@@ -170,7 +170,7 @@ public sealed class CancellationTests
     [Fact]
     internal async Task VerifyCancelledWhileReadingAPackChangesNothing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 3);
         _ = (await workspace.CreateAsync()).Completed();
         var backup = workspace.BackupSnapshot();
@@ -195,7 +195,7 @@ public sealed class CancellationTests
     [InlineData("verify")]
     internal async Task OperationGivenACancelledTokenStopsBeforeWritingAnything(string operation)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         WriteFiles(workspace, 2);
 
         if (operation is not "create")

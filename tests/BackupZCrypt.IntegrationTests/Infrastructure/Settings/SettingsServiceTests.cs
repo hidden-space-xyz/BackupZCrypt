@@ -23,7 +23,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task FirstLoadReturnsTheDefaultsAndWritesThemWithReadableEnumNames()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         await using var services = CreateServices(directory.FullPath);
         var store = services.GetRequiredService<ISettingsStore>();
 
@@ -42,9 +42,9 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task SavedSettingsAreLoadedBackByALaterSession()
     {
-        using TemporaryDirectory directory = new();
-        BackupCreationSettings creation = new(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.Full, CheckPasswordBreach: false);
-        RecentPathSettings recent = new("C:/source \u00F1", "D:/backup");
+        using var directory = new TemporaryDirectory();
+        var creation = new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.Full, CheckPasswordBreach: false);
+        var recent = new RecentPathSettings("C:/source \u00F1", "D:/backup");
 
         await using (var first = CreateServices(directory.FullPath))
         {
@@ -79,7 +79,7 @@ public sealed class SettingsServiceTests
     [InlineData("{\"EncryptionAlgorithm\": \"Rot13\", \"KeyDerivationAlgorithm\": \"Scrypt\", \"CompressionMode\": \"Full\"}")]
     internal async Task FileThatCannotBeReadAsSettingsYieldsTheDefaultsAndIsLeftAsItWas(string content)
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText(BackupCreationSettings.FileName, content);
         await using var services = CreateServices(directory.FullPath);
 
@@ -92,7 +92,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task FileStartingWithAByteOrderMarkIsRead()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var json = JsonSerializer.SerializeToUtf8Bytes(new RecentPathSettings("C:/a", "C:/b"));
         _ = directory.WriteFile(RecentPathSettings.FileName, [0xEF, 0xBB, 0xBF, .. json]);
         await using var services = CreateServices(directory.FullPath);
@@ -105,7 +105,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task FileLargerThanTheLimitIsIgnoredEvenWhenValidAndIsLeftAsItWas()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var content = "{\"LanguageCode\": \"es\"" + new string(' ', 1024 * 1024) + "}";
         var path = directory.WriteText(LanguageSettings.FileName, content);
         await using var services = CreateServices(directory.FullPath);
@@ -119,7 +119,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task FileAnotherProgramHoldsYieldsTheDefaultsAndIsNotOverwritten()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText(LanguageSettings.FileName, "{\"LanguageCode\": \"es\"}");
         await using var services = CreateServices(directory.FullPath);
         var store = services.GetRequiredService<ISettingsStore>();
@@ -138,7 +138,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task SettingsFolderThatCannotBeCreatedFailsTheSaveAndLoadsTheDefaults()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var blocker = directory.WriteText("settings", "a file where the folder should be");
         await using var services = CreateServices(blocker);
         var store = services.GetRequiredService<ISettingsStore>();
@@ -157,7 +157,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal async Task CancelledSaveIsNotReportedAsAFailureAndWritesNothing()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var folder = directory.Combine("settings");
         await using var services = CreateServices(folder);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(BackupWorkspace.Token);
@@ -173,7 +173,7 @@ public sealed class SettingsServiceTests
     [Fact]
     internal void DefaultSettingsFolderIsInsideTheUsersLocalApplicationData()
     {
-        SettingsService service = new(new FileOperationsService());
+        var service = new SettingsService(new FileOperationsService());
 
         var path = service.GetFilePath<LanguageSettings>();
 

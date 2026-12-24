@@ -32,7 +32,7 @@ public sealed class VerifyBackupViewModelTests
     [Fact]
     internal async Task VerifiesTheBackupWithThePasswordCapturedWhenStarted()
     {
-        TaskCompletionSource<Result<BackupOutcome>> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outcome = new TaskCompletionSource<Result<BackupOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
         this.harness.AnswerEveryOperationWith(outcome.Task);
         var page = this.harness.VerifyPage();
         PageHarness.FillValidInputs(page);
@@ -58,7 +58,7 @@ public sealed class VerifyBackupViewModelTests
 
         await page.Session.ContinueAnywayCommand.ExecuteAsync(null);
 
-        VerifyBackupRequest request = new(PageHarness.BackupFolder, TestPasswords.Strong);
+        var request = new VerifyBackupRequest(PageHarness.BackupFolder, TestPasswords.Strong);
         Assert.Equal([request, request], this.harness.RequestsOf<VerifyBackupRequest>());
     }
 }

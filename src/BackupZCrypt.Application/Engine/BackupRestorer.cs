@@ -85,7 +85,7 @@ internal sealed class BackupRestorer(
             var manifest = backup.Manifest;
             using var reader = this.CreateChunkReader(backup, sourcePath);
             var budget = EngineLimits.CreateChunkBudget();
-            ConcurrentDictionary<string, byte> readyFolders = new(StringComparer.Ordinal);
+            var readyFolders = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
             ManifestEntries.Validate(manifest.Files);
 
@@ -106,7 +106,7 @@ internal sealed class BackupRestorer(
                 .ConfigureAwait(false);
 
             var totalFiles = manifest.Files.Count;
-            ProgressTracker tracker = new(
+            var tracker = new ProgressTracker(
                 progress,
                 stopwatch,
                 totalFiles,
@@ -182,7 +182,7 @@ internal sealed class BackupRestorer(
                 return Result<BackupResult>.Failure(fatalError);
             }
 
-            List<LocalizableMessage> errorList = OrderMessages(errors);
+            var errorList = OrderMessages(errors);
             stopwatch.Stop();
 
             return errorList.Count > 0 && processedFiles is 0
@@ -261,7 +261,7 @@ internal sealed class BackupRestorer(
             ManifestEntries.Validate(manifest.Files);
 
             var plan = VerificationPlan.For(manifest.Files);
-            ProgressTracker tracker = new(progress, stopwatch, manifest.Files.Count, plan.TotalBytes);
+            var tracker = new ProgressTracker(progress, stopwatch, manifest.Files.Count, plan.TotalBytes);
             tracker.ReportStart();
 
             for (var empty = 0; empty < plan.EmptyFileCount; empty++)
@@ -269,7 +269,7 @@ internal sealed class BackupRestorer(
                 tracker.CompleteFile();
             }
 
-            ConcurrentDictionary<(string PackFile, ChunkHash ChunkHash), byte> damagedChunks = new();
+            var damagedChunks = new ConcurrentDictionary<(string PackFile, ChunkHash ChunkHash), byte>();
 
             using (var reader = this.CreateChunkReader(backup, sourcePath))
             {
@@ -425,7 +425,7 @@ internal sealed class BackupRestorer(
     )
     {
         var backupPrefix = WithTrailingSeparator(Path.GetFullPath(backupRoot));
-        Dictionary<string, string> claimedTargets = new(
+        var claimedTargets = new Dictionary<string, string>(
             StringComparer.FromComparison(PathNormalizationHelper.PathComparer)
         );
         List<RestoreItem> plan = [];

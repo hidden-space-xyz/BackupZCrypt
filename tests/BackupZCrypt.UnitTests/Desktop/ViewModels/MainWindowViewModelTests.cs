@@ -25,7 +25,7 @@ public sealed class MainWindowViewModelTests
         var settings = this.harness.SettingsPage();
         var about = this.harness.AboutPage();
 
-        MainWindowViewModel shell = new(create, update, restore, verify, settings, about);
+        var shell = new MainWindowViewModel(create, update, restore, verify, settings, about);
 
         Assert.Equal(
             [NavigationIcon.CreateBackup, NavigationIcon.UpdateBackup, NavigationIcon.RestoreBackup, NavigationIcon.VerifyBackup],
@@ -47,7 +47,7 @@ public sealed class MainWindowViewModelTests
         store.LoadAsync<RecentPathSettings>(Arg.Any<CancellationToken>()).Returns(new RecentPathSettings("/last/source"));
         store.LoadAsync<BackupCreationSettings>(Arg.Any<CancellationToken>())
             .Returns(new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.Full));
-        CreateBackupViewModel create = new(
+        var create = new CreateBackupViewModel(
             this.harness.Operations,
             store,
             this.harness.FilePicker,
@@ -57,7 +57,7 @@ public sealed class MainWindowViewModelTests
         );
         var update = this.harness.UpdatePage();
 
-        MainWindowViewModel shell = new(create, update, this.harness.RestorePage(), this.harness.VerifyPage(), this.harness.SettingsPage(), this.harness.AboutPage());
+        var shell = new MainWindowViewModel(create, update, this.harness.RestorePage(), this.harness.VerifyPage(), this.harness.SettingsPage(), this.harness.AboutPage());
 
         Assert.Same(shell.OperationItems[0], shell.SelectedOperation);
         Assert.Null(shell.SelectedUtility);
@@ -77,7 +77,7 @@ public sealed class MainWindowViewModelTests
         var create = shell.CurrentPage;
         var settingsItem = shell.UtilityItems[0];
         var settings = (SettingsViewModel)settingsItem.Page;
-        PropertyChangedRecorder changes = new(shell);
+        var changes = new PropertyChangedRecorder(shell);
 
         shell.SelectedUtility = settingsItem;
 

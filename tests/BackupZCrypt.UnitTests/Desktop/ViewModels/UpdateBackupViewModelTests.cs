@@ -54,7 +54,7 @@ public sealed class UpdateBackupViewModelTests
 
         await page.Session.ContinueAnywayCommand.ExecuteAsync(null);
 
-        UpdateBackupRequest started = new(PageHarness.SourceFolder, PageHarness.BackupFolder, TestPasswords.Strong);
+        var started = new UpdateBackupRequest(PageHarness.SourceFolder, PageHarness.BackupFolder, TestPasswords.Strong);
         Assert.Equal([started, started with { ProceedOnWarnings = true }], this.harness.RequestsOf<UpdateBackupRequest>());
         Assert.True(page.Session.ResultIsSuccess);
     }

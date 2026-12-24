@@ -15,7 +15,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateRereadsOnlyNewAndChangedFilesAndKeepsTheExistingPackUntouched()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("keep.bin", DeterministicData.RandomBytes(400_000, 31));
         _ = workspace.WriteSource("folder/keep-too.txt", DeterministicData.CompressibleBytes(3_000, 32));
         _ = workspace.WriteSource("change.txt", DeterministicData.CompressibleBytes(10_000, 33));
@@ -47,7 +47,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateThatRemovesFilesAsksFirstAndChangesNothingUntilConfirmed()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 41));
         _ = workspace.WriteSource("b/c.txt", DeterministicData.CompressibleBytes(2_000, 42));
         _ = workspace.WriteSource("keep.txt", DeterministicData.CompressibleBytes(2_000, 43));
@@ -77,7 +77,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateFromAFolderSharingNoFileWithTheBackupAsksFirst()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("x.txt", DeterministicData.CompressibleBytes(1_000, 44));
         _ = workspace.WriteSource("y.txt", DeterministicData.CompressibleBytes(1_000, 45));
         _ = (await workspace.CreateAsync()).Completed();
@@ -95,7 +95,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateWithNothingChangedReadsNoFileAndKeepsEveryPack()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(3_000, 47));
         _ = workspace.WriteSource("nested/b.bin", DeterministicData.RandomBytes(3_000, 48));
         _ = workspace.WriteSource("empty.txt", []);
@@ -120,7 +120,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task ReadOnlyFlagSetOnAnUnchangedFileIsRecordedWithoutReadingTheFile()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var path = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(2_000, 74));
         _ = (await workspace.CreateAsync()).Completed();
         var modified = File.GetLastWriteTimeUtc(path);
@@ -142,12 +142,12 @@ public sealed class UpdateTests
     [Fact]
     internal async Task FileWhoseModificationTimeAloneChangedIsReadAgainButStoresNothingNew()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var touched = workspace.WriteSource("touched.txt", DeterministicData.CompressibleBytes(8_000, 49));
         _ = workspace.WriteSource("other.txt", DeterministicData.CompressibleBytes(8_000, 50));
         _ = (await workspace.CreateAsync()).Completed();
         var packs = DirectorySnapshot.Capture(workspace.ChunksPath);
-        DateTime newTime = new(2020, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+        var newTime = new DateTime(2020, 6, 7, 8, 9, 10, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(touched, newTime);
 
         var updated = (await workspace.UpdateAsync()).Completed();
@@ -164,7 +164,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateRewritesAPackMostlyHeldByRemovedFilesAndDeletesTheOldOne()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("removed.bin", DeterministicData.RandomBytes(64_000, 51));
         _ = workspace.WriteSource("kept.bin", DeterministicData.RandomBytes(64_000, 52));
         _ = (await workspace.CreateAsync()).Completed();
@@ -190,7 +190,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateLeavesAPackWhoseLiveChunkIsDamagedInPlaceForVerificationToReport()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("removed.bin", DeterministicData.RandomBytes(64_000, 53));
         _ = workspace.WriteSource("kept.bin", DeterministicData.RandomBytes(64_000, 54));
         _ = (await workspace.CreateAsync()).Completed();
@@ -214,7 +214,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task FileThatCannotBeReadKeepsItsPreviousVersionInTheBackup()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var previous = DeterministicData.CompressibleBytes(4_000, 55);
         _ = workspace.WriteSource("locked.txt", previous);
         _ = workspace.WriteSource("free.txt", DeterministicData.CompressibleBytes(4_000, 56));
@@ -242,7 +242,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task FilesInAFolderThatBecameUnreadableAreKeptRatherThanRemoved()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var inner = DeterministicData.CompressibleBytes(3_000, 59);
         _ = workspace.WriteSource("locked/inner.txt", inner);
         _ = workspace.CreateSourceDirectory("locked/empty-inner");
@@ -272,7 +272,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task FileThatVanishesAfterTheSourceWasScannedKeepsItsPreviousVersion()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var previous = DeterministicData.CompressibleBytes(2_000, 66);
         _ = workspace.WriteSource("stays.txt", DeterministicData.CompressibleBytes(2_000, 67));
         _ = workspace.WriteSource("vanishes.txt", previous);
@@ -299,7 +299,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateRecordsTheFoldersThatAreEmptyNowAndForgetsTheOnesThatGainedAFile()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("docs/a.txt", DeterministicData.CompressibleBytes(1_000, 69));
         _ = workspace.WriteSource("docs/b.txt", DeterministicData.CompressibleBytes(1_000, 70));
         _ = workspace.CreateSourceDirectory("photos");
@@ -323,7 +323,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task PackWhoseSizeCannotBeReadIsNotTrustedAndItsChunksAreStoredAgain()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(3_000, 72));
         _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(3_000, 73));
         _ = (await workspace.CreateAsync()).Completed();
@@ -350,7 +350,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateRebuildsChunksWhosePackWentMissingFromTheSource()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(5_000, 62));
         _ = workspace.WriteSource("b.bin", DeterministicData.RandomBytes(5_000, 63));
         _ = workspace.WriteSource("empty.txt", []);
@@ -375,7 +375,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task EntryKeptForAnUnreadableFileFollowsItsChunkWhenAnotherFileStoresItAgain()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var content = DeterministicData.CompressibleBytes(6_000, 64);
         _ = workspace.WriteSource("a.txt", content);
         _ = workspace.WriteSource("b.txt", content);
@@ -405,7 +405,7 @@ public sealed class UpdateTests
     [Fact]
     internal async Task UpdateOfAFolderWithoutABackupIsRefusedAndCreatesNothing()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 65));
 
         var previewed = await workspace.UpdateAsync();

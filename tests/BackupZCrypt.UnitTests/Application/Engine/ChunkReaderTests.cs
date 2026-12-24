@@ -44,7 +44,7 @@ public sealed class ChunkReaderTests : IDisposable
     /// </summary>
     public ChunkReaderTests()
     {
-        using MemoryStream pack = new();
+        using var pack = new MemoryStream();
 
         for (var index = 0; index < Plaintexts.Length; index++)
         {
@@ -227,7 +227,7 @@ public sealed class ChunkReaderTests : IDisposable
     internal async Task AFileIsWrittenChunkByChunkInOrderAndGivesBackItsRoom()
     {
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
         var progress = new RecordingProgress<BackupStatus>();
         var budget = new MemoryBudget(1 << 20, 8);
 
@@ -250,7 +250,7 @@ public sealed class ChunkReaderTests : IDisposable
     internal async Task AFileHoldingAllTheRoomWritesItsOwnChunksToMakeMore(long capacity, int items)
     {
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
         var budget = new MemoryBudget(capacity, items);
 
         await reader.ReadFileAsync(
@@ -269,7 +269,7 @@ public sealed class ChunkReaderTests : IDisposable
     internal async Task AFileWaitsForRoomAnotherFileHolds()
     {
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
         var budget = new MemoryBudget(1 << 20, 1);
         Assert.True(budget.TryAcquire(1));
 
@@ -293,7 +293,7 @@ public sealed class ChunkReaderTests : IDisposable
         tampered[this.refs[2].Offset + 5] ^= 0x01;
         this.fileSystem.WriteFile(PackPath, tampered);
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
         var budget = new MemoryBudget(1 << 20, 8);
 
         _ = await Assert.ThrowsAsync<CryptographicException>(
@@ -314,7 +314,7 @@ public sealed class ChunkReaderTests : IDisposable
     internal async Task ACancelledReadGivesBackAllRoom()
     {
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
         var budget = new MemoryBudget(1 << 20, 8);
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
@@ -331,7 +331,7 @@ public sealed class ChunkReaderTests : IDisposable
     internal async Task AnEntryWithAMalformedPathIsRefusedBeforeAnyChunkIsRead()
     {
         using var reader = this.Reader();
-        using MemoryStream destination = new();
+        using var destination = new MemoryStream();
 
         _ = await Assert.ThrowsAsync<InvalidDataException>(
             () => reader.ReadFileAsync(

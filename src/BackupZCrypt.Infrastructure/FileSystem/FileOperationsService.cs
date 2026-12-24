@@ -42,7 +42,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
         return await Task.Run(
             () =>
             {
-                FileSystemEnumerable<string> enumerable = new(
+                var enumerable = new FileSystemEnumerable<string>(
                     directoryPath,
                     static (ref entry) => entry.ToFullPath(),
                     new EnumerationOptions
@@ -210,7 +210,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// <returns>A writable stream over the file.</returns>
     private static FileStream CreateNewWriteStream(string filePath, int? unixMode)
     {
-        FileStreamOptions options = new()
+        var options = new FileStreamOptions()
         {
             Access = FileAccess.Write,
             Mode = FileMode.CreateNew,
@@ -398,7 +398,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
 
-        await using FileStream stream = new(
+        await using var stream = new FileStream(
             filePath,
             new FileStreamOptions
             {

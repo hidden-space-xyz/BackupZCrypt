@@ -15,7 +15,7 @@ public sealed class FileMetadataServiceTests
     [Fact]
     internal void MetadataOfAFileReportsItsSizeTimeAndReadOnlyFlag()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "123456789");
         File.SetLastWriteTimeUtc(path, Modified);
         File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
@@ -35,7 +35,7 @@ public sealed class FileMetadataServiceTests
     [Fact]
     internal void AppliedTimeAndReadOnlyFlagAreReadBackAndANullLeavesThemAsTheyAre()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
 
         this.service.ApplyFileMetadata(path, Modified, isReadOnly: true, isHidden: null, unixMode: null);
@@ -55,7 +55,7 @@ public sealed class FileMetadataServiceTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows records the hidden and read-only flags as attributes.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
 
         this.service.ApplyFileMetadata(path, null, isReadOnly: true, isHidden: true, unixMode: null);
@@ -76,7 +76,7 @@ public sealed class FileMetadataServiceTests
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no Unix permission bits.");
 
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
         const int mode = 0b110_100_000;
 
@@ -88,7 +88,7 @@ public sealed class FileMetadataServiceTests
     [Fact]
     internal void MetadataOfAMissingFileIsReportedAsNotFound()
     {
-        using TemporaryDirectory directory = new();
+        using var directory = new TemporaryDirectory();
 
         _ = Assert.Throws<FileNotFoundException>(() => this.service.GetFileMetadata(directory.Combine("missing.txt")));
     }

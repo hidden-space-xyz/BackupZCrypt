@@ -16,7 +16,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task IntactArchiveVerifiesEveryFileAndIsLeftUnchanged()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var before = workspace.BackupSnapshot();
 
@@ -35,7 +35,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task DamagedChunkIsReportedForEveryFileSharingItAndItsPackIsSetAside()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var pack = Assert.Single(workspace.PackFiles());
         await DamageSharedChunkAsync(workspace, pack);
@@ -61,7 +61,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task RestoreReadsTheIntactChunksOfASetAsidePackAndReportsOnlyTheDamagedFiles()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         await DamageSharedChunkAsync(workspace, Assert.Single(workspace.PackFiles()));
         _ = (await workspace.VerifyAsync()).Completed();
@@ -92,7 +92,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task UpdateRegeneratesTheChunksOfASetAsidePackAndPrunesIt()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         await DamageSharedChunkAsync(workspace, Assert.Single(workspace.PackFiles()));
         _ = (await workspace.VerifyAsync()).Completed();
@@ -118,7 +118,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task ChunkCutOffByATruncatedPackIsReportedAndThePackIsSetAside()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var pack = Assert.Single(workspace.PackFiles());
         var manifest = await workspace.ReadManifestAsync();
@@ -141,7 +141,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task VerifyingAgainReportsTheSameDamageFromTheSetAsidePackWithoutSettingAnythingAsideTwice()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var pack = Assert.Single(workspace.PackFiles());
         await DamageSharedChunkAsync(workspace, pack);
@@ -161,7 +161,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task MissingPackIsReportedForEveryFileThatNeedsItAndNothingIsSetAside()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         File.Delete(Assert.Single(workspace.PackFiles()));
 
@@ -191,7 +191,7 @@ public sealed class VerifyTests
         string updateError
     )
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
 
         switch (tamper)
@@ -228,7 +228,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task WrongPasswordIsRefusedByEveryOperationWithoutAnythingBeingWritten()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var before = workspace.BackupSnapshot();
 
@@ -250,7 +250,7 @@ public sealed class VerifyTests
     [Fact]
     internal async Task ForeignFilesAreIgnoredByVerifyAndUpdatePrunesOnlyLeftoversOfThisProgram()
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         await CreateArchiveAsync(workspace);
         var userNote = Path.Join(workspace.BackupPath, "notes.txt");
         var userFileInChunks = Path.Join(workspace.ChunksPath, "readme.txt");
@@ -283,7 +283,7 @@ public sealed class VerifyTests
     [InlineData("no-password", "PasswordRequired")]
     internal async Task VerifyRefusesARequestThatCannotNameAnArchive(string problem, string expected)
     {
-        using BackupWorkspace workspace = new();
+        using var workspace = new BackupWorkspace();
         var file = workspace.WriteSourceText("file.bzc", "not a folder");
 
         var request = problem switch

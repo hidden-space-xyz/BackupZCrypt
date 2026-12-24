@@ -40,7 +40,7 @@ internal static class RawFiles
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only NTFS keeps a modification time that is no date.");
 
-        using (SafeFileHandle handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite))
+        using (var handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite))
         {
             const long corrupt = 0x7FFF_FFFF_FFFF_FFF0;
             Assert.SkipUnless(SetFileTime(handle, 0, 0, corrupt), "The file system refused the modification time.");
