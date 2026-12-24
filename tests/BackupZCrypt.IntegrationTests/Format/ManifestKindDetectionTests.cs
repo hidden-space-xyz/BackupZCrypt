@@ -63,6 +63,36 @@ public sealed class ManifestKindDetectionTests
     }
 
     [Fact]
+    internal async Task ManifestHeldByAnotherProgramIsReportedAsInUseAndNotAsDamaged()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSourceText("a.txt", "content");
+        _ = (await workspace.CreateAsync()).Completed();
+
+        await using (new FileStream(workspace.ManifestPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(ManifestKind.Unreadable, await workspace.Operations.DetectManifestKindAsync(workspace.BackupPath, BackupWorkspace.Token));
+            Assert.Equal(["ManifestUnreadableFormat(ReasonFileInUse)"], (await workspace.RestoreAsync()).FailureMessages());
+            Assert.Equal(["ManifestUnreadableFormat(ReasonFileInUse)"], (await workspace.VerifyAsync()).FailureMessages());
+        }
+
+        Assert.Equal(ManifestKind.Encrypted, await workspace.Operations.DetectManifestKindAsync(workspace.BackupPath, BackupWorkspace.Token));
+        Assert.True((await workspace.VerifyAsync()).Completed().IsSuccess);
+    }
+
+    [Fact]
+    internal async Task ManifestAnotherProgramOnlyReadsCanBeOpened()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSourceText("a.txt", "content");
+        _ = (await workspace.CreateAsync()).Completed();
+
+        await using FileStream reader = new(workspace.ManifestPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        Assert.True((await workspace.VerifyAsync()).Completed().IsSuccess);
+    }
+
+    [Fact]
     internal async Task FolderWithoutAManifestIsMissing()
     {
         using BackupWorkspace workspace = new();

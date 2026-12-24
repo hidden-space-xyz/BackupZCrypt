@@ -65,7 +65,7 @@ public sealed class OperationStatusViewTests(HeadlessSession session)
 
             await UiWait.UntilAsync(() => Overlays(host) is [var fresh] && fresh != first, "a fresh overlay replaces the closing one");
             Assert.True(first.Completion.IsCompleted);
-            Assert.True(Overlays(host)[0].FindControl<StackPanel>("RunningPanel")?.IsVisible);
+            Assert.True(Overlays(host)[0].FindControl<Panel>("RunningPanel")?.IsVisible);
 
             second.Complete(ScriptedOperation.Succeeded());
             await UiWait.CompletionAsync(running, "the second outcome is shown");
@@ -93,8 +93,8 @@ public sealed class OperationStatusViewTests(HeadlessSession session)
 
             Assert.Same(overlay, Assert.Single(Overlays(host)));
             Assert.DoesNotContain("closing", overlay.Classes);
-            Assert.True(overlay.FindControl<StackPanel>("RunningPanel")?.IsVisible);
-            Assert.False(overlay.FindControl<StackPanel>("ResultPanel")?.IsVisible);
+            Assert.True(overlay.FindControl<Panel>("RunningPanel")?.IsVisible);
+            Assert.False(overlay.FindControl<Panel>("ResultPanel")?.IsVisible);
 
             second.Complete(ScriptedOperation.Succeeded());
             await UiWait.CompletionAsync(running, "the second outcome is shown");

@@ -1,11 +1,15 @@
+using BackupZCrypt.Application.Common;
+using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.Data;
+using BackupZCrypt.TestUtilities.FileSystem;
 
 namespace BackupZCrypt.IntegrationTests.EndToEnd;
 
 /// <summary>
 /// Backs up sources the real file system makes awkward: links, folders the user cannot read, names
-/// that are not valid Unicode, and names that differ only in their Unicode normalization.
+/// that are not valid Unicode, that differ only in their Unicode normalization, or that the system
+/// alters when it opens them, and modification times that are no date.
 /// </summary>
 public sealed class SourceEdgeCaseTests
 {
@@ -142,6 +146,85 @@ public sealed class SourceEdgeCaseTests
             () => Assert.Equal(2, created.TotalFiles),
             () => Assert.Equal(1, created.ProcessedFiles),
             () => Assert.Equal(["good.txt"], manifest.Files.Select(static file => file.OriginalPath))
+        );
+    }
+
+    [Fact]
+    internal async Task NamesWindowsAltersAreReportedOneByOneAndNeverBackedUpWithTheContentOfAnother()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows drops the spaces and dots a path ends with.");
+
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSourceText("dot", "the file without the dot");
+        _ = workspace.WriteSourceText(Path.Join("folder", "kept.txt"), "the folder without the space");
+        RawFiles.Write(workspace.SourceFile("dot."), "the file with the dot");
+        RawFiles.Write(workspace.SourceFile("only."), "a file no other name resembles");
+        RawFiles.Write(workspace.SourceFile(Path.Join("folder ", "inside.txt")), "the folder with the space");
+
+        try
+        {
+            string[] pending = (await workspace.CreateAsync()).PendingWarnings();
+            BackupResult created = (await workspace.CreateAsync(workspace.CreateRequest(proceed: true))).Completed();
+            ChunkManifestData manifest = await workspace.ReadManifestAsync();
+
+            Assert.Multiple(
+                () => Assert.Equal(
+                    ["SourceInaccessibleFoldersFormat(1, [folder ])", "SourceUnsupportedNamesFormat(2, [dot.|only.])"],
+                    pending
+                ),
+                () => Assert.Equal(
+                    [
+                        "InaccessibleFolderFormat(folder , ReasonNameNotSupported)",
+                        "FileBackupErrorFormat(dot., ReasonNameNotSupported)",
+                        "FileBackupErrorFormat(only., ReasonNameNotSupported)",
+                    ],
+                    Messages.Describe(created.Errors)
+                ),
+                () => Assert.Equal(2, created.ProcessedFiles),
+                () => Assert.Equal(["dot", "folder/kept.txt"], manifest.Files.Select(static file => file.OriginalPath))
+            );
+        }
+        finally
+        {
+            RawFiles.DeleteTree(workspace.SourcePath);
+        }
+    }
+
+    [Fact]
+    internal async Task NamesEndingInASpaceOrADotAreBackedUpAndRestoredWhereTheSystemKeepsThem()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows drops the spaces and dots a path ends with.");
+
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSourceText("dot", "the file without the dot");
+        _ = workspace.WriteSourceText("dot.", "the file with the dot");
+        _ = workspace.WriteSourceText(Path.Join("folder ", "inside.txt "), "the folder with the space");
+
+        BackupResult created = (await workspace.CreateAsync()).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        Assert.True(created.IsSuccess);
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
+    }
+
+    [Fact]
+    internal async Task FileWithACorruptModificationTimeIsBackedUpAndLaterCarriedOverLikeAnyOther()
+    {
+        using BackupWorkspace workspace = new();
+        _ = workspace.WriteSourceText("good.txt", "good");
+        RawFiles.CorruptModificationTimeOrSkip(workspace.WriteSourceText("corrupt.txt", "corrupt date"));
+
+        BackupResult created = (await workspace.CreateAsync()).Completed();
+        BackupResult updated = (await workspace.UpdateAsync()).Completed();
+        _ = (await workspace.RestoreAsync()).Completed();
+
+        string restored = Path.Join(workspace.RestorePath, "corrupt.txt");
+        Assert.Multiple(
+            () => Assert.True(created.IsSuccess),
+            () => Assert.Equal(2, created.ProcessedFiles),
+            () => Assert.Equal(new UpdateSummary(2, 0), updated.Update),
+            () => Assert.Equal("corrupt date", File.ReadAllText(restored)),
+            () => Assert.Equal(DateTime.UnixEpoch, File.GetLastWriteTimeUtc(restored))
         );
     }
 

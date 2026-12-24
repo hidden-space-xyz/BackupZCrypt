@@ -380,6 +380,12 @@ internal static class Strings
     public static string DetectUnsupported => Get();
 
     /// <summary>
+    /// Gets the message shown when the backup's manifest exists but cannot be read, usually because another
+    /// program is using it.
+    /// </summary>
+    public static string DetectUnreadable => Get();
+
+    /// <summary>
     /// Gets the hint shown while the password is shorter than the minimum length.
     /// </summary>
     public static string PasswordHintTooShort => Get();
@@ -403,6 +409,56 @@ internal static class Strings
     /// Gets the hint shown when the password could not be copied to the clipboard.
     /// </summary>
     public static string CopyPasswordFailed => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a text box that cuts the selected text.
+    /// </summary>
+    public static string TextMenuCut => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a text box that copies the selected text.
+    /// </summary>
+    public static string TextMenuCopy => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a text box that pastes the text of the clipboard.
+    /// </summary>
+    public static string TextMenuPaste => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view to where the user clicked.
+    /// </summary>
+    public static string ScrollMenuHere => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view to the start.
+    /// </summary>
+    public static string ScrollMenuTop => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view to the end.
+    /// </summary>
+    public static string ScrollMenuBottom => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view up by a page.
+    /// </summary>
+    public static string ScrollMenuPageUp => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view down by a page.
+    /// </summary>
+    public static string ScrollMenuPageDown => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view up by a line.
+    /// </summary>
+    public static string ScrollMenuUp => Get();
+
+    /// <summary>
+    /// Gets the entry of the menu of a scroll bar that moves the view down by a line.
+    /// </summary>
+    public static string ScrollMenuDown => Get();
 
     /// <summary>
     /// Gets the heading of the help section about deduplication.

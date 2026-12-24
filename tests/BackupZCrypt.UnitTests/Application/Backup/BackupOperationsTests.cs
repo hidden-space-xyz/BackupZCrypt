@@ -210,11 +210,34 @@ public sealed class BackupOperationsTests
     {
         var fixture = new Fixture();
         _ = fixture.FileSystem.AddDirectory(Destination);
-        _ = fixture.Locks.AcquireExclusiveLock(Arg.Any<string>()).Throws(new IOException("locked"));
+        _ = fixture.Locks.AcquireExclusiveLock(Arg.Any<string>()).Throws(new IOException("locked", unchecked((int)0x80070020)));
 
         var result = await fixture.RunAsync(operation);
 
         MessageAssert.Codes([MessageCode.BackupInUse], result.Errors);
+        Assert.False(fixture.EngineRan);
+    }
+
+    [Theory]
+    [InlineData("create")]
+    [InlineData("update")]
+    internal async Task ALockFileThatCannotBeWrittenIsReportedWithItsReasonInsteadOfAsABackupInUse(string operation)
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddDirectory(Destination);
+        _ = fixture.Locks.AcquireExclusiveLock(Arg.Any<string>()).Throws(new IOException("full", unchecked((int)0x80070070)));
+
+        Result<BackupOutcome> result = await fixture.RunAsync(operation);
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DestinationInvalidFormat,
+                    MessageAssert.Message(MessageCode.ReasonDiskFull)
+                ),
+            ],
+            result.Errors
+        );
         Assert.False(fixture.EngineRan);
     }
 

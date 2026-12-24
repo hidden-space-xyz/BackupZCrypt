@@ -234,8 +234,15 @@ internal sealed class BackupWriter(
     /// is carried over without being read. Every other file is chunked again; chunks the backup
     /// already holds deduplicate against it, so an unchanged file whose time merely moved writes
     /// nothing. A file that fails to read keeps its previous entry, and so does every recorded file
-    /// below a folder that could not be read, so a transient access problem never removes data from
-    /// the backup.
+    /// below a folder that could not be read or whose name keeps it from being read, so a transient access
+    /// problem never removes data from the backup. A file the source no longer holds keeps its entry too
+    /// while a new file of the same size and modification time fails to read, because that is what a
+    /// renamed file looks like.
+    /// </para>
+    /// <para>
+    /// A source folder that disappears while it is read, such as one on a disk that is unplugged, fails
+    /// the run and leaves the backup as it was: what is missing from a folder that is gone says nothing
+    /// about what the user deleted.
     /// </para>
     /// <para>
     /// Packs the manifest being updated does not reference, such as those of a run that crashed, are
@@ -321,7 +328,7 @@ internal sealed class BackupWriter(
     {
         var snapshot = await this.ScanSourceAsync(sourcePath, scope, cancellationToken).ConfigureAwait(false);
 
-        if (snapshot is null)
+        if (snapshot is null || (snapshot.InaccessibleDirectories.Count > 0 && !this.HoldsAnyEntry(sourcePath)))
         {
             return Result<BackupResult>.Failure(MessageCode.SourcePathNotExist);
         }
@@ -383,7 +390,7 @@ internal sealed class BackupWriter(
 
             var run = await this.ChunkFilesAsync(
                     plan.WorkItems,
-                    null,
+                    sourcePath,
                     target,
                     context,
                     tracker,
@@ -398,9 +405,12 @@ internal sealed class BackupWriter(
 
             await context.Packs.CompleteAsync(cancellationToken).ConfigureAwait(false);
 
+            List<ChunkManifestFileEntry> unreadRenames = FindUnreadRenames(plan.Removed, run.FailedItems);
+
             IReadOnlyList<ChunkManifestFileEntry> entries =
             [
                 .. plan.CarriedOver
+                    .Concat(unreadRenames)
                     .Concat(run.Entries)
                     .Concat(
                         run.FailedItems
@@ -473,7 +483,7 @@ internal sealed class BackupWriter(
                     plan.WorkItems.Count + snapshot.Collisions.Count + snapshot.UnsupportedNames.Count,
                     errors,
                     snapshot.LinksWarning is { } linksWarning ? [linksWarning] : null,
-                    new UpdateSummary(plan.CarriedOver.Count, plan.RemovedCount)
+                    new UpdateSummary(plan.CarriedOver.Count, plan.Removed.Count - unreadRenames.Count)
                 )
             );
         }
@@ -532,7 +542,7 @@ internal sealed class BackupWriter(
 
     /// <summary>
     /// Splits the source into the manifest entries an update carries over unchanged and the files it
-    /// has to chunk again, and counts the recorded files it removes.
+    /// has to chunk again, and gathers the recorded files the source no longer holds.
     /// </summary>
     /// <remarks>
     /// The metadata of up to <see cref="EngineLimits.MaximumConcurrentFiles"/> files is read at once,
@@ -603,7 +613,7 @@ internal sealed class BackupWriter(
             workItems.Add(new ChunkWorkItem(file, existing, metadata?.Size ?? existing?.TotalSize ?? 0, metadata));
         }
 
-        var removedCount = 0;
+        List<ChunkManifestFileEntry> removed = [];
         foreach (var (path, entry) in existingFileIndex)
         {
             if (seen.Contains(path))
@@ -611,16 +621,47 @@ internal sealed class BackupWriter(
                 continue;
             }
 
-            if (snapshot.IsInsideInaccessibleDirectory(path))
+            if (snapshot.MayStillExist(path))
             {
                 carriedOver.Add(entry);
                 continue;
             }
 
-            removedCount++;
+            removed.Add(entry);
         }
 
-        return new UpdatePlan(carriedOver, workItems, removedCount);
+        return new UpdatePlan(carriedOver, workItems, removed);
+    }
+
+    /// <summary>
+    /// Finds the recorded files an update keeps although the source no longer holds them, because a new
+    /// file that could not be read has the same size and modification time.
+    /// </summary>
+    /// <remarks>
+    /// Renaming a file or a folder above it changes neither, so the new file is most likely the recorded
+    /// one under another name, and removing the entry would leave the backup without either of them.
+    /// </remarks>
+    /// <param name="removed">The recorded files the source no longer holds.</param>
+    /// <param name="failedItems">The files that could not be backed up.</param>
+    /// <returns>The entries to keep.</returns>
+    private static List<ChunkManifestFileEntry> FindUnreadRenames(
+        List<ChunkManifestFileEntry> removed,
+        List<ChunkWorkItem> failedItems
+    )
+    {
+        HashSet<(long Size, DateTime LastWriteTimeUtc)> unread =
+        [
+            .. failedItems
+                .Where(static item => item.PreviousEntry is null)
+                .Select(static item =>
+                    (
+                        item.Metadata?.Size ?? item.File.Length,
+                        (item.Metadata?.LastWriteTimeUtc ?? item.File.LastWriteTimeUtc).ToUniversalTime()
+                    )
+                ),
+        ];
+
+        return [.. removed.Where(entry => unread.Contains((entry.TotalSize, entry.LastWriteTimeUtc.ToUniversalTime())))];
     }
 
     /// <summary>
@@ -715,16 +756,12 @@ internal sealed class BackupWriter(
     /// so the caller can abandon the run without touching the manifest.
     /// </para>
     /// <para>
-    /// A create passes its source folder, so a failed read is also fatal when the folder is no longer
-    /// there: the files left would fail one by one, and the previous backup would be replaced with
-    /// those read before. An update passes none, because its failed files keep their previous entry.
+    /// A failed read is also fatal when the source folder is no longer there: the files left would fail
+    /// one by one, and the previous backup would be replaced with those read before.
     /// </para>
     /// </remarks>
     /// <param name="workItems">The files to capture.</param>
-    /// <param name="requiredSourcePath">
-    /// The source folder whose disappearance stops the run, or <see langword="null"/> to report every
-    /// failed read as confined to its file.
-    /// </param>
+    /// <param name="sourcePath">The source folder, whose disappearance stops the run.</param>
     /// <param name="target">The chunks directory, cipher, and deduplication cache of the run.</param>
     /// <param name="context">The run's chunk budget and pack writer.</param>
     /// <param name="tracker">The progress tracker of the run.</param>
@@ -732,7 +769,7 @@ internal sealed class BackupWriter(
     /// <returns>The entries produced, the files that failed, and the first fatal error if one occurred.</returns>
     private async Task<ChunkRunOutcome> ChunkFilesAsync(
         IReadOnlyList<ChunkWorkItem> workItems,
-        string? requiredSourcePath,
+        string sourcePath,
         ChunkTarget target,
         ChunkWriteContext context,
         ProgressTracker tracker,
@@ -789,10 +826,9 @@ internal sealed class BackupWriter(
                             var reason = FailureReason.From(ex);
 
                             if (
-                                requiredSourcePath is not null
-                                && ex is IOException
+                                ex is IOException
                                 && reason.Code is not MessageCode.ReasonFileInUse
-                                && !this.HoldsAnyEntry(requiredSourcePath)
+                                && !this.HoldsAnyEntry(sourcePath)
                             )
                             {
                                 _ = Interlocked.CompareExchange(
@@ -895,11 +931,11 @@ internal sealed class BackupWriter(
     /// </summary>
     /// <param name="CarriedOver">The entries kept without reading their files.</param>
     /// <param name="WorkItems">The files to chunk again.</param>
-    /// <param name="RemovedCount">The number of recorded files the update removes.</param>
+    /// <param name="Removed">The recorded files the source no longer holds.</param>
     private sealed record class UpdatePlan(
         List<ChunkManifestFileEntry> CarriedOver,
         List<ChunkWorkItem> WorkItems,
-        int RemovedCount
+        List<ChunkManifestFileEntry> Removed
     );
 
     /// <summary>

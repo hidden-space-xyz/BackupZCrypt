@@ -92,7 +92,7 @@ internal sealed class BackupPreviewer(
             {
                 matchedFiles++;
             }
-            else if (!snapshot.IsInsideInaccessibleDirectory(entry.OriginalPath))
+            else if (!snapshot.MayStillExist(entry.OriginalPath))
             {
                 removedPaths.Add(entry.OriginalPath);
             }

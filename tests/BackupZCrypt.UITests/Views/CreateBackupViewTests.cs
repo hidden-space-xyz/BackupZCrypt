@@ -267,7 +267,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
             await UiWait.CompletionAsync(page.ViewModel.StartCommand.ExecutionTask!, "the backup finishes");
 
             var overlay = await page.WaitForOverlayAsync();
-            Assert.True(overlay.FindControl<StackPanel>("ResultPanel")?.IsVisible);
+            Assert.True(overlay.FindControl<Panel>("ResultPanel")?.IsVisible);
             Assert.Equal(Strings.ResultSuccessTitle, overlay.ByAutomationId<TextBlock>("OperationResultTitle").Text);
             Assert.True(File.Exists(Path.Join(destination, "manifest.bzc")));
             Assert.All(
@@ -306,7 +306,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
 
             page.Services.Operations.Open();
             await UiWait.CompletionAsync(page.ViewModel.StartCommand.ExecutionTask!, "the backup finishes");
-            await UiWait.UntilAsync(() => overlay.FindControl<StackPanel>("ResultPanel")?.IsVisible == true, "the result is shown");
+            await UiWait.UntilAsync(() => overlay.FindControl<Panel>("ResultPanel")?.IsVisible == true, "the result is shown");
             Assert.True(File.Exists(Path.Join(destination, "manifest.bzc")));
         });
     }
@@ -333,7 +333,7 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
             Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
 
             overlay.ByAutomationId<Button>("OperationContinueButton").MouseClick();
-            await UiWait.UntilAsync(() => overlay.FindControl<StackPanel>("ResultPanel")?.IsVisible == true, "the result is shown");
+            await UiWait.UntilAsync(() => overlay.FindControl<Panel>("ResultPanel")?.IsVisible == true, "the result is shown");
 
             Assert.Equal(Strings.ResultSuccessTitle, overlay.ByAutomationId<TextBlock>("OperationResultTitle").Text);
             Assert.True(File.Exists(Path.Join(destination, "manifest.bzc")));

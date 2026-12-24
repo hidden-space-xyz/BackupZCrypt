@@ -164,31 +164,56 @@ internal static class SourceScanner
     }
 
     /// <summary>
-    /// Converts a path under the source into its canonical manifest form and checks its structure.
+    /// Converts a path under the source into its canonical manifest form and checks its structure and that the
+    /// path reaches the entry.
     /// </summary>
     /// <param name="sourcePath">The source folder.</param>
     /// <param name="fullPath">The entry below the source folder.</param>
     /// <param name="manifestPath">The canonical manifest path when the name can be recorded.</param>
-    /// <returns><see langword="true"/> when the entry can be recorded in a manifest.</returns>
+    /// <returns><see langword="true"/> when the entry can be read and recorded in a manifest.</returns>
     private static bool TryGetManifestPath(
         string sourcePath,
         string fullPath,
         out string manifestPath
     )
     {
+        manifestPath = string.Empty;
+
+        if (!HostFileName.IsReachable(Path.GetFileName(fullPath)))
+        {
+            return false;
+        }
+
         try
         {
-            manifestPath = ManifestPathPolicy.ToManifestPath(
-                Path.GetRelativePath(sourcePath, fullPath)
-            );
-            ManifestPathPolicy.ValidateRelative(manifestPath);
+            string candidate = ManifestPathPolicy.ToManifestPath(MakeRelative(sourcePath, fullPath));
+            ManifestPathPolicy.ValidateRelative(candidate);
+            manifestPath = candidate;
             return true;
         }
         catch (InvalidDataException)
         {
-            manifestPath = string.Empty;
             return false;
         }
+    }
+
+    /// <summary>
+    /// Expresses an entry relative to the source, keeping its name exactly as listed.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Path.GetRelativePath(string, string)"/> resolves both paths first, which drops the spaces and
+    /// dots a name ends with on Windows, so it only serves for an entry that is not below the source.
+    /// </remarks>
+    /// <param name="sourcePath">The source folder.</param>
+    /// <param name="fullPath">The entry.</param>
+    /// <returns>The relative path.</returns>
+    private static string MakeRelative(string sourcePath, string fullPath)
+    {
+        string prefix = Path.EndsInDirectorySeparator(sourcePath) ? sourcePath : sourcePath + Path.DirectorySeparatorChar;
+
+        return fullPath.Length > prefix.Length && fullPath.StartsWith(prefix, StringComparison.Ordinal)
+            ? fullPath[prefix.Length..]
+            : Path.GetRelativePath(sourcePath, fullPath);
     }
 
     /// <summary>
@@ -230,7 +255,7 @@ internal static class SourceScanner
     {
         try
         {
-            return Path.GetRelativePath(sourcePath, fullPath);
+            return MakeRelative(sourcePath, fullPath);
         }
         catch (Exception exception) when (exception is ArgumentException or IOException)
         {
@@ -270,7 +295,7 @@ internal sealed record class NameCollision(string SkippedPath, string KeptPath);
 /// <param name="InaccessibleDirectories">The relative paths of the folders that could not be read.</param>
 /// <param name="SkippedLinks">The relative paths of the links that were not followed.</param>
 /// <param name="Collisions">The files left out because of a name collision.</param>
-/// <param name="UnsupportedNames">The relative paths of the files whose names cannot be recorded.</param>
+/// <param name="UnsupportedNames">The relative paths of the files whose names cannot be opened or recorded.</param>
 /// <param name="UnsupportedDirectories">The relative paths of the empty folders whose names cannot be recorded.</param>
 /// <param name="IncompleteDirectories">
 /// The canonical paths of the folders the walk left something out of, which have to be recreated even
@@ -313,6 +338,20 @@ internal sealed record class SourceSnapshot(
         );
 
     /// <summary>
+    /// Determines whether a recorded file missing from <see cref="Files"/> may still be in the source: it lies
+    /// inside a folder the walk could not read, or the walk found it but its name keeps it from being read.
+    /// </summary>
+    /// <param name="manifestPath">The canonical manifest path to test.</param>
+    /// <returns><see langword="true"/> when nothing says that the file was deleted.</returns>
+    public bool MayStillExist(string manifestPath)
+    {
+        ArgumentNullException.ThrowIfNull(manifestPath);
+
+        return this.IsInsideInaccessibleDirectory(manifestPath)
+            || this.UnsupportedNames.Any(name => IsRecordedAs(manifestPath, name));
+    }
+
+    /// <summary>
     /// Determines whether a manifest path lies inside a folder the walk could not read, which means
     /// its absence from the source says nothing about whether it still exists.
     /// </summary>
@@ -327,6 +366,24 @@ internal sealed record class SourceSnapshot(
         ArgumentNullException.ThrowIfNull(manifestPath);
 
         return this.InaccessibleDirectories.Any(directory => IsBelow(manifestPath, directory));
+    }
+
+    /// <summary>
+    /// Determines whether a manifest path is the one a file given relative to the source is recorded under.
+    /// </summary>
+    /// <param name="manifestPath">The canonical manifest path to test.</param>
+    /// <param name="file">The file, relative to the source, with host separators.</param>
+    /// <returns><see langword="true"/> when the path names the file.</returns>
+    private static bool IsRecordedAs(string manifestPath, string file)
+    {
+        try
+        {
+            return string.Equals(manifestPath, ManifestPathPolicy.ToManifestPath(file), StringComparison.Ordinal);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

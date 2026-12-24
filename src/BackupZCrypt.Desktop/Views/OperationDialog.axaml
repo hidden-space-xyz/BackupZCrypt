@@ -203,8 +203,8 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel x:Name="ResultPanel" Classes="reveal" Spacing="16" IsVisible="False">
-          <StackPanel Classes="dialogHeader">
+        <Grid x:Name="ResultPanel" Classes="reveal" RowDefinitions="Auto,*,Auto" RowSpacing="16" IsVisible="False">
+          <StackPanel Grid.Row="0" Classes="dialogHeader">
             <Panel>
               <PathIcon Width="20" Height="20"
                         Data="{x:Static assets:Icons.CheckCircle}"
@@ -220,77 +220,82 @@
                        Text="{Binding ResultTitle}" />
           </StackPanel>
 
-          <Border Classes="resultStats" IsVisible="{Binding HasResultDetails}">
-            <StackPanel Spacing="10">
-              <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Document}" />
-                <TextBlock Grid.Column="1" Text="{Binding ResultFiles}" />
-              </Grid>
-              <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasResultUpdateDetails}">
-                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ArrowSync}" />
-                <TextBlock Grid.Column="1" Text="{Binding ResultUpdateDetails}" />
-              </Grid>
-              <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Clock}" />
-                <TextBlock Grid.Column="1" Text="{Binding ResultDuration}" />
-              </Grid>
-              <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Database}" />
-                <TextBlock Grid.Column="1" Text="{Binding ResultSize}" />
-              </Grid>
+          <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="16">
+              <Border Classes="resultStats" IsVisible="{Binding HasResultDetails}">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Document}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ResultFiles}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasResultUpdateDetails}">
+                    <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.ArrowSync}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ResultUpdateDetails}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Clock}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ResultDuration}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Database}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ResultSize}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="notice danger" Padding="14,10" IsVisible="{Binding ShowErrors}">
+                <ScrollViewer Focusable="True" MaxHeight="200">
+                  <ItemsControl AutomationProperties.AutomationId="OperationErrors"
+                                ItemsSource="{Binding Errors}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                          <Ellipse Grid.Column="0"
+                                   Width="5" Height="5"
+                                   Margin="0,7,10,0"
+                                   VerticalAlignment="Top"
+                                   Fill="{StaticResource DangerBrush}" />
+                          <TextBlock Grid.Column="1"
+                                     Foreground="{StaticResource PrimaryTextBrush}"
+                                     Text="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+
+              <Border Classes="notice warning" Padding="14,10" IsVisible="{Binding ShowResultWarnings}">
+                <ScrollViewer Focusable="True" MaxHeight="160">
+                  <ItemsControl AutomationProperties.AutomationId="OperationResultWarnings"
+                                ItemsSource="{Binding ResultWarnings}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                          <Ellipse Grid.Column="0"
+                                   Width="5" Height="5"
+                                   Margin="0,7,10,0"
+                                   VerticalAlignment="Top"
+                                   Fill="{StaticResource WarningBrush}" />
+                          <TextBlock Grid.Column="1"
+                                     Foreground="{StaticResource PrimaryTextBrush}"
+                                     Text="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
             </StackPanel>
-          </Border>
+          </ScrollViewer>
 
-          <Border Classes="notice danger" Padding="14,10" IsVisible="{Binding ShowErrors}">
-            <ScrollViewer Focusable="True" MaxHeight="200">
-              <ItemsControl AutomationProperties.AutomationId="OperationErrors"
-                            ItemsSource="{Binding Errors}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <VirtualizingStackPanel />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <Grid ColumnDefinitions="Auto,*" Margin="0,3">
-                      <Ellipse Grid.Column="0"
-                               Width="5" Height="5"
-                               Margin="0,7,10,0"
-                               VerticalAlignment="Top"
-                               Fill="{StaticResource DangerBrush}" />
-                      <TextBlock Grid.Column="1"
-                                 Foreground="{StaticResource PrimaryTextBrush}"
-                                 Text="{Binding}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </Border>
-
-          <Border Classes="notice warning" Padding="14,10" IsVisible="{Binding ShowResultWarnings}">
-            <ScrollViewer MaxHeight="160">
-              <ItemsControl AutomationProperties.AutomationId="OperationResultWarnings"
-                            ItemsSource="{Binding ResultWarnings}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <Grid ColumnDefinitions="Auto,*" Margin="0,3">
-                      <Ellipse Grid.Column="0"
-                               Width="5" Height="5"
-                               Margin="0,7,10,0"
-                               VerticalAlignment="Top"
-                               Fill="{StaticResource WarningBrush}" />
-                      <TextBlock Grid.Column="1"
-                                 Foreground="{StaticResource PrimaryTextBrush}"
-                                 Text="{Binding}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </Border>
-
-          <Button Classes.primary="{Binding ResultIsSuccess}"
+          <Button Grid.Row="2"
+                  Classes.primary="{Binding ResultIsSuccess}"
                   Classes.secondary="{Binding !ResultIsSuccess}"
                   HorizontalAlignment="Right"
                   MinWidth="96"
@@ -298,7 +303,7 @@
                   Content="{x:Static res:Strings.CloseButton}"
                   AutomationProperties.AutomationId="OperationCloseButton"
                   Command="{Binding DismissResultCommand}" />
-        </StackPanel>
+        </Grid>
       </Panel>
     </Border>
   </Panel>

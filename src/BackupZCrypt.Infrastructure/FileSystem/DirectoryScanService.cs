@@ -17,7 +17,9 @@ internal sealed class DirectoryScanService : IDirectoryScanService
     /// <remarks>
     /// Only symbolic links and junctions are left out. Other reparse points — cloud placeholders,
     /// deduplicated or compacted files — hold the file's own data and are walked like any other entry.
-    /// A reparse point whose link target cannot be read is treated as a link and left out.
+    /// A reparse point whose link target cannot be read is treated as a link and left out. A folder whose
+    /// path does not reach it, as <see cref="HostFileName.IsReachable"/> tells, is recorded as one that cannot
+    /// be listed, because listing that path would list another folder or none.
     /// </remarks>
     /// <param name="directoryPath">The root directory to walk.</param>
     /// <param name="cancellationToken">A token to cancel the walk.</param>
@@ -81,7 +83,15 @@ internal sealed class DirectoryScanService : IDirectoryScanService
                 }
                 else if (entry.IsDirectory)
                 {
-                    pending.Push(entry.FullPath);
+                    if (HostFileName.IsReachable(Path.GetFileName(entry.FullPath)))
+                    {
+                        pending.Push(entry.FullPath);
+                    }
+                    else
+                    {
+                        inaccessibleDirectories.Add(new InaccessibleDirectory(entry.FullPath, new UnreachableNameException()));
+                    }
+
                     keptEntries++;
                 }
                 else
@@ -115,7 +125,7 @@ internal sealed class DirectoryScanService : IDirectoryScanService
 
                 return entry.IsDirectory || isLink
                     ? new ScannedEntry(fullPath, entry.IsDirectory, isLink, 0, default)
-                    : new ScannedEntry(fullPath, false, false, entry.Length, entry.LastWriteTimeUtc.UtcDateTime);
+                    : new ScannedEntry(fullPath, false, false, entry.Length, ModificationTime.Read(ref entry));
             },
             new EnumerationOptions
             {

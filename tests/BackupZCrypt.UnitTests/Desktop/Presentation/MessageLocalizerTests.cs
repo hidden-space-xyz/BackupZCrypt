@@ -44,6 +44,7 @@ public sealed class MessageLocalizerTests
         [MessageCode.RestoreTargetInsideBackupFormat] = [FilePath],
         [MessageCode.DamagedChunksSetAsideFormat] = [3],
         [MessageCode.ReasonIoErrorFormat] = ["The device is not ready."],
+        [MessageCode.ManifestUnreadableFormat] = [Reason],
     };
 
     /// <summary>

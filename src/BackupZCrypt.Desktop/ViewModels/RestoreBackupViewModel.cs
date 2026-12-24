@@ -73,7 +73,7 @@ internal sealed partial class RestoreBackupViewModel(
     [RelayCommand]
     private Task PickBackupFolderAsync()
     {
-        return PickFolderIntoAsync(path => SourcePath = path);
+        return PickBackupFolderIntoAsync(path => SourcePath = path);
     }
 
     /// <summary>

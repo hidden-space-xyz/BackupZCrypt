@@ -221,6 +221,66 @@ public sealed class SourceScannerTests
     }
 
     [Fact]
+    internal async Task NamesWindowsAltersAreReportedExactlyAsListedInsteadOfAsTheEntryTheyWouldReach()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows drops the spaces and dots a path ends with.");
+        IDirectoryScanService scan = Substitute.For<IDirectoryScanService>();
+        _ = scan.ScanDirectoryAsync(Source, Arg.Any<CancellationToken>()).Returns(
+            new DirectoryScan(
+                [
+                    new ScannedFile(Path.Join(Source, "dot"), 1, Time),
+                    new ScannedFile(Path.Join(Source, "dot."), 1, Time),
+                    new ScannedFile(Path.Join(Source, "inner", "space.txt "), 1, Time),
+                ],
+                [],
+                [new InaccessibleDirectory(Path.Join(Source, "folder "), new UnreachableNameException())],
+                []
+            )
+        );
+
+        SourceSnapshot? snapshot = await SourceScanner.ScanAsync(scan, Source, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(snapshot);
+        Assert.Equal(["dot"], snapshot.Files.Select(static file => file.RelativePath));
+        Assert.Equal(["dot.", Path.Join("inner", "space.txt ")], snapshot.UnsupportedNames);
+        Assert.Equal(["folder "], snapshot.InaccessibleDirectories);
+        Assert.Empty(snapshot.Collisions);
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.InaccessibleFolderFormat,
+                    "folder ",
+                    MessageAssert.Message(MessageCode.ReasonNameNotSupported)
+                ),
+                MessageAssert.Message(MessageCode.FileBackupErrorFormat, "dot.", MessageAssert.Message(MessageCode.ReasonNameNotSupported)),
+                MessageAssert.Message(
+                    MessageCode.FileBackupErrorFormat,
+                    Path.Join("inner", "space.txt "),
+                    MessageAssert.Message(MessageCode.ReasonNameNotSupported)
+                ),
+            ],
+            snapshot.Errors
+        );
+    }
+
+    [Theory]
+    [InlineData("dot.", true)]
+    [InlineData("inner/space.txt ", true)]
+    [InlineData("locked/file.txt", true)]
+    [InlineData("dot", false)]
+    [InlineData("deleted.txt", false)]
+    internal void AFileLeftOutBecauseOfItsNameMayStillExist(string manifestPath, bool expected)
+    {
+        SourceSnapshot snapshot = Snapshot(
+            inaccessible: ["locked"],
+            unsupported: ["bad\ud800.txt", "dot.", Path.Join("inner", "space.txt ")]
+        );
+
+        Assert.Equal(expected, snapshot.MayStillExist(manifestPath));
+        _ = Assert.Throws<ArgumentNullException>(() => snapshot.MayStillExist(null!));
+    }
+
+    [Fact]
     internal async Task AnEmptyFolderWhoseNameIsNotValidUnicodeIsReportedApartFromTheFiles()
     {
         var fileSystem = new InMemoryFileSystem();
@@ -342,8 +402,12 @@ public sealed class SourceScannerTests
         return snapshot;
     }
 
-    private static SourceSnapshot Snapshot(IReadOnlyList<SourceFile>? files = null, IReadOnlyList<string>? inaccessible = null)
+    private static SourceSnapshot Snapshot(
+        IReadOnlyList<SourceFile>? files = null,
+        IReadOnlyList<string>? inaccessible = null,
+        IReadOnlyList<string>? unsupported = null
+    )
     {
-        return new SourceSnapshot(files ?? [], [], inaccessible ?? [], [], [], [], [], [], []);
+        return new SourceSnapshot(files ?? [], [], inaccessible ?? [], [], [], unsupported ?? [], [], [], []);
     }
 }

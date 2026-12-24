@@ -1,11 +1,13 @@
 using System.Globalization;
 
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 
 using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Composition;
 using BackupZCrypt.Desktop.Platform;
+using BackupZCrypt.Desktop.Resources;
 using BackupZCrypt.Desktop.ViewModels;
 using BackupZCrypt.Desktop.Views;
 
@@ -15,7 +17,7 @@ namespace BackupZCrypt.Desktop;
 
 /// <summary>
 /// The Avalonia application root: loads XAML, builds the dependency-injection container, applies the
-/// language preference, and shows the main window.
+/// language preference, also to the texts of the theme, and shows the main window.
 /// </summary>
 internal sealed class App : Avalonia.Application
 {
@@ -45,6 +47,7 @@ internal sealed class App : Avalonia.Application
             desktop.Exit += (_, _) => services.Dispose();
 
             ApplyLanguagePreference(services);
+            LocalizeThemeTexts(Resources);
 
             desktop.MainWindow = new MainWindow
             {
@@ -83,6 +86,29 @@ internal sealed class App : Avalonia.Application
         return services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }
         );
+    }
+
+    /// <summary>
+    /// Replaces the texts the theme shows on its own, which it only has in English, with the ones of the
+    /// current UI language: the entries of the menus a right click opens in a text box and on a vertical
+    /// scroll bar.
+    /// </summary>
+    /// <param name="resources">The resources of the application, which take precedence over the theme's.</param>
+    internal static void LocalizeThemeTexts(IResourceDictionary resources)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+
+        resources["StringTextFlyoutCutText"] = Strings.TextMenuCut;
+        resources["StringTextFlyoutCopyText"] = Strings.TextMenuCopy;
+        resources["StringTextFlyoutPasteText"] = Strings.TextMenuPaste;
+
+        resources["StringScrollBarScrollHere"] = Strings.ScrollMenuHere;
+        resources["StringScrollBarTop"] = Strings.ScrollMenuTop;
+        resources["StringScrollBarBottom"] = Strings.ScrollMenuBottom;
+        resources["StringScrollBarPageUp"] = Strings.ScrollMenuPageUp;
+        resources["StringScrollBarPageDown"] = Strings.ScrollMenuPageDown;
+        resources["StringScrollBarScrollUp"] = Strings.ScrollMenuUp;
+        resources["StringScrollBarScrollDown"] = Strings.ScrollMenuDown;
     }
 
     /// <summary>

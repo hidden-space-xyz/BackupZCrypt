@@ -93,6 +93,20 @@ public sealed class MainWindowTests(HeadlessSession session)
     }
 
     [Fact]
+    internal async Task TheShownPageStaysSelectedWhenItIsClickedWithControl()
+    {
+        await session.RunAsync(() =>
+        {
+            using var shell = new Shell();
+
+            shell.OperationList.Descendants<ListBoxItem>()[0].MouseClick(modifiers: RawInputModifiers.Control);
+
+            Assert.Equal(0, shell.OperationList.SelectedIndex);
+            Assert.IsType<CreateBackupView>(Assert.Single(shell.ShownPages));
+        });
+    }
+
+    [Fact]
     internal async Task IncomingPageSettlesInPlaceAfterTheEntrance()
     {
         await session.RunAsync(async () =>
@@ -244,7 +258,7 @@ public sealed class MainWindowTests(HeadlessSession session)
             Assert.True(shell.Window.IsVisible);
 
             overlay.ByAutomationId<Button>("OperationCancelButton").MouseClick();
-            await UiWait.UntilAsync(() => overlay.FindControl<StackPanel>("ResultPanel")?.IsVisible == true, "the cancellation is shown");
+            await UiWait.UntilAsync(() => overlay.FindControl<Panel>("ResultPanel")?.IsVisible == true, "the cancellation is shown");
             Assert.Equal(Strings.ResultCancelled, overlay.ByAutomationId<TextBlock>("OperationResultTitle").Text);
             Assert.False(UserClose.IsRefused(shell.Window));
             Assert.Empty(Directory.EnumerateFileSystemEntries(files.Combine("archive")));

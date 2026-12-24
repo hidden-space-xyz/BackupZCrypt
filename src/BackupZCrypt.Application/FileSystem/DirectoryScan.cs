@@ -5,7 +5,10 @@ namespace BackupZCrypt.Application.FileSystem;
 /// that hold none, and every entry the walk had to leave out, so a caller can report them instead
 /// of silently backing up less than the user selected.
 /// </summary>
-/// <param name="Files">The regular files found, with their listed size and modification time, in no particular order.</param>
+/// <param name="Files">
+/// The regular files found, with their listed size and modification time, in no particular order. They include
+/// the ones whose path does not reach them, as <see cref="HostFileName.IsReachable"/> tells.
+/// </param>
 /// <param name="EmptyDirectories">
 /// The full paths of the folders below the root that contain no regular file and no subfolder, links
 /// aside, so recreating them restores every folder of the tree when none is inaccessible.

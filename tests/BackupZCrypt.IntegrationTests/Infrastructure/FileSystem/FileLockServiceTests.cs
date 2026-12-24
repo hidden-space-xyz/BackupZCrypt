@@ -1,3 +1,4 @@
+using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Infrastructure.FileSystem;
 using BackupZCrypt.IntegrationTests.Support;
 using BackupZCrypt.TestUtilities.FileSystem;
@@ -41,7 +42,8 @@ public sealed class FileLockServiceTests
 
         using (this.service.AcquireExclusiveLock(path))
         {
-            _ = Assert.ThrowsAny<IOException>(() => this.service.AcquireExclusiveLock(path));
+            IOException refusal = Assert.ThrowsAny<IOException>(() => this.service.AcquireExclusiveLock(path));
+            Assert.True(FileSharing.IsViolation(refusal));
         }
 
         using var second = this.service.AcquireExclusiveLock(path);
@@ -71,6 +73,18 @@ public sealed class FileLockServiceTests
 
         Assert.False(this.service.IsLockHeld(directory.Combine("backup.lock")));
         Assert.False(this.service.IsLockHeld(directory.Combine("missing", "backup.lock")));
+    }
+
+    [Fact]
+    internal void LockFileThatCannotBeCreatedIsNotReportedAsHeldByAnotherProcess()
+    {
+        using TemporaryDirectory directory = new();
+
+        IOException failure = Assert.ThrowsAny<IOException>(
+            () => this.service.AcquireExclusiveLock(directory.Combine("missing", "backup.lock"))
+        );
+
+        Assert.False(FileSharing.IsViolation(failure));
     }
 
     [Fact]

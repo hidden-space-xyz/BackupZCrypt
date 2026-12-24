@@ -17,7 +17,7 @@ public enum ManifestKind
     Encrypted = 1,
 
     /// <summary>
-    /// A manifest exists but is empty, truncated, or cannot be read.
+    /// A manifest exists but is empty or truncated.
     /// </summary>
     Damaged = 2,
 
@@ -35,4 +35,10 @@ public enum ManifestKind
     /// The path names a file rather than the backup folder.
     /// </summary>
     NotADirectory = 5,
+
+    /// <summary>
+    /// A manifest exists but could not be read, usually because another program holds it or access to it is
+    /// denied, which says nothing about its content.
+    /// </summary>
+    Unreadable = 6,
 }

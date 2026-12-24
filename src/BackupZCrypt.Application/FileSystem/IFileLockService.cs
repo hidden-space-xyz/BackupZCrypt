@@ -11,7 +11,10 @@ public interface IFileLockService
     /// </summary>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns>A handle that releases the lock when disposed.</returns>
-    /// <exception cref="IOException">Another process holds the lock.</exception>
+    /// <exception cref="IOException">
+    /// Another process holds the lock, which <see cref="FileSharing.IsViolation"/> recognizes, or the lock
+    /// file cannot be created or opened.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     /// The lock file cannot be created or opened for writing.
     /// </exception>
@@ -22,7 +25,7 @@ public interface IFileLockService
 
     /// <summary>
     /// Determines whether another process currently holds the lock file. A link at the path is not a
-    /// held lock and is not opened.
+    /// held lock and is not opened, and neither is a file that cannot be opened for any other reason.
     /// </summary>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns><see langword="true"/> when the lock file exists and is held open exclusively.</returns>

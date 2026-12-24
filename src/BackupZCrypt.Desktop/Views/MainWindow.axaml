@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BackupZCrypt.Desktop.ViewModels"
         xmlns:conv="using:BackupZCrypt.Desktop.Converters"
+        xmlns:controls="using:BackupZCrypt.Desktop.Controls"
         xmlns:res="using:BackupZCrypt.Desktop.Resources"
         xmlns:anim="using:BackupZCrypt.Desktop.Animations"
         x:Class="BackupZCrypt.Desktop.Views.MainWindow"
@@ -54,21 +55,21 @@
           </StackPanel>
         </Grid>
 
-        <ListBox Grid.Row="1"
-                 Classes="nav"
-                 Margin="10,0"
-                 AutomationProperties.AutomationId="OperationNavigation"
-                 ItemsSource="{Binding OperationItems}"
-                 SelectedItem="{Binding SelectedOperation}"
-                 ItemTemplate="{StaticResource NavigationItemTemplate}" />
+        <controls:ChoiceListBox Grid.Row="1"
+                                Classes="nav"
+                                Margin="10,0"
+                                AutomationProperties.AutomationId="OperationNavigation"
+                                ItemsSource="{Binding OperationItems}"
+                                SelectedItem="{Binding SelectedOperation}"
+                                ItemTemplate="{StaticResource NavigationItemTemplate}" />
 
-        <ListBox Grid.Row="3"
-                 Classes="nav"
-                 Margin="10,0,10,6"
-                 AutomationProperties.AutomationId="UtilityNavigation"
-                 ItemsSource="{Binding UtilityItems}"
-                 SelectedItem="{Binding SelectedUtility}"
-                 ItemTemplate="{StaticResource NavigationItemTemplate}" />
+        <controls:ChoiceListBox Grid.Row="3"
+                                Classes="nav"
+                                Margin="10,0,10,6"
+                                AutomationProperties.AutomationId="UtilityNavigation"
+                                ItemsSource="{Binding UtilityItems}"
+                                SelectedItem="{Binding SelectedUtility}"
+                                ItemTemplate="{StaticResource NavigationItemTemplate}" />
 
         <TextBlock Grid.Row="4"
                    Classes="muted numeric"

@@ -8,8 +8,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace BackupZCrypt.Desktop.ViewModels;
 
 /// <summary>
-/// Adds automatic backup detection on top of the operation engine: whenever the backup path changes,
-/// the manifest is inspected to tell the user whether a usable backup is there before the operation starts.
+/// Adds automatic backup detection on top of the operation engine: whenever the backup path changes, the
+/// page is shown, or the backup folder is picked, the manifest is inspected to tell the user whether a
+/// usable backup is there before the operation starts.
 /// </summary>
 /// <param name="operations">The backup operations the page runs, which also inspect the backup path.</param>
 /// <param name="settingsStore">The store that loads and saves the recently used paths.</param>
@@ -56,12 +57,51 @@ internal abstract partial class ExistingBackupViewModelBase(
     protected abstract string BackupPath { get; }
 
     /// <summary>
+    /// Applies the recently used paths the first time the page is shown, and inspects the backup path again
+    /// every other time, since a backup may have been created or changed there in the meantime.
+    /// </summary>
+    /// <returns>A task that completes once the detection state reflects the current path.</returns>
+    public override async Task OnNavigatedToAsync()
+    {
+        int version = Volatile.Read(ref detectionVersion);
+
+        await base.OnNavigatedToAsync();
+
+        if (version == Volatile.Read(ref detectionVersion))
+        {
+            await RefreshDetectionAsync();
+        }
+    }
+
+    /// <summary>
     /// Determines whether the operation can start, additionally requiring a detected backup and a password.
     /// </summary>
     /// <returns><see langword="true"/> if the operation may begin; otherwise <see langword="false"/>.</returns>
     protected override bool CanStart()
     {
         return base.CanStart() && IsBackupDetected && Password.Length > 0;
+    }
+
+    /// <summary>
+    /// Prompts the user to pick the backup folder and passes it to <paramref name="assign"/>. Picking the
+    /// folder that is already set changes no path, so it is inspected again here.
+    /// </summary>
+    /// <param name="assign">Receives the selected folder path when the user picks another one.</param>
+    /// <returns>A task that completes once the folder picker has been dismissed.</returns>
+    protected Task PickBackupFolderIntoAsync(Action<string> assign)
+    {
+        ArgumentNullException.ThrowIfNull(assign);
+
+        return PickFolderIntoAsync(path =>
+        {
+            if (string.Equals(path, BackupPath, StringComparison.Ordinal))
+            {
+                HandlePathChanged();
+                return;
+            }
+
+            assign(path);
+        });
     }
 
     /// <summary>
@@ -122,6 +162,7 @@ internal abstract partial class ExistingBackupViewModelBase(
             ManifestKind.NotADirectory => Strings.DetectNotADirectory,
             ManifestKind.Damaged => Strings.DetectDamaged,
             ManifestKind.Unsupported => Strings.DetectUnsupported,
+            ManifestKind.Unreadable => Strings.DetectUnreadable,
             ManifestKind.Missing => Strings.DetectMissing,
             _ => Strings.DetectMissing,
         };

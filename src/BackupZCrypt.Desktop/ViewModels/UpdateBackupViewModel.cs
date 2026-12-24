@@ -74,6 +74,6 @@ internal sealed partial class UpdateBackupViewModel(
     [RelayCommand]
     private Task PickBackupFolderAsync()
     {
-        return PickFolderIntoAsync(path => DestinationPath = path);
+        return PickBackupFolderIntoAsync(path => DestinationPath = path);
     }
 }

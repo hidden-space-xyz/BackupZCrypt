@@ -171,7 +171,9 @@ internal sealed partial class OperationDialog : UserControl
 
     /// <summary>
     /// Runs the command <see cref="OperationDialogPanels"/> assigns to Escape or Enter on the panel on display.
-    /// A focused button handles Enter itself before it bubbles up here.
+    /// A focused button handles Enter itself before it bubbles up here. Both keys stop here even when they run
+    /// nothing, as while the overlay animates out: one that got past would press the default button of the page
+    /// underneath and start the operation again.
     /// </summary>
     /// <param name="e">The key event.</param>
     protected override void OnKeyDown(KeyEventArgs e)
@@ -180,7 +182,14 @@ internal sealed partial class OperationDialog : UserControl
 
         base.OnKeyDown(e);
 
-        if (e.Handled || viewModel is null || closing || e.Key is not (Key.Escape or Key.Enter))
+        if (e.Handled || e.Key is not (Key.Escape or Key.Enter))
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        if (viewModel is null || closing)
         {
             return;
         }
@@ -190,7 +199,6 @@ internal sealed partial class OperationDialog : UserControl
                 ? OperationDialogPanels.EscapeCommand(shownPanel, viewModel)
                 : OperationDialogPanels.EnterCommand(shownPanel, viewModel)
         );
-        e.Handled = true;
     }
 
     /// <summary>
@@ -276,7 +284,7 @@ internal sealed partial class OperationDialog : UserControl
     /// <param name="visible">Whether the panel should be shown.</param>
     private void SetPanelVisible(string name, bool visible)
     {
-        if (this.FindControl<StackPanel>(name) is { } panel)
+        if (this.FindControl<Panel>(name) is { } panel)
         {
             panel.IsVisible = visible;
         }

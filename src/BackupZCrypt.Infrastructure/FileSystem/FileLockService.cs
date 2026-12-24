@@ -19,7 +19,10 @@ internal sealed class FileLockService : IFileLockService
     /// </remarks>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns>The open lock file, which releases the lock when disposed.</returns>
-    /// <exception cref="IOException">Another process holds the lock.</exception>
+    /// <exception cref="IOException">
+    /// Another process holds the lock, which <see cref="FileSharing.IsViolation"/> recognizes, or the lock
+    /// file cannot be created or opened.
+    /// </exception>
     /// <exception cref="InvalidDataException">The path holds a symbolic link, junction, or other reparse point.</exception>
     public IDisposable AcquireExclusiveLock(string lockFilePath)
     {
@@ -42,9 +45,9 @@ internal sealed class FileLockService : IFileLockService
 
     /// <summary>
     /// Probes the lock file with the most permissive sharing, so a sharing violation means another
-    /// handle holds it exclusively. A missing file, a file left behind by a crash, or one the caller is
-    /// denied access to is not treated as a held lock; any other I/O failure to open it is. A link is
-    /// never a held lock, because the lock is never taken through one, so it is not opened either.
+    /// handle holds it exclusively. A missing file, a file left behind by a crash, or one that cannot be
+    /// opened for any other reason is not treated as a held lock. A link is never a held lock, because
+    /// the lock is never taken through one, so it is not opened either.
     /// </summary>
     /// <param name="lockFilePath">The path of the lock file.</param>
     /// <returns><see langword="true"/> when another process holds the lock.</returns>
@@ -71,17 +74,9 @@ internal sealed class FileLockService : IFileLockService
 
             return false;
         }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return false;
-        }
-        catch (IOException)
-        {
-            return true;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
+            return FileSharing.IsViolation(exception);
         }
     }
 

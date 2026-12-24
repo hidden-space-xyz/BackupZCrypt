@@ -48,9 +48,18 @@ internal sealed class BackupOpener(
         CancellationToken cancellationToken
     )
     {
-        var preamble = await manifestService
-            .ReadChunkManifestPreambleAsync(backupRoot, cancellationToken)
-            .ConfigureAwait(false);
+        ManifestPreamble? preamble;
+
+        try
+        {
+            preamble = await manifestService
+                .ReadChunkManifestPreambleAsync(backupRoot, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (null, new LocalizableMessage(MessageCode.ManifestUnreadableFormat, FailureReason.From(exception)));
+        }
 
         if (preamble is null)
         {
@@ -60,15 +69,17 @@ internal sealed class BackupOpener(
 
             return (
                 null,
-                new LocalizableMessage(
-                    kind switch
-                    {
-                        ManifestKind.Missing or ManifestKind.PathNotFound or ManifestKind.NotADirectory =>
-                            missingManifestCode,
-                        ManifestKind.Unsupported => MessageCode.ManifestUnsupported,
-                        _ => MessageCode.ManifestDamaged,
-                    }
-                )
+                kind switch
+                {
+                    ManifestKind.Missing or ManifestKind.PathNotFound or ManifestKind.NotADirectory =>
+                        new LocalizableMessage(missingManifestCode),
+                    ManifestKind.Unsupported => new LocalizableMessage(MessageCode.ManifestUnsupported),
+                    ManifestKind.Unreadable => new LocalizableMessage(
+                        MessageCode.ManifestUnreadableFormat,
+                        new LocalizableMessage(MessageCode.ReasonFileInUse)
+                    ),
+                    _ => new LocalizableMessage(MessageCode.ManifestDamaged),
+                }
             );
         }
 

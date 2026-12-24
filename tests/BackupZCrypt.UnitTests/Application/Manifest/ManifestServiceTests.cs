@@ -155,7 +155,6 @@ public sealed class ManifestServiceTests : IDisposable
     [Theory]
     [InlineData("truncated")]
     [InlineData("foreign")]
-    [InlineData("unreadable")]
     internal async Task AManifestThatCannotBeParsedHasNoPreamble(string problem)
     {
         _ = await this.SaveAsync(Manifest());
@@ -166,16 +165,28 @@ public sealed class ManifestServiceTests : IDisposable
             case "truncated":
                 this.fileSystem.WriteFile(ManifestPath, bytes[..10]);
                 break;
-            case "foreign":
+            default:
                 bytes[0] = (byte)'X';
                 this.fileSystem.WriteFile(ManifestPath, bytes);
-                break;
-            default:
-                this.fileSystem.Fault = (operation, _) => operation is FileOperation.ReadAll ? new IOException("bad sector") : null;
                 break;
         }
 
         Assert.Null(await this.service.ReadChunkManifestPreambleAsync(Root, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    internal async Task AManifestThatCannotBeReadIsNotTakenForAMalformedOne(Type failure)
+    {
+        _ = await this.SaveAsync(Manifest());
+        this.fileSystem.Fault = (operation, _) =>
+            operation is FileOperation.ReadAll ? (Exception)Activator.CreateInstance(failure)! : null;
+
+        _ = await Assert.ThrowsAsync(
+            failure,
+            () => this.service.ReadChunkManifestPreambleAsync(Root, TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]
@@ -196,7 +207,9 @@ public sealed class ManifestServiceTests : IDisposable
     [InlineData("foreign", ManifestKind.Unsupported)]
     [InlineData("header-only", ManifestKind.Damaged)]
     [InlineData("whole", ManifestKind.Encrypted)]
-    [InlineData("unreadable", ManifestKind.Damaged)]
+    [InlineData("denied", ManifestKind.Unreadable)]
+    [InlineData("in use", ManifestKind.Unreadable)]
+    [InlineData("cut short", ManifestKind.Damaged)]
     internal async Task AFolderIsClassifiedByWhatItsManifestHolds(string content, ManifestKind expected)
     {
         if (content is not "missing")
@@ -218,8 +231,15 @@ public sealed class ManifestServiceTests : IDisposable
             case "header-only":
                 this.fileSystem.WriteFile(ManifestPath, bytes[..ManifestCodec.IdentificationSize]);
                 break;
-            case "unreadable":
+            case "denied":
                 this.fileSystem.Fault = (operation, _) => operation is FileOperation.OpenRead ? new UnauthorizedAccessException() : null;
+                break;
+            case "in use":
+                this.fileSystem.Fault = (operation, _) =>
+                    operation is FileOperation.OpenRead ? new IOException("in use", unchecked((int)0x80070020)) : null;
+                break;
+            case "cut short":
+                this.fileSystem.Fault = (operation, _) => operation is FileOperation.OpenRead ? new EndOfStreamException() : null;
                 break;
         }
 

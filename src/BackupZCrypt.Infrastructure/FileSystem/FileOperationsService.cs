@@ -23,16 +23,6 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     private const int MaximumRenameAttempts = 5;
 
     /// <summary>
-    /// The Windows HRESULT raised when another process holds the file open without sharing it.
-    /// </summary>
-    private const int SharingViolation = unchecked((int)0x80070020);
-
-    /// <summary>
-    /// The Windows HRESULT raised when another process holds a lock on a region of the file.
-    /// </summary>
-    private const int LockViolation = unchecked((int)0x80070021);
-
-    /// <summary>
     /// The wait after the first failed rename. Each later wait is twice as long as the one before, so
     /// the attempts span a second and a half in total.
     /// </summary>
@@ -365,7 +355,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     /// <returns><see langword="true"/> if the rename may succeed once the file is let go.</returns>
     private static bool MayBeHeld(Exception exception)
     {
-        return exception is UnauthorizedAccessException or IOException { HResult: SharingViolation or LockViolation };
+        return exception is UnauthorizedAccessException || FileSharing.IsViolation(exception);
     }
 
     /// <summary>
@@ -389,7 +379,8 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
 
     /// <summary>
     /// Reads a complete file into memory while enforcing a limit against the same opened stream, so
-    /// a size-check/read race cannot trigger an unbounded allocation.
+    /// a size-check/read race cannot trigger an unbounded allocation. A file another program has open for
+    /// writing is refused, since it could change halfway through; one it only reads or renames is not.
     /// </summary>
     /// <param name="filePath">The path of the file to read.</param>
     /// <param name="maximumBytes">The greatest file length the caller accepts.</param>
@@ -413,7 +404,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
             {
                 Access = FileAccess.Read,
                 Mode = FileMode.Open,
-                Share = FileShare.Read,
+                Share = FileShare.Read | FileShare.Delete,
                 Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
                 BufferSize = StreamConstants.CopyBufferSize,
             }

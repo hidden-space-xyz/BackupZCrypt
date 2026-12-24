@@ -345,7 +345,7 @@ internal sealed class BackupOperations(
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// The outcome reported by the engine, or a failure when the backup is in use or its lock file is
-    /// a link.
+    /// a link or cannot be created.
     /// </returns>
     private async Task<Result<BackupResult>> RunUnderLockAsync(
         IChunkedBackupService engine,
@@ -375,9 +375,11 @@ internal sealed class BackupOperations(
         {
             return Result<BackupResult>.Failure(MessageCode.BackupLockIsLink);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            return Result<BackupResult>.Failure(MessageCode.BackupInUse);
+            return FileSharing.IsViolation(ex)
+                ? Result<BackupResult>.Failure(MessageCode.BackupInUse)
+                : Result<BackupResult>.Failure(MessageCode.DestinationInvalidFormat, FailureReason.From(ex));
         }
 
         using (backupLock)

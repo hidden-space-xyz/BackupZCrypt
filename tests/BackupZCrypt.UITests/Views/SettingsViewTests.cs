@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Settings;
@@ -67,6 +68,50 @@ public sealed class SettingsViewTests(HeadlessSession session)
             );
             Assert.Equal((true, false, false), ActionBarNotes(page));
             Assert.False(RestartNote(page).IsVisible);
+        });
+    }
+
+    [Theory]
+    [InlineData("SettingsEncryption", false)]
+    [InlineData("SettingsEncryption", true)]
+    [InlineData("SettingsKeyDerivation", false)]
+    [InlineData("SettingsKeyDerivation", true)]
+    [InlineData("SettingsCompression", false)]
+    [InlineData("SettingsCompression", true)]
+    [InlineData("SettingsLanguage", false)]
+    [InlineData("SettingsLanguage", true)]
+    internal async Task TheChosenOptionCannotBeClearedWithControl(string automationId, bool keyboard)
+    {
+        await session.RunAsync(async () =>
+        {
+            var stored = new BackupCreationSettings(EncryptionAlgorithm.XChaCha20Poly1305, KeyDerivationAlgorithm.Scrypt, CompressionMode.None);
+            using PageHost<SettingsViewModel> page = await ShowAsync(store =>
+            {
+                store.Seed(stored);
+                store.Seed(new LanguageSettings("es"));
+            });
+            ListBoxItem chosen = page.Find<ListBox>(automationId).Descendants<ListBoxItem>().Single(static item => item.IsSelected);
+            object? option = chosen.DataContext;
+
+            if (keyboard)
+            {
+                Assert.True(chosen.Focus());
+                page.Window.PressKey(Key.Space, PhysicalKey.Space, RawInputModifiers.Control);
+            }
+            else
+            {
+                chosen.MouseClick(modifiers: RawInputModifiers.Control);
+            }
+
+            Assert.Same(option, page.Find<ListBox>(automationId).SelectedItem);
+            Assert.True(chosen.IsSelected);
+            Assert.Equal((false, false, false), ActionBarNotes(page));
+
+            page.Find<Button>("SettingsSaveButton").MouseClick();
+            await UiWait.CompletionAsync(page.ViewModel.SaveCommand.ExecutionTask!, "the settings are saved");
+
+            Assert.Equal(stored, await page.Services.Store.LoadAsync<BackupCreationSettings>(TestContext.Current.CancellationToken));
+            Assert.Equal((true, false, false), ActionBarNotes(page));
         });
     }
 

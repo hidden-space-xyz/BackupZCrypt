@@ -594,6 +594,9 @@
   <data name="DetectUnsupported" xml:space="preserve">
     <value>Esta copia usa un formato o un algoritmo que esta versión de BackupZCrypt no admite.</value>
   </data>
+  <data name="DetectUnreadable" xml:space="preserve">
+    <value>No se puede leer el manifiesto (manifest.bzc) de esta copia. Puede que otro programa lo esté usando o que no tengas permiso. Vuelve a elegir la carpeta para intentarlo de nuevo.</value>
+  </data>
   <data name="PasswordHintTooShort" xml:space="preserve">
     <value>Debe tener al menos 8 caracteres.</value>
   </data>
@@ -608,6 +611,36 @@
   </data>
   <data name="CopyPasswordFailed" xml:space="preserve">
     <value>No se pudo copiar la contraseña; puede que otro programa esté usando el portapapeles. Inténtalo de nuevo.</value>
+  </data>
+  <data name="TextMenuCut" xml:space="preserve">
+    <value>Cortar</value>
+  </data>
+  <data name="TextMenuCopy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="TextMenuPaste" xml:space="preserve">
+    <value>Pegar</value>
+  </data>
+  <data name="ScrollMenuHere" xml:space="preserve">
+    <value>Desplazar aquí</value>
+  </data>
+  <data name="ScrollMenuTop" xml:space="preserve">
+    <value>Ir al principio</value>
+  </data>
+  <data name="ScrollMenuBottom" xml:space="preserve">
+    <value>Ir al final</value>
+  </data>
+  <data name="ScrollMenuPageUp" xml:space="preserve">
+    <value>Página anterior</value>
+  </data>
+  <data name="ScrollMenuPageDown" xml:space="preserve">
+    <value>Página siguiente</value>
+  </data>
+  <data name="ScrollMenuUp" xml:space="preserve">
+    <value>Desplazar hacia arriba</value>
+  </data>
+  <data name="ScrollMenuDown" xml:space="preserve">
+    <value>Desplazar hacia abajo</value>
   </data>
   <data name="DeduplicationSection" xml:space="preserve">
     <value>Deduplicación</value>
@@ -755,5 +788,8 @@
   </data>
   <data name="PasswordBreachCheckUnavailable" xml:space="preserve">
     <value>No se pudo comprobar si la contraseña aparece en filtraciones de datos conocidas porque Have I Been Pwned no respondió; puede faltar la conexión a internet o el servicio puede no estar disponible. Si se continúa, la copia se crea sin esa comprobación.</value>
+  </data>
+  <data name="ManifestUnreadableFormat" xml:space="preserve">
+    <value>No se pudo leer el manifiesto de la copia (manifest.bzc): {0}</value>
   </data>
 </root>

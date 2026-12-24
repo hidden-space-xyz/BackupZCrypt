@@ -51,7 +51,8 @@ public enum MessageCode
 
     /// <summary>
     /// The destination path could not be inspected to determine its drive or, for a create, what it
-    /// holds; formatted with the detail of the failure.
+    /// holds, or the backup's lock file could not be created in it; formatted with the detail of the
+    /// failure.
     /// </summary>
     DestinationInvalidFormat = 9,
 
@@ -393,4 +394,10 @@ public enum MessageCode
     /// breach service did not answer.
     /// </summary>
     PasswordBreachCheckUnavailable = 98,
+
+    /// <summary>
+    /// The manifest exists but could not be read, for example because another program holds it, which says
+    /// nothing about its content; formatted with the reason.
+    /// </summary>
+    ManifestUnreadableFormat = 99,
 }

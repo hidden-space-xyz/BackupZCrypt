@@ -10,7 +10,7 @@ internal sealed class FileMetadataService : IFileMetadataService
     /// <summary>
     /// Reads the length, modification time, and attributes of a file. The hidden flag is recorded only
     /// on Windows, where it is a real attribute rather than a reflection of a leading dot, and the
-    /// permission bits only on Unix.
+    /// permission bits only on Unix. A corrupt modification time is read as <see cref="ModificationTime.Unknown"/>.
     /// </summary>
     /// <param name="filePath">The path of the file to inspect.</param>
     /// <returns>The file's metadata.</returns>
@@ -21,7 +21,7 @@ internal sealed class FileMetadataService : IFileMetadataService
 
         return new FileMetadata(
             info.Length,
-            info.LastWriteTimeUtc,
+            ModificationTime.Read(info),
             attributes.HasFlag(FileAttributes.ReadOnly),
             OperatingSystem.IsWindows() && attributes.HasFlag(FileAttributes.Hidden),
             OperatingSystem.IsWindows() ? null : (int)File.GetUnixFileMode(filePath)

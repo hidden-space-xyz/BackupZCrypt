@@ -6,10 +6,12 @@ namespace BackupZCrypt.Application.FileSystem;
 public interface ISystemStorageService
 {
     /// <summary>
-    /// Returns the root portion (drive or volume) of the given full path.
+    /// Returns the path that identifies the drive or volume holding the given full path: its drive or
+    /// network share on Windows. Elsewhere every path has the same root whatever disk it is on, so it is
+    /// the path itself or the nearest folder above it that exists.
     /// </summary>
-    /// <param name="fullPath">The path whose root is requested.</param>
-    /// <returns>The root of <paramref name="fullPath"/>, or <see langword="null"/> if it cannot be determined.</returns>
+    /// <param name="fullPath">The path whose drive or volume is requested.</param>
+    /// <returns>The path to pass to the other members, or <see langword="null"/> or empty if it cannot be determined.</returns>
     public string? GetPathRoot(string fullPath);
 
     /// <summary>

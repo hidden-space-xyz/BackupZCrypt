@@ -24,6 +24,8 @@ namespace BackupZCrypt.UITests.Views;
 /// <param name="session">The headless session the overlay is shown in.</param>
 public sealed class OperationDialogTests(HeadlessSession session)
 {
+    private static readonly Size SmallestWindow = new(960, 640);
+
     private static readonly BackupStatus HalfDone = new(1, 4, 50, 100, TimeSpan.FromSeconds(5));
 
     [Fact]
@@ -448,6 +450,69 @@ public sealed class OperationDialogTests(HeadlessSession session)
         });
     }
 
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(40, 0)]
+    [InlineData(40, 12)]
+    internal async Task CloseButtonStaysInTheSmallestWindowHoweverMuchTheResultLists(int errors, int warnings)
+    {
+        await session.RunAsync(async () =>
+        {
+            var operation = new OperationSession();
+            ScriptedOperation script = new ScriptedOperation().Then(
+                ScriptedOperation.PartlySucceeded(
+                    Enumerable.Repeat(MessageCode.InvalidPassword, errors),
+                    Enumerable.Repeat(MessageCode.FatFileSystemWarning, warnings)
+                )
+            );
+            await UiWait.CompletionAsync(operation.RunAsync(script.Run()), "the outcome is shown");
+            using var page = new DialogOverPage(operation, SmallestWindow);
+            Button close = page.Find<Button>("OperationCloseButton");
+            Border card = page.Dialog.Descendants<Border>().Single(static border => border.Name is "Card");
+            await UiWait.UntilAsync(() => card.RenderTransform?.Value == Matrix.Identity, "the card settles in place");
+
+            double top = close.TranslatePoint(default, page.Host.Window)!.Value.Y;
+            double cardTop = card.TranslatePoint(default, page.Host.Window)!.Value.Y;
+
+            Assert.InRange(cardTop, 24, SmallestWindow.Height);
+            Assert.InRange(top + close.Bounds.Height, 0, cardTop + card.Bounds.Height - card.Padding.Bottom);
+            Assert.InRange(cardTop + card.Bounds.Height, 0, SmallestWindow.Height - 24);
+            Assert.Equal(warnings > 0, page.Find<ItemsControl>("OperationResultWarnings").IsEffectivelyShown());
+
+            close.MouseClick();
+
+            Assert.Equal(OperationPhase.Idle, operation.Phase);
+            await UiWait.CompletionAsync(page.Dialog.Completion, "the overlay finishes closing");
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    internal async Task PressingEnterTwiceOnTheResultDoesNotReachThePageUnderneath(bool closeButtonFocused)
+    {
+        await session.RunAsync(async () =>
+        {
+            var operation = new OperationSession();
+            ScriptedOperation script = new ScriptedOperation().Then(ScriptedOperation.Failed(MessageCode.InvalidPassword));
+            await UiWait.CompletionAsync(operation.RunAsync(script.Run()), "the outcome is shown");
+            using var page = new DialogOverPage(operation);
+
+            if (closeButtonFocused)
+            {
+                Assert.True(page.Find<Button>("OperationCloseButton").Focus());
+            }
+
+            page.Host.Window.PressKey(Key.Enter, PhysicalKey.Enter);
+            Assert.Contains("closing", page.Dialog.Classes);
+            page.Host.Window.PressKey(Key.Enter, PhysicalKey.Enter);
+            page.Host.Window.PressKey(Key.Enter, PhysicalKey.Enter);
+
+            Assert.Equal(0, page.PageButtonClicks);
+            await UiWait.CompletionAsync(page.Dialog.Completion, "the overlay finishes closing");
+        });
+    }
+
     [Fact]
     internal async Task CloseButtonClosesTheResult()
     {
@@ -565,6 +630,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
 
             page.Host.Window.PressKey(Key.Escape, PhysicalKey.Escape);
             page.Host.Window.PressKey(Key.Enter, PhysicalKey.Enter);
+            Assert.Equal(0, page.PageButtonClicks);
 
             return (page.Dialog.Classes.ToList(), page.FocusedElement as Control);
         });
@@ -599,10 +665,11 @@ public sealed class OperationDialogTests(HeadlessSession session)
     {
         private readonly OverlayLayer layer;
 
-        public DialogOverPage(OperationSession? operation)
+        public DialogOverPage(OperationSession? operation, Size? windowSize = null)
         {
+            Size size = windowSize ?? new Size(900, 700);
             this.PageButton.Click += (_, _) => this.PageButtonClicks++;
-            this.Host = TestWindow.Show(new StackPanel { Children = { this.PageBox, this.PageButton } }, 900, 700);
+            this.Host = TestWindow.Show(new StackPanel { Children = { this.PageBox, this.PageButton } }, size.Width, size.Height);
             _ = this.PageBox.Focus();
 
             this.layer = OverlayLayer.GetOverlayLayer(this.Host.Window) ?? throw new InvalidOperationException("The window has no overlay layer.");
@@ -682,7 +749,7 @@ public sealed class OperationDialogTests(HeadlessSession session)
 
         private bool Panel(string name)
         {
-            var panel = this.Dialog.FindControl<StackPanel>(name);
+            Panel? panel = this.Dialog.FindControl<Panel>(name);
             Assert.NotNull(panel);
             return panel.IsVisible;
         }

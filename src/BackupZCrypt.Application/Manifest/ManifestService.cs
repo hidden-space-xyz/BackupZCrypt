@@ -24,8 +24,8 @@ internal sealed class ManifestService(
 {
     /// <summary>
     /// Classifies the location a user picked as a backup: a missing path, a file instead of the backup
-    /// folder, a folder without a manifest, or a folder whose manifest is readable, damaged, or in a
-    /// format or with an algorithm this version does not support.
+    /// folder, a folder without a manifest, or a folder whose manifest is ready to be opened, damaged,
+    /// impossible to read at the moment, or in a format or with an algorithm this version does not support.
     /// </summary>
     /// <param name="backupPath">The path the user picked as the backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -109,11 +109,11 @@ internal sealed class ManifestService(
                 ? ManifestKind.Damaged
                 : ManifestKind.Encrypted;
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (IsUnreadable(exception))
         {
-            throw;
+            return ManifestKind.Unreadable;
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
         {
             return ManifestKind.Damaged;
         }
@@ -126,9 +126,11 @@ internal sealed class ManifestService(
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
-    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, unreadable, malformed,
-    /// or not supported by this version.
+    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, malformed, or not supported
+    /// by this version.
     /// </returns>
+    /// <exception cref="IOException">The manifest could not be read, for example because another program holds it.</exception>
+    /// <exception cref="UnauthorizedAccessException">Access to the manifest is denied.</exception>
     /// <exception cref="ArgumentException"><paramref name="sourceRoot"/> is <see langword="null"/> or whitespace.</exception>
     public async Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
         string sourceRoot,
@@ -153,11 +155,8 @@ internal sealed class ManifestService(
 
             return ManifestCodec.ReadPreamble(rawFile);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        catch (Exception exception)
+            when (!IsUnreadable(exception) && exception is not (OperationCanceledException or OutOfMemoryException))
         {
             return null;
         }
@@ -168,6 +167,17 @@ internal sealed class ManifestService(
                 CryptographicOperations.ZeroMemory(rawFile);
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether a manifest could not be read at all, as opposed to one that was read and does not
+    /// hold what a manifest must, which includes one that ends too soon.
+    /// </summary>
+    /// <param name="exception">The exception reading the manifest failed with.</param>
+    /// <returns><see langword="true"/> when the failure says nothing about the manifest's content.</returns>
+    private static bool IsUnreadable(Exception exception)
+    {
+        return exception is UnauthorizedAccessException or (IOException and not EndOfStreamException);
     }
 
     /// <summary>

@@ -25,7 +25,7 @@ internal interface IManifestService
     /// </summary>
     /// <param name="backupRoot">The backup folder.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>Whether the manifest is missing, damaged, unsupported, or ready to be opened.</returns>
+    /// <returns>Whether the manifest is missing, damaged, unsupported, unreadable, or ready to be opened.</returns>
     public Task<ManifestKind> InspectManifestAsync(
         string backupRoot,
         CancellationToken cancellationToken = default
@@ -37,9 +37,11 @@ internal interface IManifestService
     /// <param name="sourceRoot">The backup root directory containing the manifest.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
-    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, unreadable, malformed,
-    /// or not supported by this version.
+    /// The parsed preamble, or <see langword="null"/> if the manifest is missing, malformed, or not supported
+    /// by this version.
     /// </returns>
+    /// <exception cref="IOException">The manifest could not be read, for example because another program holds it.</exception>
+    /// <exception cref="UnauthorizedAccessException">Access to the manifest is denied.</exception>
     public Task<ManifestPreamble?> ReadChunkManifestPreambleAsync(
         string sourceRoot,
         CancellationToken cancellationToken

@@ -98,6 +98,36 @@ public sealed class BackupOpenerTests
     }
 
     [Fact]
+    internal async Task AManifestThatCannotBeReadIsReportedWithItsReasonInsteadOfAsDamaged()
+    {
+        _ = this.manifests.ReadChunkManifestPreambleAsync(Root, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new IOException("in use", unchecked((int)0x80070020)));
+
+        (OpenedBackup? backup, LocalizableMessage? error) = await this.OpenAsync(null);
+
+        Assert.Null(backup);
+        MessageAssert.Equal(
+            MessageAssert.Message(MessageCode.ManifestUnreadableFormat, MessageAssert.Message(MessageCode.ReasonFileInUse)),
+            error!
+        );
+        Assert.Equal(0, this.keyDerivation.DerivationCount);
+    }
+
+    [Fact]
+    internal async Task AManifestThatCanNoLongerBeInspectedIsReportedAsInUse()
+    {
+        _ = this.manifests.ReadChunkManifestPreambleAsync(Root, Arg.Any<CancellationToken>()).Returns((ManifestPreamble?)null);
+        _ = this.manifests.InspectManifestAsync(Root, Arg.Any<CancellationToken>()).Returns(ManifestKind.Unreadable);
+
+        (_, LocalizableMessage? error) = await this.OpenAsync(null);
+
+        MessageAssert.Equal(
+            MessageAssert.Message(MessageCode.ManifestUnreadableFormat, MessageAssert.Message(MessageCode.ReasonFileInUse)),
+            error!
+        );
+    }
+
+    [Fact]
     internal async Task AWrongPasswordIsReportedAndTheKeysItDerivedAreWiped()
     {
         _ = this.manifests.DecryptChunkManifest(Arg.Any<ManifestPreamble>(), Arg.Any<IEncryptionKey>()).Returns((ChunkManifestData?)null);

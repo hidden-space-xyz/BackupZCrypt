@@ -1,5 +1,6 @@
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Manifest;
+using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Desktop.Resources;
 using BackupZCrypt.Desktop.ViewModels;
 using BackupZCrypt.TestUtilities.Threading;
@@ -23,6 +24,7 @@ public sealed class ExistingBackupViewModelBaseTests
     [InlineData(ManifestKind.NotADirectory, false, nameof(Strings.DetectNotADirectory))]
     [InlineData(ManifestKind.Damaged, false, nameof(Strings.DetectDamaged))]
     [InlineData(ManifestKind.Unsupported, false, nameof(Strings.DetectUnsupported))]
+    [InlineData(ManifestKind.Unreadable, false, nameof(Strings.DetectUnreadable))]
     [InlineData((ManifestKind)42, false, nameof(Strings.DetectMissing))]
     internal void TellsWhetherTheBackupFolderHoldsAUsableBackup(ManifestKind kind, bool detected, string warningKey)
     {
@@ -60,6 +62,58 @@ public sealed class ExistingBackupViewModelBaseTests
             .Select(static call => call.GetArguments()[0])
             .ToList();
         Assert.Equal([PageHarness.BackupFolder, PageHarness.BackupFolder], inspected);
+    }
+
+    [Theory]
+    [InlineData(PageKind.Update)]
+    [InlineData(PageKind.Restore)]
+    [InlineData(PageKind.Verify)]
+    internal async Task FindsABackupCreatedSinceThePageWasLastShown(PageKind kind)
+    {
+        this.DetectAt(PageHarness.BackupFolder, ManifestKind.Missing);
+        var page = (ExistingBackupViewModelBase)this.harness.Page(kind);
+        await page.OnNavigatedToAsync();
+        PageHarness.FillValidInputs(page);
+        Assert.False(page.StartCommand.CanExecute(null));
+
+        this.DetectAt(PageHarness.BackupFolder, ManifestKind.Encrypted);
+        await page.OnNavigatedToAsync();
+
+        Assert.True(page.IsBackupDetected);
+        Assert.False(page.HasDetection);
+        Assert.True(page.StartCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(PageKind.Update)]
+    [InlineData(PageKind.Restore)]
+    [InlineData(PageKind.Verify)]
+    internal async Task PickingTheSameBackupFolderInspectsItAgain(PageKind kind)
+    {
+        this.DetectAt(PageHarness.BackupFolder, ManifestKind.Missing);
+        var page = (ExistingBackupViewModelBase)this.harness.Page(kind);
+        SetBackupPath(page, PageHarness.BackupFolder);
+        Assert.True(page.HasDetection);
+
+        this.DetectAt(PageHarness.BackupFolder, ManifestKind.Encrypted);
+        this.harness.FilePicker.Enqueue(PageHarness.BackupFolder);
+        await PickBackupFolderAsync(page);
+
+        Assert.True(page.IsBackupDetected);
+        Assert.False(page.HasDetection);
+        Assert.Equal(PageHarness.BackupFolder, page is UpdateBackupViewModel ? page.DestinationPath : page.SourcePath);
+    }
+
+    [Fact]
+    internal async Task TheRememberedBackupFolderIsInspectedOnceWhenThePageIsFirstShown()
+    {
+        this.harness.Settings.Seed(new RecentPathSettings(LastDestinationPath: PageHarness.BackupFolder));
+        RestoreBackupViewModel page = this.harness.RestorePage();
+
+        await page.OnNavigatedToAsync();
+
+        Assert.True(page.IsBackupDetected);
+        _ = this.harness.Operations.Received(1).DetectManifestKindAsync(PageHarness.BackupFolder, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -165,6 +219,17 @@ public sealed class ExistingBackupViewModelBaseTests
 
         Assert.False(page.IsBackupDetected);
         Assert.False(page.HasDetection);
+    }
+
+    private static Task PickBackupFolderAsync(ExistingBackupViewModelBase page)
+    {
+        return page switch
+        {
+            UpdateBackupViewModel update => update.PickBackupFolderCommand.ExecuteAsync(null),
+            RestoreBackupViewModel restore => restore.PickBackupFolderCommand.ExecuteAsync(null),
+            VerifyBackupViewModel verify => verify.PickBackupFolderCommand.ExecuteAsync(null),
+            _ => throw new ArgumentException($"Unknown page {page.GetType().Name}.", nameof(page)),
+        };
     }
 
     private static void SetBackupPath(ExistingBackupViewModelBase page, string path)

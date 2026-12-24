@@ -55,6 +55,23 @@ internal sealed class ScriptedOperation
         );
     }
 
+    public static Result<BackupOutcome> PartlySucceeded(IEnumerable<MessageCode> errors, IEnumerable<MessageCode> warnings)
+    {
+        return Result<BackupOutcome>.Success(
+            BackupOutcome.Completed(
+                new BackupResult(
+                    TimeSpan.FromSeconds(2),
+                    2048,
+                    2,
+                    3,
+                    errors.Select(static code => new LocalizableMessage(code)),
+                    warnings.Select(static code => new LocalizableMessage(code)),
+                    new UpdateSummary(5, 1)
+                )
+            )
+        );
+    }
+
     public static Result<BackupOutcome> Failed(params MessageCode[] errors)
     {
         return Result<BackupOutcome>.Failure([.. errors.Select(code => new LocalizableMessage(code))]);

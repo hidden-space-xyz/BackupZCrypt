@@ -2,6 +2,9 @@ using System.Globalization;
 
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
 
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Settings;
@@ -105,6 +108,41 @@ public sealed class AppTests(HeadlessSession session)
     }
 
     [Theory]
+    [InlineData("es", "Cortar", "Copiar", "Pegar")]
+    [InlineData("en", "Cut", "Copy", "Paste")]
+    internal async Task StartupTranslatesTheMenuOfTheTextBoxes(string languageCode, params string[] entries)
+    {
+        await session.RunAsync(() =>
+        {
+            using ThemeTexts texts = ThemeTexts.AfterStartupIn(languageCode);
+
+            Assert.Equal(entries, MenuEntriesOf(new TextBox { Text = "text" }));
+        });
+    }
+
+    [Theory]
+    [InlineData(
+        "es",
+        "Desplazar aquí",
+        "Ir al principio",
+        "Ir al final",
+        "Página anterior",
+        "Página siguiente",
+        "Desplazar hacia arriba",
+        "Desplazar hacia abajo"
+    )]
+    [InlineData("en", "Scroll here", "Top", "Bottom", "Page up", "Page down", "Scroll up", "Scroll down")]
+    internal async Task StartupTranslatesTheMenuOfTheScrollBars(string languageCode, params string[] entries)
+    {
+        await session.RunAsync(() =>
+        {
+            using ThemeTexts texts = ThemeTexts.AfterStartupIn(languageCode);
+
+            Assert.Equal(entries, MenuEntriesOf(new ScrollBar { Orientation = Orientation.Vertical, Maximum = 10, Height = 150 }));
+        });
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
@@ -159,6 +197,50 @@ public sealed class AppTests(HeadlessSession session)
         Assert.False(built);
     }
 
+    private static List<object?> MenuEntriesOf(Control control)
+    {
+        using TestWindow host = TestWindow.Show(control, 400, 200);
+
+        control.MouseClick(MouseButton.Right);
+
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(control.ContextFlyout, exactMatch: false);
+        Assert.True(menu.IsOpen);
+        return [.. menu.Items.OfType<MenuItem>().Select(static item => item.Header)];
+    }
+
+    /// <summary>
+    /// The texts a start-up in a language gives the theme, held by the application the headless session runs until
+    /// it is disposed, so the controls of a test window show them.
+    /// </summary>
+    private sealed class ThemeTexts : IDisposable
+    {
+        private readonly IResourceDictionary resources = Avalonia.Application.Current!.Resources;
+
+        private readonly List<object> added = [];
+
+        private ThemeTexts(IResourceDictionary started)
+        {
+            foreach ((object key, object? text) in started.Where(static entry => entry is { Key: string, Value: string }))
+            {
+                this.resources.Add(key, text);
+                this.added.Add(key);
+            }
+        }
+
+        public static ThemeTexts AfterStartupIn(string languageCode)
+        {
+            using var startup = new Startup();
+            startup.Store.Seed(new LanguageSettings(languageCode));
+            startup.Run();
+            return new ThemeTexts(startup.Resources);
+        }
+
+        public void Dispose()
+        {
+            this.added.ForEach(key => this.resources.Remove(key));
+        }
+    }
+
     /// <summary>
     /// An application under a desktop lifetime of its own, with the test seams in place, started when the test asks
     /// for it. Disposing it closes the main window and restores the languages the start-up changed.
@@ -185,6 +267,8 @@ public sealed class AppTests(HeadlessSession session)
         }
 
         public InMemorySettingsStore Store { get; } = new();
+
+        public IResourceDictionary Resources => this.app.Resources;
 
         public ClassicDesktopStyleApplicationLifetime Lifetime { get; } = new() { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 

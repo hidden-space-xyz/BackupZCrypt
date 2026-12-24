@@ -12,14 +12,18 @@ namespace BackupZCrypt.UITests.Headless;
 /// </summary>
 internal static class UserInput
 {
-    public static void MouseClick(this Control control, MouseButton button = MouseButton.Left)
+    public static void MouseClick(
+        this Control control,
+        MouseButton button = MouseButton.Left,
+        RawInputModifiers modifiers = RawInputModifiers.None
+    )
     {
         var topLevel = TopLevelOf(control);
         var point = CenterOf(control, topLevel);
 
-        topLevel.MouseMove(point);
-        topLevel.MouseDown(point, button);
-        topLevel.MouseUp(point, button);
+        topLevel.MouseMove(point, modifiers);
+        topLevel.MouseDown(point, button, modifiers);
+        topLevel.MouseUp(point, button, modifiers);
         Dispatcher.UIThread.RunJobs();
     }
 

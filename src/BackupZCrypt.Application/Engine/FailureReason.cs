@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 
 using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.FileSystem;
 
 namespace BackupZCrypt.Application.Engine;
 
@@ -10,16 +11,6 @@ namespace BackupZCrypt.Application.Engine;
 /// </summary>
 internal static class FailureReason
 {
-    /// <summary>
-    /// The Windows HRESULT raised when another process holds the file open without sharing it.
-    /// </summary>
-    private const int SharingViolation = unchecked((int)0x80070020);
-
-    /// <summary>
-    /// The Windows HRESULT raised when another process holds a lock on a region of the file.
-    /// </summary>
-    private const int LockViolation = unchecked((int)0x80070021);
-
     /// <summary>
     /// The Windows HRESULT for <c>ERROR_DISK_FULL</c>, raised when there is not enough space on the disk.
     /// </summary>
@@ -52,10 +43,11 @@ internal static class FailureReason
                 MessageCode.ReasonFileNotFound
             ),
             PathTooLongException => new LocalizableMessage(MessageCode.ReasonPathTooLong),
+            UnreachableNameException => new LocalizableMessage(MessageCode.ReasonNameNotSupported),
             CryptographicException or InvalidDataException => new LocalizableMessage(
                 MessageCode.ReasonDataCorrupted
             ),
-            IOException { HResult: SharingViolation or LockViolation } => new LocalizableMessage(
+            IOException when FileSharing.IsViolation(exception) => new LocalizableMessage(
                 MessageCode.ReasonFileInUse
             ),
             IOException { HResult: DiskFull or HandleDiskFull or NoSpaceLeftOnDevice } =>

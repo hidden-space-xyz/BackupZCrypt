@@ -4,6 +4,7 @@
              xmlns:m="using:BackupZCrypt.Desktop.Models"
              xmlns:res="using:BackupZCrypt.Desktop.Resources"
              xmlns:assets="using:BackupZCrypt.Desktop.Assets"
+             xmlns:controls="using:BackupZCrypt.Desktop.Controls"
              x:Class="BackupZCrypt.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
@@ -21,11 +22,11 @@
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.EncryptionLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.EncryptionSummary}" />
-              <ListBox Classes="tiles"
-                       AutomationProperties.AutomationId="SettingsEncryption"
-                       AutomationProperties.Name="{x:Static res:Strings.EncryptionLabel}"
-                       ItemsSource="{Binding EncryptionOptions}"
-                       SelectedItem="{Binding SelectedEncryption}">
+              <controls:ChoiceListBox Classes="tiles"
+                                      AutomationProperties.AutomationId="SettingsEncryption"
+                                      AutomationProperties.Name="{x:Static res:Strings.EncryptionLabel}"
+                                      ItemsSource="{Binding EncryptionOptions}"
+                                      SelectedItem="{Binding SelectedEncryption}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="m:EncryptionOption">
                     <StackPanel Spacing="3">
@@ -34,7 +35,7 @@
                     </StackPanel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
-              </ListBox>
+              </controls:ChoiceListBox>
             </StackPanel>
           </Grid>
         </Border>
@@ -44,11 +45,11 @@
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.KeyDerivationLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.KeyDerivationSummary}" />
-              <ListBox Classes="tiles"
-                       AutomationProperties.AutomationId="SettingsKeyDerivation"
-                       AutomationProperties.Name="{x:Static res:Strings.KeyDerivationLabel}"
-                       ItemsSource="{Binding KeyDerivationOptions}"
-                       SelectedItem="{Binding SelectedKeyDerivation}">
+              <controls:ChoiceListBox Classes="tiles"
+                                      AutomationProperties.AutomationId="SettingsKeyDerivation"
+                                      AutomationProperties.Name="{x:Static res:Strings.KeyDerivationLabel}"
+                                      ItemsSource="{Binding KeyDerivationOptions}"
+                                      SelectedItem="{Binding SelectedKeyDerivation}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="m:KeyDerivationOption">
                     <StackPanel Spacing="3">
@@ -57,7 +58,7 @@
                     </StackPanel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
-              </ListBox>
+              </controls:ChoiceListBox>
             </StackPanel>
           </Grid>
         </Border>
@@ -67,11 +68,11 @@
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.CompressionLabel}" />
             <StackPanel Grid.Column="1" Spacing="14">
               <TextBlock Classes="body" Text="{x:Static res:Strings.CompressionSummary}" />
-              <ListBox Classes="tiles"
-                       AutomationProperties.AutomationId="SettingsCompression"
-                       AutomationProperties.Name="{x:Static res:Strings.CompressionLabel}"
-                       ItemsSource="{Binding CompressionOptions}"
-                       SelectedItem="{Binding SelectedCompression}">
+              <controls:ChoiceListBox Classes="tiles"
+                                      AutomationProperties.AutomationId="SettingsCompression"
+                                      AutomationProperties.Name="{x:Static res:Strings.CompressionLabel}"
+                                      ItemsSource="{Binding CompressionOptions}"
+                                      SelectedItem="{Binding SelectedCompression}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="m:CompressionOption">
                     <StackPanel Spacing="3">
@@ -80,7 +81,7 @@
                     </StackPanel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
-              </ListBox>
+              </controls:ChoiceListBox>
             </StackPanel>
           </Grid>
         </Border>
@@ -105,17 +106,17 @@
           <Grid ColumnDefinitions="176,*">
             <TextBlock Grid.Column="0" Classes="sectionTitle" Text="{x:Static res:Strings.LanguageLabel}" />
             <StackPanel Grid.Column="1" Spacing="12">
-              <ListBox Classes="segmented"
-                       AutomationProperties.AutomationId="SettingsLanguage"
-                       AutomationProperties.Name="{x:Static res:Strings.LanguageLabel}"
-                       ItemsSource="{Binding LanguageOptions}"
-                       SelectedItem="{Binding SelectedLanguage}">
+              <controls:ChoiceListBox Classes="segmented"
+                                      AutomationProperties.AutomationId="SettingsLanguage"
+                                      AutomationProperties.Name="{x:Static res:Strings.LanguageLabel}"
+                                      ItemsSource="{Binding LanguageOptions}"
+                                      SelectedItem="{Binding SelectedLanguage}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="m:LanguageOption">
                     <TextBlock Text="{Binding Name}" />
                   </DataTemplate>
                 </ListBox.ItemTemplate>
-              </ListBox>
+              </controls:ChoiceListBox>
               <Border Classes="notice warning reveal" IsVisible="{Binding ShowRestartNote}">
                 <Grid ColumnDefinitions="Auto,*">
                   <PathIcon Grid.Column="0" Data="{x:Static assets:Icons.Info}" />
