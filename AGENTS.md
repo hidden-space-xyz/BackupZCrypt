@@ -36,7 +36,7 @@ Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled
 
 ## Coding Style & Naming Conventions
 
-Add XML documentation to new public APIs. Do not suppress analyzer findings without a narrow, documented reason.
+Add XML documentation to new public APIs. Declare a local with `var` when the right side names its type (`new` or a cast) or is a LINQ query, and with an explicit type otherwise, `foreach` variables included. The editor suggests the explicit types, also on LINQ queries, where `var` stays; the build does not check any of it. Do not suppress analyzer findings without a narrow, documented reason.
 
 User-facing text needs a property in `src/BackupZCrypt.Desktop/Resources/Strings.cs` (written by hand, not generated) and the same key in both `Strings.resx` and `Strings.es.resx`; `StringsTests` fails on any missing or orphaned key, message codes included, and `MessageLocalizerTests` checks that every message code's placeholders match the arguments it is raised with.
 
