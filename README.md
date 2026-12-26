@@ -78,6 +78,8 @@ is nothing else to install.
 | macOS Intel         | `BackupZCrypt-v<version>-osx-x64.tar.gz`   |
 | macOS Apple Silicon | `BackupZCrypt-v<version>-osx-arm64.tar.gz` |
 
+The x64 packages need a processor with SSE4.2 and POPCNT (x86-64-v2), just as Windows 11 does.
+
 ## Usage
 
 | Page    | What you can do                                                                                                   |
@@ -104,7 +106,7 @@ is nothing else to install.
 
 | Area         | Built with                                                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Application  | .NET 10, Avalonia, CommunityToolkit.Mvvm                                                                                           |
+| Application  | .NET 11, Avalonia, CommunityToolkit.Mvvm                                                                                           |
 | Storage      | FastCDC deduplication, Zstandard compression                                                                                       |
 | Cryptography | AEGIS-256, XChaCha20-Poly1305, Argon2id, Scrypt, HKDF-SHA256 and BLAKE2b from libsodium                                            |
 | Design       | Layered architecture with inward-only dependencies, checked by architecture tests; MVVM in the interface                           |

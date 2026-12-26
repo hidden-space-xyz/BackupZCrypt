@@ -187,8 +187,15 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
         if (isClearPending && this.clearSecret?.Invoke() is { IsCompleted: false } clear)
         {
             var frame = new DispatcherFrame();
-            _ = Task.WhenAny(clear, Task.Delay(ExitClearTimeout, this.timeProvider))
-                .ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            _ = clear.WaitAsync(ExitClearTimeout, this.timeProvider)
+                .ContinueWith(
+                    wait =>
+                    {
+                        _ = wait.Exception;
+                        frame.Continue = false;
+                    },
+                    TaskScheduler.Default
+                );
             Dispatcher.UIThread.PushFrame(frame);
         }
     }

@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`BackupZCrypt.slnx` contains eleven .NET 10 projects: the five that ship live under `src`, and six test projects under `tests`. Repository-wide files (the solution, `Directory.*.props`, `global.json`, `nuget.config`, and `.editorconfig`) stay at the root, alongside `scripts`, `docs`, and `.github`. What only the test projects share stays in `tests`: `Directory.Build.props` and `Directory.Build.targets` (the global `using Xunit`, the coverage extension, and `xunit.runner.json`, which runs every test under the invariant culture and fails tests that raise warnings) and `CodeCoverage.config`.
+`BackupZCrypt.slnx` contains eleven .NET 11 projects: the five that ship live under `src`, and six test projects under `tests`. Repository-wide files (the solution, `Directory.*.props`, `global.json`, `nuget.config`, and `.editorconfig`) stay at the root, alongside `scripts`, `docs`, and `.github`. What only the test projects share stays in `tests`: `Directory.Build.props` and `Directory.Build.targets` (the global `using Xunit`, the coverage extension, and `xunit.runner.json`, which runs every test under the invariant culture and fails tests that raise warnings) and `CodeCoverage.config`.
 
 - `BackupZCrypt.TestUtilities` is the class library every test project shares: `Hosting/TestServices` builds the production composition with a fast stand-in for the key derivation functions, in-memory settings, and an offline breach checker; `FileSystem` holds `TemporaryDirectory` and `DirectorySnapshot`; `Data` holds deterministic content and test passwords; `Fakes` and `Desktop` hold fakes of the ports; `Threading` holds a synchronization context a test drains by hand; and `Repository/RepositoryLayout` is the one place that knows where the projects live, for the tests that read the source tree.
 - `BackupZCrypt.UnitTests` (xUnit v3 and NSubstitute) mirrors `src` one folder per project: `Domain`, `Application`, `Infrastructure`, `Composition`, and `Desktop`, which covers only the Avalonia-free `ViewModels`, `Models`, `Presentation`, and `Resources`.
@@ -32,7 +32,7 @@ The screenshots the README shows live in `docs/screenshots`; refresh them there 
 - `dotnet format whitespace BackupZCrypt.slnx --verify-no-changes` verifies formatting before review.
 - `dotnet run --file scripts/render-icon.cs` regenerates `BackupZCrypt.png` and `BackupZCrypt.ico` from `src/BackupZCrypt.Desktop/Resources/BackupZCrypt.svg`; edit the SVG, not the rasters. The sidebar logo is the `AppLogoImage` drawing in `App.axaml` and must be kept in step with the SVG by hand.
 
-Use the .NET 10 SDK or newer. Publishing and distributable packaging are handled by the release workflow, not normal builds.
+Use the .NET 11 SDK or newer. Publishing and distributable packaging are handled by the release workflow, not normal builds.
 
 ## Coding Style & Naming Conventions
 

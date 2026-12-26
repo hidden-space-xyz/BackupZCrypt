@@ -17,7 +17,7 @@ through by a newer push. [`codeql.yml`](codeql.yml) runs on its own and does not
 
 ## Quality gate
 
-The `quality` job uses .NET 10 and the Release configuration. It restores the solution and local
+The `quality` job uses .NET 11 and the Release configuration. It restores the solution and local
 tools, builds with the repository analyzers and warnings-as-errors settings, runs every test project of
 the solution with Microsoft Testing Platform, creates a Cobertura report from all of them and verifies
 whitespace formatting. Those are the unit, integration, UI and architecture tests; the BenchmarkDotNet
@@ -42,7 +42,7 @@ gate publishing. A newer push to the same branch cancels the scan in progress. F
 review them in the repository's code scanning alerts or in the `codeql-sarif-csharp` workflow
 artifact, retained for 7 days. Only a broken build, analysis or upload fails it.
 
-C# analysis uses the extended security and quality query suites over a full .NET 10 build under
+C# analysis uses the extended security and quality query suites over a full .NET 11 build under
 CodeQL tracing, so the analyzed program is the same solution that ships. Results located in `obj/` or
 `bin/` (generated code) are dropped before upload.
 

@@ -29,7 +29,7 @@ BackupZCrypt/
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or later
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
 - A GitHub [personal access token (classic)](https://github.com/settings/tokens) with the `read:packages` scope:
   [Passium](https://github.com/hidden-space-xyz/Passium) is restored from the GitHub Packages NuGet feed, which asks
   for credentials even for public packages

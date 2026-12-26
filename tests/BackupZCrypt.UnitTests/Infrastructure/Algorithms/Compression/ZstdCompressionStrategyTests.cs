@@ -1,7 +1,7 @@
+using System.IO.Compression;
+
 using BackupZCrypt.Infrastructure.Algorithms.Compression;
 using BackupZCrypt.TestUtilities.Data;
-
-using ZstdSharp;
 
 namespace BackupZCrypt.UnitTests.Infrastructure.Algorithms.Compression;
 
@@ -67,7 +67,6 @@ public sealed class ZstdCompressionStrategyTests
         var exception = Assert.Throws<ArgumentException>(() => this.compression.Compress(input, new byte[100]));
 
         Assert.Equal("destination", exception.ParamName);
-        _ = Assert.IsType<ZstdException>(exception.InnerException);
     }
 
     [Fact]
@@ -85,6 +84,7 @@ public sealed class ZstdCompressionStrategyTests
     [InlineData("truncated frame")]
     [InlineData("frame without its header")]
     [InlineData("random bytes")]
+    [InlineData("nothing")]
     internal void Decompress_OfDamagedData_Throws(string damage)
     {
         var frame = this.Compress(DeterministicData.CompressibleBytes(10_000, 3));
@@ -93,6 +93,7 @@ public sealed class ZstdCompressionStrategyTests
             "damaged magic number" => [(byte)(frame[0] ^ 0xFF), .. frame[1..]],
             "truncated frame" => frame[..^1],
             "frame without its header" => frame[6..],
+            "nothing" => [],
             _ => DeterministicData.RandomBytes(frame.Length, 4),
         };
 
@@ -104,10 +105,11 @@ public sealed class ZstdCompressionStrategyTests
     {
         var first = DeterministicData.CompressibleBytes(20_000, 1);
         var second = DeterministicData.CompressibleBytes(30_000, 2);
-        using var highLevel = new Compressor(19);
-        var highLevelFrame = highLevel.Wrap(first).ToArray();
+        var highLevelBuffer = new byte[this.compression.GetMaximumCompressedLength(first.Length)];
+        Assert.True(ZstandardEncoder.TryCompress(first, highLevelBuffer, out var highLevelLength, quality: 19, windowLog2: 0));
+        var highLevelFrame = highLevelBuffer[..highLevelLength];
         using var streamed = new MemoryStream();
-        using (var stream = new CompressionStream(streamed, level: 1, bufferSize: 0, leaveOpen: true))
+        using (var stream = new ZstandardStream(streamed, new ZstandardCompressionOptions { Quality = 1 }, leaveOpen: true))
         {
             stream.Write(second);
         }

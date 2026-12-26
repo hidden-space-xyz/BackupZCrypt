@@ -40,7 +40,7 @@ public sealed class LibraryConfinementTests
 
     [Theory]
     [InlineData("NSec", InfrastructureProject + ".Algorithms.Encryption", InfrastructureProject + ".Algorithms.Hashing", InfrastructureProject + ".Algorithms.KeyDerivation")]
-    [InlineData("ZstdSharp", InfrastructureProject + ".Algorithms.Compression")]
+    [InlineData("System.IO.Compression", InfrastructureProject + ".Algorithms.Compression")]
     [InlineData("Passium", InfrastructureProject + ".Passwords")]
     [InlineData("Avalonia", DesktopProject)]
     [InlineData("CommunityToolkit.Mvvm", DesktopProject)]

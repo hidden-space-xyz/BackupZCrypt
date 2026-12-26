@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <PackageReference Include="NSec.Cryptography" />
-    <PackageReference Include="ZstdSharp.Port" />
     <PackageReference Include="Passium" />
   </ItemGroup>
 
