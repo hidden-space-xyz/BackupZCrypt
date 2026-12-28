@@ -78,12 +78,7 @@ public sealed class RestoreSafetyTests
         File.SetAttributes(stale, File.GetAttributes(stale) | FileAttributes.ReadOnly);
         var unrelated = workspace.Root.WriteFile(Path.Join("restore", "unrelated.txt"), DeterministicData.CompressibleBytes(300, 83));
         var unrelatedNested = workspace.Root.WriteFile(Path.Join("restore", "sub", "other.txt"), DeterministicData.CompressibleBytes(300, 84));
-
-        if (!OperatingSystem.IsWindows())
-        {
-            UnixPermissions.Set(workspace.RestorePath, UnixPermissions.OwnerOnlyFolder);
-        }
-
+        UnixPermissions.KeepOtherUsersOut(workspace.RestorePath);
         var before = workspace.RestoreSnapshot();
 
         var pending = (await workspace.RestoreAsync()).PendingWarnings();
@@ -114,6 +109,7 @@ public sealed class RestoreSafetyTests
         _ = (await workspace.CreateAsync()).Completed();
         _ = workspace.Root.WriteFile(Path.Join("restore", "a.txt"), DeterministicData.CompressibleBytes(1_000, 102));
         _ = workspace.Root.WriteFile(Path.Join("restore", "sub", "b.txt"), DeterministicData.CompressibleBytes(1_000, 103));
+        UnixPermissions.KeepOtherUsersOut(workspace.RestorePath);
         var before = workspace.RestoreSnapshot();
         workspace.Files.Fail(
             call => call.Operation == nameof(IFileOperationsService.GetFilesAsync) && call.Path == workspace.RestorePath,
@@ -127,6 +123,25 @@ public sealed class RestoreSafetyTests
     }
 
     [Fact]
+    internal async Task RestoreIntoAFolderWhosePermissionsCannotBeReadStillAsksBeforeOverwriting()
+    {
+        using var workspace = new BackupWorkspace();
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 106));
+        _ = (await workspace.CreateAsync()).Completed();
+        _ = workspace.Root.WriteFile(Path.Join("restore", "a.txt"), DeterministicData.CompressibleBytes(1_000, 107));
+        var before = workspace.RestoreSnapshot();
+        workspace.Files.Fail(
+            static call => call.Operation == nameof(IFileOperationsService.IsOpenToOtherUsers),
+            static () => new IOException("stale handle")
+        );
+
+        var pending = (await workspace.RestoreAsync()).PendingWarnings();
+
+        DirectorySnapshot.AssertEquivalent(before, workspace.RestoreSnapshot());
+        Assert.Equal(["DestinationOpenToOtherUsers", "DestinationExistingFilesFormat(1)"], pending);
+    }
+
+    [Fact]
     internal async Task RestoreIntoAFolderWithAnUnreadableSubfolderSaysItWasNotFullyRead()
     {
         using var workspace = new BackupWorkspace();
@@ -134,6 +149,7 @@ public sealed class RestoreSafetyTests
         _ = (await workspace.CreateAsync()).Completed();
         var locked = workspace.Root.CreateDirectory(Path.Join("restore", "locked"));
         _ = workspace.Root.WriteFile(Path.Join("restore", "locked", "hidden.txt"), DeterministicData.CompressibleBytes(1_000, 105));
+        UnixPermissions.KeepOtherUsersOut(workspace.RestorePath);
         using var denial = DirectoryAccess.DenyListingOrSkip(locked);
 
         var pending = (await workspace.RestoreAsync()).PendingWarnings();

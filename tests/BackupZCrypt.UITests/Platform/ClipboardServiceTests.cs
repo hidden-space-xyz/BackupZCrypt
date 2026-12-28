@@ -149,6 +149,45 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
         });
     }
 
+    [Fact]
+    internal async Task OverlappingCopiesLeaveOnlyTheClearOfTheLastOnePending()
+    {
+        await session.RunAsync(async () =>
+        {
+            using var host = TestWindow.Show(new Border(), 200, 200);
+            var clipboard = await EmptyClipboardOfAsync(host.Window);
+            var time = new FakeTimeProvider();
+            using var service = new ClipboardService(() => clipboard, time);
+
+            await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern");
+            var copies = new List<Task<bool>>();
+            var clears = new List<Task<bool>?>();
+
+            for (var repeat = 0; repeat < 3; repeat++)
+            {
+                copies.Add(service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
+                clears.Add(service.ScheduledClear);
+            }
+
+            Assert.All(await Task.WhenAll(copies), Assert.True);
+            time.Advance(TimeSpan.FromSeconds(20));
+            await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern");
+            time.Advance(ClipboardService.SensitiveTextLifetime - TimeSpan.FromTicks(1));
+
+            foreach (var clear in clears)
+            {
+                Assert.False(await FinishedClearAsync(clear));
+            }
+
+            Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
+
+            time.Advance(TimeSpan.FromTicks(1));
+
+            Assert.True(await FinishedClearAsync(service.ScheduledClear));
+            Assert.Null(await clipboard.TryGetTextAsync());
+        });
+    }
+
     [Theory]
     [InlineData(typeof(COMException))]
     [InlineData(typeof(TimeoutException))]

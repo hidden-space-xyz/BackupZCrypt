@@ -2,7 +2,7 @@ namespace BackupZCrypt.IntegrationTests.Support;
 
 /// <summary>
 /// Sets and reads the Unix permission bits of files and folders in the tests that skip themselves on
-/// Windows, which has none.
+/// Windows, which has none, and makes a folder private in the tests that run everywhere.
 /// </summary>
 internal static class UnixPermissions
 {
@@ -32,5 +32,13 @@ internal static class UnixPermissions
         }
 
         File.SetUnixFileMode(path, mode);
+    }
+
+    internal static void KeepOtherUsersOut(string directoryPath)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(directoryPath, OwnerOnlyFolder);
+        }
     }
 }

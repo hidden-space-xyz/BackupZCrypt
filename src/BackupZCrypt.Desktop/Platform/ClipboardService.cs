@@ -179,6 +179,10 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// refuses the write; the secret copied before is then still cleared when it was due. The clipboard is
     /// resolved only here, because the main window no longer exposes it by the time the application exits.
     /// </para>
+    /// <para>
+    /// Copies may overlap, as while the user holds the copy keys down, so the new clear takes the place of the
+    /// previous one before that one is cancelled, and every clear but the last is cancelled.
+    /// </para>
     /// </remarks>
     public async Task<bool> SetSensitiveTextAsync(string text)
     {
@@ -189,15 +193,16 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
             return false;
         }
 
-        if (this.pendingClear is not null)
-        {
-            await this.pendingClear.CancelAsync();
-            this.pendingClear.Dispose();
-        }
-
+        var previousClear = this.pendingClear;
         this.pendingClear = new CancellationTokenSource();
         this.clearSecret = () => ClearAsync(clipboard, text);
         this.ScheduledClear = this.ClearLaterAsync(this.clearSecret, this.pendingClear.Token);
+
+        if (previousClear is not null)
+        {
+            await previousClear.CancelAsync();
+            previousClear.Dispose();
+        }
 
         return true;
     }

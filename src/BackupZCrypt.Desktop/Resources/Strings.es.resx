@@ -184,7 +184,7 @@
     <value>Restaurar una copia</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Selecciona la carpeta de la copia, que es la que contiene el archivo manifest.bzc, y la carpeta de destino, e introduce la contraseña de la copia. Los archivos se recuperan con su estructura de carpetas, sus fechas de modificación y sus atributos. Los archivos de la carpeta de destino que tengan el mismo nombre se sobrescriben; una advertencia lo indica antes de empezar. Los permisos de las carpetas no se guardan en la copia: en Linux y macOS, solo tú puedes abrir las carpetas que crea la restauración.</value>
+    <value>Selecciona la carpeta de la copia, que es la que contiene el archivo manifest.bzc, y la carpeta de destino, e introduce la contraseña de la copia. Los archivos se recuperan con su estructura de carpetas, sus fechas de modificación y sus atributos. Los archivos de la carpeta de destino que tengan el mismo nombre se sobrescriben; una advertencia lo indica antes de empezar. Los permisos de las carpetas no se guardan en la copia: en Linux y macOS, solo tú puedes abrir las carpetas que crea la restauración, si la unidad admite permisos.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verificar una copia</value>
@@ -793,7 +793,7 @@
     <value>No se pudo leer el manifiesto de la copia (manifest.bzc): {0}</value>
   </data>
   <data name="DestinationOpenToOtherUsers" xml:space="preserve">
-    <value>Es posible que otros usuarios de este equipo puedan abrir la carpeta de destino, y la copia no guarda los permisos de las carpetas. Después de restaurar, podrían leer archivos que solo estaban protegidos por una carpeta privada. Para evitarlo, cambia los permisos de la carpeta de destino o escribe la ruta de una que todavía no exista, que solo tú podrás abrir.</value>
+    <value>Es posible que otros usuarios de este equipo puedan abrir la carpeta de destino, y la copia no guarda los permisos de las carpetas. Después de restaurar, podrían leer archivos que solo estaban protegidos por una carpeta privada. Para evitarlo, cambia los permisos de la carpeta de destino o escribe la ruta de una que todavía no exista, que solo tú podrás abrir si su unidad admite permisos.</value>
   </data>
   <data name="DestinationNotFullyRead" xml:space="preserve">
     <value>No se pudo leer toda la carpeta de destino, así que puede contener archivos que no se han contado. Los que tengan el mismo nombre que un archivo de la copia se sobrescribirán.</value>

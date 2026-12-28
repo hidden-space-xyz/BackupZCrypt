@@ -650,15 +650,33 @@ internal sealed class BackupRequestValidator(
     /// <remarks>
     /// A restore creates its own folders for their owner only, but an existing one keeps its permissions,
     /// and the files in it are restored with the permissions they had, which may have been private only
-    /// because of the folder they were in.
+    /// because of the folder they were in. A folder whose permissions cannot be read counts as one other
+    /// users can open, so the failure neither hides the risk nor stops the checks that follow.
     /// </remarks>
     /// <param name="destinationPath">The normalized destination path.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
     private void CheckDestinationAccess(string destinationPath, List<LocalizableMessage> warnings)
     {
-        if (fileOperations.DirectoryExists(destinationPath) && fileOperations.IsOpenToOtherUsers(destinationPath))
+        if (fileOperations.DirectoryExists(destinationPath) && this.MayBeOpenToOtherUsers(destinationPath))
         {
             warnings.Add(new LocalizableMessage(MessageCode.DestinationOpenToOtherUsers));
+        }
+    }
+
+    /// <summary>
+    /// Determines whether other users may be able to open an existing folder.
+    /// </summary>
+    /// <param name="directoryPath">The folder to inspect.</param>
+    /// <returns><see langword="true"/> unless its permissions are known to keep other users out.</returns>
+    private bool MayBeOpenToOtherUsers(string directoryPath)
+    {
+        try
+        {
+            return fileOperations.IsOpenToOtherUsers(directoryPath);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return true;
         }
     }
 
