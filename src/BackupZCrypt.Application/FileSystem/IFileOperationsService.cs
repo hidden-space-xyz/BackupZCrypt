@@ -49,12 +49,36 @@ public interface IFileOperationsService
     public bool IsReparsePoint(string path);
 
     /// <summary>
+    /// Determines whether the permissions of an existing directory give any access to an account other
+    /// than its owner.
+    /// </summary>
+    /// <param name="directoryPath">The existing directory to inspect; a link is followed.</param>
+    /// <returns>
+    /// <see langword="true"/> when the group or other accounts have any permission on the directory.
+    /// Always <see langword="false"/> on Windows, which has no Unix permission bits.
+    /// </returns>
+    public bool IsOpenToOtherUsers(string directoryPath);
+
+    /// <summary>
     /// Creates the specified directory, including any missing parent directories.
     /// </summary>
     /// <param name="directoryPath">The directory path to create.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>A task that completes when the directory has been created.</returns>
     public Task CreateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates the specified directory, including any missing parent directories, so that only its owner
+    /// can open the ones it creates. A directory that already exists keeps its permissions.
+    /// </summary>
+    /// <remarks>
+    /// On Windows, which has no Unix permission bits, a new directory inherits the access of its parent,
+    /// as with <see cref="CreateDirectoryAsync"/>.
+    /// </remarks>
+    /// <param name="directoryPath">The directory path to create.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that completes when the directory has been created.</returns>
+    public Task CreatePrivateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a directory only if it is empty.

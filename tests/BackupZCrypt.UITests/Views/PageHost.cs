@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 
 using BackupZCrypt.Application.Backup;
+using BackupZCrypt.Desktop.Controls;
 using BackupZCrypt.Desktop.ViewModels;
 using BackupZCrypt.Desktop.Views;
 using BackupZCrypt.Domain.Algorithms;
@@ -74,6 +75,7 @@ internal sealed class PageHost<TViewModel> : IDisposable
             var view = createView();
             view.DataContext = page.ViewModel;
             page.Host = TestWindow.Show(view, height: windowHeight);
+            PasswordTextBox.SetSecretCopier(page.Window, services.Clipboard.SetSensitiveTextAsync);
             return page;
         }
         catch

@@ -898,7 +898,7 @@ public sealed class BackupRequestValidatorTests
         var fixture = new Fixture(withSourceFile: false);
         _ = fixture.FileSystem.AddFile(Path.Join(Source, "a.bin"), new byte[600]);
         _ = fixture.FileSystem.AddFile(Path.Join(Source, "b.bin"), new byte[400]);
-        _ = fixture.Storage.GetAvailableFreeSpace(TestPaths.SystemRoot).Returns(available);
+        _ = fixture.Storage.GetAvailableFreeSpace(Destination).Returns(available);
 
         var warnings = await fixture.WarningsAsync(Create());
 
@@ -991,6 +991,39 @@ public sealed class BackupRequestValidatorTests
     }
 
     [Fact]
+    internal async Task ARestoreIntoAnExistingFolderOtherUsersCanOpenWarnsBeforeAnythingElse()
+    {
+        var fixture = new Fixture();
+        fixture.FileSystem.MarkOpenToOtherUsers(fixture.FileSystem.AddDirectory(Destination));
+
+        MessageAssert.Equal(
+            [MessageAssert.Message(MessageCode.DestinationOpenToOtherUsers)],
+            await fixture.WarningsAsync(Restore())
+        );
+
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "a.txt"), [1]);
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.DestinationOpenToOtherUsers),
+                MessageAssert.Message(MessageCode.DestinationExistingFilesFormat, 1),
+            ],
+            await fixture.WarningsAsync(Restore())
+        );
+    }
+
+    [Theory]
+    [InlineData("create")]
+    [InlineData("update")]
+    internal async Task ADestinationOtherUsersCanOpenRaisesNoWarningForAnEncryptedBackup(string operation)
+    {
+        var fixture = new Fixture();
+        fixture.FileSystem.MarkOpenToOtherUsers(fixture.FileSystem.AddDirectory(Destination));
+
+        Assert.Empty(await fixture.WarningsAsync(Request(operation)));
+    }
+
+    [Fact]
     internal async Task ARestoreIntoAMissingOrEmptyFolderRaisesNoWarning()
     {
         var fixture = new Fixture();
@@ -1000,6 +1033,141 @@ public sealed class BackupRequestValidatorTests
         _ = fixture.FileSystem.AddDirectory(Path.Join(Destination, "empty-sub"));
 
         Assert.Empty(await fixture.WarningsAsync(Restore()));
+    }
+
+    [Fact]
+    internal async Task ARestoreWhoseDestinationCannotBeListedCountsTheFilesTheWalkFindsAndSaysItWasNotFullyRead()
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "a.txt"), [1]);
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "sub", "b.txt"), [1]);
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "deep", "hidden.txt"), [1]);
+        fixture.FileSystem.MarkInaccessible(Path.Join(Destination, "deep"));
+        fixture.FileSystem.Fault = static (operation, _) =>
+            operation is FileOperation.ListFiles ? new PathTooLongException() : null;
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.DestinationExistingFilesFormat, 2),
+                MessageAssert.Message(MessageCode.DestinationNotFullyRead),
+            ],
+            warnings
+        );
+    }
+
+    [Fact]
+    internal async Task ARestoreWarnsWhenAFolderOfItsDestinationCannotBeListedEvenIfNoFileIsFound()
+    {
+        var fixture = new Fixture();
+        fixture.FileSystem.MarkInaccessible(fixture.FileSystem.AddDirectory(Path.Join(Destination, "sub", "denied")));
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DestinationNotFullyRead)], warnings);
+    }
+
+    [Fact]
+    internal async Task ARestoreWhoseDestinationCanBeListedButNotWalkedKeepsTheCountAndSaysItWasNotFullyRead()
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "a.txt"), [1]);
+        fixture.FileSystem.Fault = static (operation, _) =>
+            operation is FileOperation.Scan ? new IOException("bad sector") : null;
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(MessageCode.DestinationExistingFilesFormat, 1),
+                MessageAssert.Message(MessageCode.DestinationNotFullyRead),
+            ],
+            warnings
+        );
+    }
+
+    [Fact]
+    internal async Task ARestoreWhoseDestinationCanBeNeitherListedNorWalkedSaysItWasNotFullyRead()
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "a.txt"), [1]);
+        fixture.FileSystem.Fault = static (operation, path) =>
+            operation is FileOperation.ListFiles or FileOperation.Scan ? new UnauthorizedAccessException(path) : null;
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DestinationNotFullyRead)], warnings);
+    }
+
+    [Fact]
+    internal async Task ARestoreCountsWhatTheListingFindsWhenTheWalkFindsMoreInAListableDestination()
+    {
+        var walk = Scan(
+            new ScannedFile(Path.Join(Destination, "a.txt"), 1, InMemoryFileSystem.DefaultWriteTime),
+            new ScannedFile(Path.Join(Destination, "placeholder.txt"), 1, InMemoryFileSystem.DefaultWriteTime),
+            new ScannedFile(Path.Join(Destination, "cloud", "b.txt"), 1, InMemoryFileSystem.DefaultWriteTime)
+        );
+        var fixture = new Fixture(scan: walk);
+        _ = fixture.FileSystem.AddFile(Path.Join(Destination, "a.txt"), [1]);
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DestinationExistingFilesFormat, 1)], warnings);
+    }
+
+    [Fact]
+    internal async Task ARestoreRaisesNoWarningWhenOnlyTheWalkFindsFilesInAListableDestination()
+    {
+        var walk = Scan(new ScannedFile(Path.Join(Destination, "placeholder.txt"), 1, InMemoryFileSystem.DefaultWriteTime));
+        var fixture = new Fixture(scan: walk);
+        _ = fixture.FileSystem.AddDirectory(Destination);
+
+        Assert.Empty(await fixture.WarningsAsync(Restore()));
+    }
+
+    [Fact]
+    internal async Task ARestoreRaisesNoWarningAboutUnlistedFoldersItRefusesToWriteInto()
+    {
+        var cloud = Path.Join(Destination, "cloud");
+        var walk = ScanWithUnlisted(
+            new InaccessibleDirectory(cloud, new IOException("offline")),
+            new InaccessibleDirectory(Path.Join(cloud, "sub", "deeper"), new IOException("offline")),
+            new InaccessibleDirectory(Path.Join(Destination, "trailing."), new UnreachableNameException())
+        );
+        var fixture = new Fixture(scan: walk);
+        fixture.FileSystem.MarkReparsePoint(fixture.FileSystem.AddDirectory(cloud));
+
+        Assert.Empty(await fixture.WarningsAsync(Restore()));
+    }
+
+    [Fact]
+    internal async Task ARestoreWarnsAboutAnUnlistedFolderThatCannotBeInspected()
+    {
+        var unlisted = Path.Join(Destination, "deep");
+        var fixture = new Fixture(scan: ScanWithUnlisted(new InaccessibleDirectory(unlisted, new PathTooLongException())));
+        _ = fixture.FileSystem.AddDirectory(Destination);
+        fixture.FileSystem.Fault = (operation, path) =>
+            operation is FileOperation.Probe && string.Equals(path, unlisted, StringComparison.Ordinal)
+                ? new PathTooLongException()
+                : null;
+
+        var warnings = await fixture.WarningsAsync(Restore());
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DestinationNotFullyRead)], warnings);
+    }
+
+    [Theory]
+    [InlineData(nameof(FileOperation.ListFiles))]
+    [InlineData(nameof(FileOperation.Scan))]
+    internal async Task CancellingTheReadingOfARestoreDestinationCancelsTheAnalysis(string cancelled)
+    {
+        var fixture = new Fixture();
+        _ = fixture.FileSystem.AddDirectory(Destination);
+        fixture.FileSystem.Fault = (operation, _) =>
+            operation == Enum.Parse<FileOperation>(cancelled) ? new OperationCanceledException() : null;
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => fixture.AnalyzeAsync(Restore()));
     }
 
     [Fact]
@@ -1171,6 +1339,14 @@ public sealed class BackupRequestValidatorTests
         var scan = Substitute.For<IDirectoryScanService>();
         _ = scan.ScanDirectoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new DirectoryScan(files, [], [], []));
+        return scan;
+    }
+
+    private static IDirectoryScanService ScanWithUnlisted(params InaccessibleDirectory[] directories)
+    {
+        var scan = Substitute.For<IDirectoryScanService>();
+        _ = scan.ScanDirectoryAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new DirectoryScan([], [], directories, []));
         return scan;
     }
 

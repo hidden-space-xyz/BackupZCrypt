@@ -11,10 +11,11 @@ namespace BackupZCrypt.Application.Backup;
 /// Validates backup requests against the file system and storage, collecting blocking errors
 /// (invalid paths, missing sources, unusable or breached passwords, a destination holding other data)
 /// and advisory warnings (low disk space, weak passwords, a breach check that could not be completed,
-/// entries that will be skipped, a backup that will be replaced, files a restore may overwrite).
+/// entries that will be skipped, a backup that will be replaced, files a restore may overwrite, a restore
+/// into a folder other users can open).
 /// </summary>
 /// <param name="fileOperations">The service used to inspect files and directories.</param>
-/// <param name="directoryScanService">The service used to walk the source tree.</param>
+/// <param name="directoryScanService">The service used to walk the source tree and the destination of a restore.</param>
 /// <param name="systemStorage">The service used to query drive readiness, format, and free space.</param>
 /// <param name="passwordService">The service used to assess password strength and check passwords against known data breaches.</param>
 /// <param name="algorithmCatalog">The catalog of algorithms this build can write an archive with.</param>
@@ -123,9 +124,9 @@ internal sealed class BackupRequestValidator(
 
     /// <summary>
     /// Analyzes a request without errors for advisory warnings: low free space and a FAT32 destination
-    /// for a create, a backup a create will replace, source entries a create or update will skip, files
-    /// a restore may overwrite, and, on a create, a weak password or a breach check that could not be
-    /// completed.
+    /// for a create, a backup a create will replace, source entries a create or update will skip, a
+    /// restore into a folder other users can open, files a restore may overwrite, and, on a create, a weak
+    /// password or a breach check that could not be completed.
     /// </summary>
     /// <remarks>
     /// Every probe is advisory and never fails the operation: a failure part-way through returns the
@@ -183,6 +184,7 @@ internal sealed class BackupRequestValidator(
                     break;
 
                 case RestoreBackupRequest:
+                    this.CheckDestinationAccess(destinationPath, warnings);
                     await this.CheckExistingDestinationFilesAsync(
                         destinationPath,
                         warnings,
@@ -588,7 +590,7 @@ internal sealed class BackupRequestValidator(
         }
 
         var requiredSpace = (long)(totalBytes * 1.2);
-        var available = systemStorage.GetAvailableFreeSpace(destinationDrive);
+        var available = systemStorage.GetAvailableFreeSpace(destinationPath);
         if (available >= 0 && available < requiredSpace)
         {
             warnings.Add(
@@ -643,12 +645,36 @@ internal sealed class BackupRequestValidator(
     }
 
     /// <summary>
-    /// Warns when a restore is about to write into a destination that already holds files.
+    /// Warns when a restore is about to write into an existing destination other users can open.
     /// </summary>
+    /// <remarks>
+    /// A restore creates its own folders for their owner only, but an existing one keeps its permissions,
+    /// and the files in it are restored with the permissions they had, which may have been private only
+    /// because of the folder they were in.
+    /// </remarks>
     /// <param name="destinationPath">The normalized destination path.</param>
     /// <param name="warnings">The list the findings are appended to.</param>
-    /// <param name="cancellationToken">A token to cancel the listing.</param>
-    /// <returns>A task that completes once the destination has been listed.</returns>
+    private void CheckDestinationAccess(string destinationPath, List<LocalizableMessage> warnings)
+    {
+        if (fileOperations.DirectoryExists(destinationPath) && fileOperations.IsOpenToOtherUsers(destinationPath))
+        {
+            warnings.Add(new LocalizableMessage(MessageCode.DestinationOpenToOtherUsers));
+        }
+    }
+
+    /// <summary>
+    /// Warns when a restore is about to write into a destination that already holds files, and when that
+    /// destination could not be read completely to find out.
+    /// </summary>
+    /// <remarks>
+    /// The listing gives the number of files, but it passes over a folder it is denied and fails as a whole
+    /// on any other folder it cannot open. A walk that records such folders tells whether some were missed,
+    /// and gives the number of files when the listing fails.
+    /// </remarks>
+    /// <param name="destinationPath">The normalized destination path.</param>
+    /// <param name="warnings">The list the findings are appended to.</param>
+    /// <param name="cancellationToken">A token to cancel the listing and the walk.</param>
+    /// <returns>A task that completes once the destination has been listed and walked.</returns>
     private async Task CheckExistingDestinationFilesAsync(
         string destinationPath,
         List<LocalizableMessage> warnings,
@@ -660,14 +686,104 @@ internal sealed class BackupRequestValidator(
             return;
         }
 
-        var existingFiles = await fileOperations.GetFilesAsync(destinationPath, cancellationToken);
+        var listedFiles = await this.CountListedFilesAsync(destinationPath, cancellationToken);
+        var scan = await this.TryScanDestinationAsync(destinationPath, cancellationToken);
+        var existingFiles = listedFiles ?? scan?.Files.Count ?? 0;
 
-        if (existingFiles.Length > 0)
+        if (existingFiles > 0)
         {
             warnings.Add(
-                new LocalizableMessage(MessageCode.DestinationExistingFilesFormat, existingFiles.Length)
+                new LocalizableMessage(MessageCode.DestinationExistingFilesFormat, existingFiles)
             );
         }
+
+        if (
+            listedFiles is null
+            || scan is null
+            || scan.InaccessibleDirectories.Any(directory => this.RestoreMayWriteInto(destinationPath, directory))
+        )
+        {
+            warnings.Add(new LocalizableMessage(MessageCode.DestinationNotFullyRead));
+        }
+    }
+
+    /// <summary>
+    /// Counts the files the listing of a restore destination returns.
+    /// </summary>
+    /// <param name="destinationPath">The normalized destination path.</param>
+    /// <param name="cancellationToken">A token to cancel the listing.</param>
+    /// <returns>The number of files, or <see langword="null"/> when the listing fails.</returns>
+    private async Task<int?> CountListedFilesAsync(string destinationPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await fileOperations.GetFilesAsync(destinationPath, cancellationToken)).Length;
+        }
+        catch (Exception exception)
+            when (exception is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Walks a restore destination, recording the folders that cannot be listed.
+    /// </summary>
+    /// <param name="destinationPath">The normalized destination path.</param>
+    /// <param name="cancellationToken">A token to cancel the walk.</param>
+    /// <returns>The outcome of the walk, or <see langword="null"/> when it fails.</returns>
+    private async Task<DirectoryScan?> TryScanDestinationAsync(string destinationPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await directoryScanService.ScanDirectoryAsync(destinationPath, cancellationToken);
+        }
+        catch (Exception exception)
+            when (exception is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a restore could replace files in a folder of its destination that could not be
+    /// listed.
+    /// </summary>
+    /// <remarks>
+    /// A restore refuses names the system cannot reach by their path and folders at or below a reparse
+    /// point, so an unlisted folder of either kind hides no file it could replace. A folder that cannot be
+    /// inspected counts as one the restore could write into.
+    /// </remarks>
+    /// <param name="destinationPath">The normalized destination path.</param>
+    /// <param name="directory">The folder below the destination that could not be listed.</param>
+    /// <returns><see langword="true"/> unless the restore is known to refuse the folder.</returns>
+    private bool RestoreMayWriteInto(string destinationPath, InaccessibleDirectory directory)
+    {
+        if (directory.Error is UnreachableNameException)
+        {
+            return false;
+        }
+
+        try
+        {
+            for (
+                var current = directory.Path;
+                current is not null && current.Length > destinationPath.Length;
+                current = Path.GetDirectoryName(current)
+            )
+            {
+                if (fileOperations.IsReparsePoint(current))
+                {
+                    return false;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return true;
+        }
+
+        return true;
     }
 
     /// <summary>

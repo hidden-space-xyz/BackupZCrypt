@@ -38,6 +38,27 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
         DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing");
 
     /// <summary>
+    /// The format that asks the clipboard managers of Linux desktops not to record what is copied, when its value
+    /// is <c>secret</c>.
+    /// </summary>
+    private static readonly DataFormat<byte[]> PasswordManagerHintFormat =
+        DataFormat.CreateBytesPlatformFormat("x-kde-passwordManagerHint");
+
+    /// <summary>
+    /// The format whose presence tells the clipboard managers of macOS that what is copied is confidential,
+    /// whatever its value.
+    /// </summary>
+    private static readonly DataFormat<byte[]> ConcealedFormat =
+        DataFormat.CreateBytesPlatformFormat("org.nspasteboard.ConcealedType");
+
+    /// <summary>
+    /// The format whose presence tells the clipboard managers of macOS that what is copied stays only briefly,
+    /// whatever its value.
+    /// </summary>
+    private static readonly DataFormat<byte[]> TransientFormat =
+        DataFormat.CreateBytesPlatformFormat("org.nspasteboard.TransientType");
+
+    /// <summary>
     /// The clock the secret lifetime is measured with.
     /// </summary>
     private readonly TimeProvider timeProvider;
@@ -85,8 +106,27 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     internal Task<bool>? ScheduledClear { get; private set; }
 
     /// <summary>
-    /// Copies the supplied text to a clipboard, kept out of the clipboard history on Windows, unless the platform
-    /// refuses the write, as Windows does while another program keeps the clipboard open.
+    /// Gets the formats that ask the programs of a platform not to keep a copied secret, each with the value it is
+    /// offered with.
+    /// </summary>
+    /// <param name="isWindows">Whether the platform is Windows.</param>
+    /// <param name="isMacOS">Whether the platform is macOS; one that is neither is treated as a Linux desktop.</param>
+    /// <returns>The formats to offer next to the text of the secret.</returns>
+    internal static (DataFormat<byte[]> Format, byte[] Value)[] GetSecretMarkers(bool isWindows, bool isMacOS)
+    {
+        if (isWindows)
+        {
+            return [(HistoryExclusionFormat, [1])];
+        }
+
+        return isMacOS
+            ? [(ConcealedFormat, [1]), (TransientFormat, [1])]
+            : [(PasswordManagerHintFormat, "secret"u8.ToArray())];
+    }
+
+    /// <summary>
+    /// Copies the supplied text to a clipboard, marked as a secret that clipboard histories should not keep, unless
+    /// the platform refuses the write, as Windows does while another program keeps the clipboard open.
     /// </summary>
     /// <remarks>
     /// The transfer object is disposed only once the clipboard write has completed, by which point the
@@ -102,9 +142,9 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     {
         var item = DataTransferItem.CreateText(text);
 
-        if (OperatingSystem.IsWindows())
+        foreach (var (format, value) in GetSecretMarkers(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()))
         {
-            item.Set(HistoryExclusionFormat, [1]);
+            item.Set(format, value);
         }
 
         using var dataTransfer = new DataTransfer();
@@ -129,8 +169,9 @@ internal sealed class ClipboardService : IClipboardService, IDisposable
     /// Clipboard managers and other programs can read whatever stays on the clipboard, so a copied
     /// password is cleared after the secret lifetime, or when the application exits if that comes first, but
     /// only if the clipboard still holds it: whatever the user copied since is left alone. A clear that fails
-    /// is tried again until it succeeds. The Windows clipboard history would keep its own copy, so the password
-    /// is offered with the format that keeps it out.
+    /// is tried again until it succeeds. A clipboard history would keep its own copy, so the password is offered
+    /// with the formats that ask each platform to keep it out; a clipboard manager that ignores them may still
+    /// keep one.
     /// </para>
     /// <para>
     /// Nothing is copied when no clipboard can be resolved (with the default constructor, when the application

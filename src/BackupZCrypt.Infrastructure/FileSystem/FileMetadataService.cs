@@ -1,5 +1,7 @@
 using BackupZCrypt.Application.FileSystem;
 
+using Microsoft.Win32.SafeHandles;
+
 namespace BackupZCrypt.Infrastructure.FileSystem;
 
 /// <summary>
@@ -29,39 +31,42 @@ internal sealed class FileMetadataService : IFileMetadataService
     }
 
     /// <summary>
-    /// Applies the recorded modification time first, while the file is still writable, and the
-    /// attributes afterwards. On Unix the permission bits take precedence over the read-only flag,
-    /// which they already express.
+    /// Applies the recorded modification time first and the attributes afterwards, all through the open
+    /// handle of the file, because a path could lead to another file by then. On Unix the permission bits
+    /// take precedence over the read-only flag, which they already express.
     /// </summary>
-    /// <param name="filePath">The path of the restored file.</param>
+    /// <param name="file">The <see cref="FileStream"/> the restored file is written with.</param>
     /// <param name="lastWriteTimeUtc">The modification time to apply, or <see langword="null"/>.</param>
     /// <param name="isReadOnly">Whether to mark the file read-only, or <see langword="null"/>.</param>
     /// <param name="isHidden">Whether to mark the file hidden, or <see langword="null"/>.</param>
     /// <param name="unixMode">The Unix permission bits to apply, or <see langword="null"/>.</param>
+    /// <exception cref="InvalidCastException"><paramref name="file"/> is not a <see cref="FileStream"/>.</exception>
     public void ApplyFileMetadata(
-        string filePath,
+        Stream file,
         DateTime? lastWriteTimeUtc,
         bool? isReadOnly,
         bool? isHidden,
         int? unixMode
     )
     {
+        var handle = ((FileStream)file).SafeFileHandle;
+
         if (lastWriteTimeUtc is { } lastWrite)
         {
-            File.SetLastWriteTimeUtc(filePath, DateTime.SpecifyKind(lastWrite, DateTimeKind.Utc));
+            File.SetLastWriteTimeUtc(handle, DateTime.SpecifyKind(lastWrite, DateTimeKind.Utc));
         }
 
         if (!OperatingSystem.IsWindows())
         {
             if (unixMode is { } mode)
             {
-                File.SetUnixFileMode(filePath, (UnixFileMode)mode & (UnixFileMode)0x1FF);
+                File.SetUnixFileMode(handle, (UnixFileMode)mode & (UnixFileMode)0x1FF);
             }
             else if (isReadOnly is true)
             {
                 File.SetUnixFileMode(
-                    filePath,
-                    File.GetUnixFileMode(filePath)
+                    handle,
+                    File.GetUnixFileMode(handle)
                         & ~(UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)
                 );
             }
@@ -69,24 +74,24 @@ internal sealed class FileMetadataService : IFileMetadataService
             return;
         }
 
-        ApplyRecordedFlags(filePath, isReadOnly, isHidden);
+        ApplyRecordedFlags(handle, isReadOnly, isHidden);
     }
 
     /// <summary>
     /// Writes the recorded hidden and read-only flags to a file's attributes, touching them only when
     /// a recorded flag differs from what the file already carries.
     /// </summary>
-    /// <param name="filePath">The path of the restored file.</param>
+    /// <param name="handle">The open handle of the restored file.</param>
     /// <param name="isReadOnly">Whether the file should be read-only, or <see langword="null"/> to keep it.</param>
     /// <param name="isHidden">Whether the file should be hidden, or <see langword="null"/> to keep it.</param>
-    private static void ApplyRecordedFlags(string filePath, bool? isReadOnly, bool? isHidden)
+    private static void ApplyRecordedFlags(SafeFileHandle handle, bool? isReadOnly, bool? isHidden)
     {
-        var attributes = File.GetAttributes(filePath);
+        var attributes = File.GetAttributes(handle);
         var updated = WithRecordedFlags(attributes, isReadOnly, isHidden);
 
         if (updated != attributes)
         {
-            File.SetAttributes(filePath, updated);
+            File.SetAttributes(handle, updated);
         }
     }
 

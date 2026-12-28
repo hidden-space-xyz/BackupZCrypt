@@ -583,7 +583,8 @@ internal sealed class BackupOperations(
     /// <summary>
     /// Turns a preview into the warnings the user confirms: the files an update removes from the
     /// backup, a source that shares nothing with the backup, and too little free space for the data
-    /// the operation will write.
+    /// the operation will write, or, for a restore, free space that cannot be read. Only the backup says
+    /// how much a restore writes, and it can be far more than the backup itself takes up.
     /// </summary>
     /// <param name="request">The previewed request.</param>
     /// <param name="preview">The preview of the operation.</param>
@@ -626,7 +627,7 @@ internal sealed class BackupOperations(
             return warnings;
         }
 
-        var available = systemStorage.GetAvailableFreeSpace(drive);
+        var available = systemStorage.GetAvailableFreeSpace(destinationPath);
         if (available >= 0 && available < requiredSpace)
         {
             warnings.Add(
@@ -635,6 +636,12 @@ internal sealed class BackupOperations(
                     new ByteCount(available),
                     new ByteCount(requiredSpace)
                 )
+            );
+        }
+        else if (available < 0 && requiredSpace > 0 && request is RestoreBackupRequest)
+        {
+            warnings.Add(
+                new LocalizableMessage(MessageCode.UnknownDiskSpaceFormat, new ByteCount(requiredSpace))
             );
         }
 

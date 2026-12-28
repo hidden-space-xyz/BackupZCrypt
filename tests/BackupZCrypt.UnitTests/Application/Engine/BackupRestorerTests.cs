@@ -160,6 +160,33 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    internal async Task APathThatGrowsTooLongForWindowsOnceRecordedIsReportedWhileTheOthersAreRestored()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows limits the length of a resolved path.");
+        var planted = string.Join('/', [.. Enumerable.Repeat(new string('\uFB2C', 255), 43), "deep.txt"]);
+        var recorded = ManifestPathPolicy.ToManifestPath(planted);
+        Assert.InRange(planted.Length, 1, 12_000);
+        Assert.InRange(recorded.Length, short.MaxValue + 1, int.MaxValue);
+        var engine = await CreatedAsync((planted, [1]), ("ok.txt", [2]));
+
+        var result = await engine.RestoreAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.DecryptionErrorFormat,
+                    recorded,
+                    MessageAssert.Message(MessageCode.ReasonPathTooLong)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.Equal(2, result.Value.TotalFiles);
+        Assert.Equal([2], engine.FileSystem.ReadFile(EngineHarness.RestoredFile("ok.txt")));
+    }
+
+    [Fact]
     internal async Task NamesThatOnlyDifferInCaseClashExactlyWherePathsIgnoreCase()
     {
         var engine = await CreatedAsync(("README.txt", [1]), ("Readme.txt", [2]));
@@ -202,6 +229,37 @@ public sealed class BackupRestorerTests
             result.Value.Errors
         );
         Assert.Equal(1, result.Value.ProcessedFiles);
+    }
+
+    [Fact]
+    internal async Task EveryFolderTheRestoreCreatesIsPrivateAndAnExistingOneIsLeftAsItIs()
+    {
+        var engine = await CreatedAsync(["empty/deeper"], ("a.txt", [1]), ("existing/b.txt", [2]), ("sub/deeper/c.txt", [3]));
+        _ = engine.FileSystem.AddDirectory(EngineHarness.RestoredFile("existing"));
+
+        var result = await engine.RestoreAsync();
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(
+            [
+                EngineHarness.RestoredFile("empty"),
+                EngineHarness.RestoredFile("empty/deeper"),
+                EngineHarness.RestoredFile("sub"),
+                EngineHarness.RestoredFile("sub/deeper"),
+            ],
+            engine.FileSystem.DirectoriesCreatedPrivate
+        );
+    }
+
+    [Fact]
+    internal async Task ARestoreIntoANewFolderCreatesThatFolderPrivate()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+
+        var result = await engine.RestoreAsync();
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal([InMemoryFileSystem.Normalize(EngineHarness.RestorePath)], engine.FileSystem.DirectoriesCreatedPrivate);
     }
 
     [Fact]
@@ -358,6 +416,60 @@ public sealed class BackupRestorerTests
         Assert.True(result.Value.IsSuccess);
         Assert.Equal(384, engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("private.key")).UnixMode);
         Assert.Null(engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("notes.txt")).UnixMode);
+    }
+
+    [Theory]
+    [InlineData(0b110_100_000, 0b110_000_000)]
+    [InlineData(0b110_110_000, 0b110_000_000)]
+    [InlineData(0b111_101_000, 0b111_000_000)]
+    [InlineData(0b110_110_100, 0b110_100_100)]
+    [InlineData(0b111_101_001, 0b111_001_001)]
+    [InlineData(0b110_100_100, 0b110_100_100)]
+    [InlineData(0b111_101_101, 0b111_101_101)]
+    [InlineData(0b110_110_110, 0b110_110_110)]
+    [InlineData(0b110_000_100, 0b110_000_100)]
+    [InlineData(0b100_000_000, 0b100_000_000)]
+    internal async Task AccessOnlyTheGroupHadIsNeverGivenToTheGroupOfTheRestoredFile(int recorded, int restored)
+    {
+        var engine = new EngineHarness();
+        _ = engine.AddSourceFile("a.txt", [1]);
+        engine.FileSystem.SetAttributes(EngineHarness.SourceFile("a.txt"), isReadOnly: false, isHidden: false, unixMode: recorded);
+        Assert.True((await engine.CreateAsync()).IsSuccess);
+
+        Assert.True((await engine.RestoreAsync()).Value.IsSuccess);
+        var applied = engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("a.txt")).UnixMode;
+        engine.FileSystem.Fault = static (operation, _) => operation is FileOperation.ApplyMetadata ? new IOException() : null;
+        Assert.True((await engine.RestoreAsync()).Value.IsSuccess);
+        var created = engine.FileSystem.MetadataOf(EngineHarness.RestoredFile("a.txt")).UnixMode;
+
+        Assert.Equal(recorded, Assert.Single((await engine.ReadManifestAsync()).Files).UnixMode);
+        Assert.Equal(restored, applied);
+        Assert.Equal(restored, created);
+    }
+
+    [Fact]
+    internal async Task RecordedMetadataIsAppliedBeforeTheFileIsPutInPlaceAndNotAfterwards()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        var restored = EngineHarness.RestoredFile("a.txt");
+        int? appliedBefore = null;
+        engine.FileSystem.BeforePublish = _ =>
+        {
+            Assert.False(engine.FileSystem.FileExists(restored));
+            appliedBefore = AppliedCount(engine);
+            return Task.CompletedTask;
+        };
+
+        var result = await engine.RestoreAsync();
+
+        Assert.True(result.Value.IsSuccess);
+        Assert.Equal(1, appliedBefore);
+        Assert.Equal(1, AppliedCount(engine));
+
+        static int AppliedCount(EngineHarness engine)
+        {
+            return engine.FileSystem.Log.Count(static entry => entry.Operation is FileOperation.ApplyMetadata);
+        }
     }
 
     [Fact]
@@ -608,6 +720,65 @@ public sealed class BackupRestorerTests
 
         MessageAssert.Codes([MessageCode.IntegrityErrorFormat], result.Value.Errors);
         Assert.Empty(result.Value.Warnings);
+    }
+
+    [Fact]
+    internal async Task DamagedPacksBehindALinkedChunksFolderAreReportedButNeverRenamed()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]), ("b.txt", [2]));
+        var pack = Assert.Single(engine.PackFiles());
+        await DamageChunkOfAsync(engine, "a.txt");
+        engine.FileSystem.MarkReparsePoint(EngineHarness.ChunksPath);
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal(
+            [
+                MessageAssert.Message(
+                    MessageCode.IntegrityErrorFormat,
+                    "a.txt",
+                    MessageAssert.Message(MessageCode.ReasonDataCorrupted)
+                ),
+            ],
+            result.Value.Errors
+        );
+        Assert.Empty(result.Value.Warnings);
+        Assert.Equal(1, result.Value.ProcessedFiles);
+        Assert.Equal(0, engine.FileSystem.CountOf(FileOperation.MoveFile));
+        Assert.Equal([pack], engine.FileSystem.FileNamesIn(EngineHarness.ChunksPath));
+    }
+
+    [Fact]
+    internal async Task AChunksFolderReplacedByALinkDuringTheVerificationIsLeftUntouched()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        var pack = Assert.Single(engine.PackFiles());
+        await DamageChunkOfAsync(engine, "a.txt");
+        engine.FileSystem.ReadFault = (_, _) =>
+        {
+            engine.FileSystem.MarkReparsePoint(EngineHarness.ChunksPath);
+            return null;
+        };
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Codes([MessageCode.IntegrityErrorFormat], result.Value.Errors);
+        Assert.Empty(result.Value.Warnings);
+        Assert.Equal([pack], engine.FileSystem.FileNamesIn(EngineHarness.ChunksPath));
+    }
+
+    [Fact]
+    internal async Task ADamagedPackIsStillSetAsideWhenTheChosenBackupFolderIsItselfALink()
+    {
+        var engine = await CreatedAsync(("a.txt", [1]));
+        var pack = Assert.Single(engine.PackFiles());
+        await DamageChunkOfAsync(engine, "a.txt");
+        engine.FileSystem.MarkReparsePoint(EngineHarness.BackupPath);
+
+        var result = await engine.VerifyAsync();
+
+        MessageAssert.Equal([MessageAssert.Message(MessageCode.DamagedChunksSetAsideFormat, 1)], result.Value.Warnings);
+        Assert.Equal([pack + BackupConstants.QuarantineExtension], engine.FileSystem.FileNamesIn(EngineHarness.ChunksPath));
     }
 
     private static Task<EngineHarness> CreatedAsync(params (string Path, byte[] Content)[] files)

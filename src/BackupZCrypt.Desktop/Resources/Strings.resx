@@ -184,7 +184,7 @@
     <value>Restore a backup</value>
   </data>
   <data name="HelpRestoreText" xml:space="preserve">
-    <value>Select the backup folder, which is the one that contains the manifest.bzc file, and the destination folder, then enter the backup password. Files are recovered with their folder structure, modification dates, and attributes. Files in the destination folder that have the same name are overwritten; a warning says so before the restore starts.</value>
+    <value>Select the backup folder, which is the one that contains the manifest.bzc file, and the destination folder, then enter the backup password. Files are recovered with their folder structure, modification dates, and attributes. Files in the destination folder that have the same name are overwritten; a warning says so before the restore starts. Folder permissions are not saved in the backup: on Linux and macOS, only you can open the folders that the restore creates.</value>
   </data>
   <data name="HelpVerifyTitle" xml:space="preserve">
     <value>Verify a backup</value>
@@ -607,7 +607,7 @@
     <value>Cannot start or end with a space.</value>
   </data>
   <data name="CopyPasswordTooltip" xml:space="preserve">
-    <value>Copy password (cleared from the clipboard after 30 seconds)</value>
+    <value>Copy password (cleared from the clipboard after 30 seconds, but a clipboard manager may keep a copy)</value>
   </data>
   <data name="CopyPasswordFailed" xml:space="preserve">
     <value>Could not copy the password; another program may be using the clipboard. Try again.</value>
@@ -791,5 +791,14 @@
   </data>
   <data name="ManifestUnreadableFormat" xml:space="preserve">
     <value>Could not read the backup manifest (manifest.bzc): {0}</value>
+  </data>
+  <data name="DestinationOpenToOtherUsers" xml:space="preserve">
+    <value>Other users of this computer may be able to open the destination folder, and a backup does not save folder permissions. After the restore, they could read files that were protected only by a private folder. To avoid that, change the permissions of the destination folder or enter the path of one that does not exist yet, which only you will be able to open.</value>
+  </data>
+  <data name="DestinationNotFullyRead" xml:space="preserve">
+    <value>Could not read all of the destination folder, so it may contain files that were not counted. Those with the same name as a file in the backup will be overwritten.</value>
+  </data>
+  <data name="UnknownDiskSpaceFormat" xml:space="preserve">
+    <value>Could not check the free space at the destination. Restoring this backup writes {0}.</value>
   </data>
 </root>

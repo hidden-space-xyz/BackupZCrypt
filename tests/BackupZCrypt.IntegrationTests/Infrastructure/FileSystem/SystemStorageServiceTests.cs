@@ -34,10 +34,86 @@ public sealed class SystemStorageServiceTests
         {
             Assert.Multiple(
                 () => Assert.False(this.service.IsDriveReady(root), root),
-                () => Assert.Equal(-1, this.service.GetAvailableFreeSpace(root)),
                 () => Assert.Null(this.service.GetDriveFormat(root))
             );
         }
+    }
+
+    [Fact]
+    internal void FreeSpaceIsUnknownWhereNoFolderExists()
+    {
+        Assert.Equal(-1, this.service.GetAvailableFreeSpace(string.Empty));
+        Assert.Equal(-1, this.service.GetAvailableFreeSpace(Path.Join("relative", "folder")));
+
+        if (UnavailableRoots().FirstOrDefault(static root => root.EndsWith('\\')) is { } drive)
+        {
+            Assert.Equal(-1, this.service.GetAvailableFreeSpace(drive));
+            Assert.Equal(-1, this.service.GetAvailableFreeSpace(drive + "folder"));
+        }
+    }
+
+    [Fact]
+    internal void FreeSpaceOfAMissingFolderIsReadAtTheNearestFolderThatExists()
+    {
+        using var directory = new TemporaryDirectory();
+
+        Assert.True(this.service.GetAvailableFreeSpace(directory.Combine("missing", "deeper")) > 0);
+    }
+
+    [Fact]
+    internal void FreeSpaceOfADrivePathWithoutALetterIsRead()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has device paths.");
+        using var directory = new TemporaryDirectory();
+
+        Assert.Multiple(
+            () => Assert.True(this.service.GetAvailableFreeSpace(@"\\?\" + directory.Combine("missing", "deeper")) > 0),
+            () => Assert.True(this.service.GetAvailableFreeSpace(@"\\.\" + directory.Combine("missing", "deeper")) > 0)
+        );
+    }
+
+    [Fact]
+    internal void FreeSpaceOfAFolderWithALongPathIsRead()
+    {
+        using var directory = new TemporaryDirectory();
+        var folder = directory.CreateDirectory(Path.Join([.. Enumerable.Repeat(new string('d', 100), 3)]));
+
+        Assert.Equal(folder, SystemStorageService.FindNearestFolder(folder));
+        Assert.True(this.service.GetAvailableFreeSpace(folder) > 0);
+    }
+
+    [Fact]
+    internal void FreeSpaceIsReadWhereALinkLeadsAndNotOnTheDriveThatHoldsTheLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows counts a link that leads nowhere as a folder.");
+        using var directory = new TemporaryDirectory();
+        var target = directory.CreateDirectory("target");
+        var link = directory.Combine("link");
+        FileSystemLinks.CreateDirectoryLinkOrSkip(link, target);
+
+        Assert.True(this.service.GetAvailableFreeSpace(Path.Join(link, "missing")) > 0);
+
+        Directory.Delete(target);
+
+        Assert.Equal(-1, this.service.GetAvailableFreeSpace(Path.Join(link, "missing")));
+        Assert.True(this.service.GetAvailableFreeSpace(directory.FullPath) > 0);
+    }
+
+    [Fact]
+    internal void RootThatIsNotReadyStaysTheRootOfAFolderThatExistsBelowIt()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has device paths.");
+        using var directory = new TemporaryDirectory();
+        var folder = Enumerable
+            .Range(1, 64)
+            .Select(volume => $@"\\?\GLOBALROOT\Device\HarddiskVolume{volume}{directory.FullPath[2..]}")
+            .FirstOrDefault(Directory.Exists);
+        Assert.SkipWhen(folder is null, "The volume of the temporary folder has no numbered device path.");
+
+        var root = this.service.GetPathRoot(folder!);
+
+        Assert.Equal(@"\\?\GLOBALROOT\", root);
+        Assert.False(this.service.IsDriveReady(root!));
     }
 
     [Fact]
@@ -57,6 +133,7 @@ public sealed class SystemStorageServiceTests
 
         Assert.StartsWith(@"\\localhost\", root, StringComparison.Ordinal);
         Assert.True(this.service.IsDriveReady(root!));
+        Assert.True(this.service.GetAvailableFreeSpace(Path.Join(share, "missing")) > 0);
         Assert.False(this.service.IsDriveReady(@"\\localhost\" + Guid.NewGuid().ToString("N")));
     }
 

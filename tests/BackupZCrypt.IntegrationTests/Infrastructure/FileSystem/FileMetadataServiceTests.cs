@@ -37,10 +37,11 @@ public sealed class FileMetadataServiceTests
     {
         using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
+        using var file = OpenForWriting(path);
 
-        this.service.ApplyFileMetadata(path, Modified, isReadOnly: true, isHidden: null, unixMode: null);
+        this.service.ApplyFileMetadata(file, Modified, isReadOnly: true, isHidden: null, unixMode: null);
         var applied = this.service.GetFileMetadata(path);
-        this.service.ApplyFileMetadata(path, null, isReadOnly: null, isHidden: null, unixMode: null);
+        this.service.ApplyFileMetadata(file, null, isReadOnly: null, isHidden: null, unixMode: null);
         var untouched = this.service.GetFileMetadata(path);
 
         Assert.Multiple(
@@ -57,10 +58,11 @@ public sealed class FileMetadataServiceTests
 
         using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
+        using var file = OpenForWriting(path);
 
-        this.service.ApplyFileMetadata(path, null, isReadOnly: true, isHidden: true, unixMode: null);
+        this.service.ApplyFileMetadata(file, null, isReadOnly: true, isHidden: true, unixMode: null);
         var set = this.service.GetFileMetadata(path);
-        this.service.ApplyFileMetadata(path, null, isReadOnly: false, isHidden: false, unixMode: null);
+        this.service.ApplyFileMetadata(file, null, isReadOnly: false, isHidden: false, unixMode: null);
         var cleared = this.service.GetFileMetadata(path);
 
         Assert.Multiple(
@@ -79,10 +81,33 @@ public sealed class FileMetadataServiceTests
         using var directory = new TemporaryDirectory();
         var path = directory.WriteText("file.txt", "1");
         const int mode = 0b110_100_000;
+        using var file = OpenForWriting(path);
 
-        this.service.ApplyFileMetadata(path, null, isReadOnly: null, isHidden: null, unixMode: mode | 0b1_000_000_000);
+        this.service.ApplyFileMetadata(file, null, isReadOnly: null, isHidden: null, unixMode: mode | 0b1_000_000_000);
 
         Assert.Equal(mode, this.service.GetFileMetadata(path).UnixMode);
+    }
+
+    [Fact]
+    internal void MetadataReachesTheOpenFileAndNotTheOneThatTookItsName()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory.WriteText("file.txt", "1");
+        var moved = directory.Combine("moved.txt");
+        using var file = OpenForWriting(path);
+        File.Move(path, moved);
+        _ = directory.WriteText("file.txt", "other");
+        var other = this.service.GetFileMetadata(path);
+
+        this.service.ApplyFileMetadata(file, Modified, isReadOnly: true, isHidden: null, unixMode: null);
+        var applied = this.service.GetFileMetadata(moved);
+
+        Assert.Multiple(
+            () => Assert.Equal(Modified, applied.LastWriteTimeUtc),
+            () => Assert.True(applied.IsReadOnly),
+            () => Assert.False(other.IsReadOnly),
+            () => Assert.Equal(other, this.service.GetFileMetadata(path))
+        );
     }
 
     [Fact]
@@ -91,5 +116,10 @@ public sealed class FileMetadataServiceTests
         using var directory = new TemporaryDirectory();
 
         _ = Assert.Throws<FileNotFoundException>(() => this.service.GetFileMetadata(directory.Combine("missing.txt")));
+    }
+
+    private static FileStream OpenForWriting(string path)
+    {
+        return new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
     }
 }

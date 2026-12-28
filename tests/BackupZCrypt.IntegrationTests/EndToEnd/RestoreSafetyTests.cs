@@ -1,5 +1,6 @@
 using BackupZCrypt.Application.Backup;
 using BackupZCrypt.Application.Common;
+using BackupZCrypt.Application.FileSystem;
 using BackupZCrypt.Domain.Algorithms;
 using BackupZCrypt.Domain.Archive;
 using BackupZCrypt.IntegrationTests.Support;
@@ -17,6 +18,56 @@ namespace BackupZCrypt.IntegrationTests.EndToEnd;
 public sealed class RestoreSafetyTests
 {
     [Fact]
+    internal async Task FilesPrivateOnlyBecauseOfTheirFolderStayPrivateInTheFoldersARestoreCreatesOutsideWindows()
+    {
+        UnixPermissions.SkipOnWindows();
+
+        using var workspace = new BackupWorkspace();
+        var source = workspace.WriteSource("sub/a.txt", DeterministicData.CompressibleBytes(1_000, 101));
+        _ = workspace.CreateSourceDirectory("empty");
+        UnixPermissions.Set(source, UnixPermissions.SharedFile);
+        UnixPermissions.Set(workspace.SourcePath, UnixPermissions.OwnerOnlyFolder);
+        _ = (await workspace.CreateAsync()).Completed();
+        var destination = Path.Join(workspace.RestorePath, "new");
+
+        var restored = (await workspace.RestoreAsync(workspace.RestoreRequest(destination))).Completed();
+
+        Assert.Empty(restored.Errors);
+        Assert.Multiple(
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(workspace.RestorePath)),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(destination)),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(Path.Join(destination, "empty"))),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(Path.Join(destination, "sub"))),
+            () => Assert.Equal(UnixPermissions.SharedFile, UnixPermissions.Of(Path.Join(destination, "sub", "a.txt")))
+        );
+    }
+
+    [Fact]
+    internal async Task RestoreIntoAFolderOtherUsersCanOpenWritesNothingUntilTheUserAgreesOutsideWindows()
+    {
+        UnixPermissions.SkipOnWindows();
+
+        using var workspace = new BackupWorkspace();
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 102));
+        _ = workspace.WriteSource("sub/b.txt", DeterministicData.CompressibleBytes(1_000, 103));
+        _ = (await workspace.CreateAsync()).Completed();
+        _ = Directory.CreateDirectory(workspace.RestorePath);
+        UnixPermissions.Set(workspace.RestorePath, UnixPermissions.SharedFolder);
+
+        var pending = (await workspace.RestoreAsync()).PendingWarnings();
+        var untouched = Directory.GetFileSystemEntries(workspace.RestorePath);
+        var restored = (await workspace.RestoreAsync(workspace.RestoreRequest(proceed: true))).Completed();
+
+        Assert.Multiple(
+            () => Assert.Equal(["DestinationOpenToOtherUsers"], pending),
+            () => Assert.Empty(untouched),
+            () => Assert.Equal(2, restored.ProcessedFiles),
+            () => Assert.Equal(UnixPermissions.SharedFolder, UnixPermissions.Of(workspace.RestorePath)),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(Path.Join(workspace.RestorePath, "sub")))
+        );
+    }
+
+    [Fact]
     internal async Task RestoreIntoAFolderWithFilesAsksFirstThenReplacesOnlyTheFilesItRestores()
     {
         using var workspace = new BackupWorkspace();
@@ -27,6 +78,12 @@ public sealed class RestoreSafetyTests
         File.SetAttributes(stale, File.GetAttributes(stale) | FileAttributes.ReadOnly);
         var unrelated = workspace.Root.WriteFile(Path.Join("restore", "unrelated.txt"), DeterministicData.CompressibleBytes(300, 83));
         var unrelatedNested = workspace.Root.WriteFile(Path.Join("restore", "sub", "other.txt"), DeterministicData.CompressibleBytes(300, 84));
+
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixPermissions.Set(workspace.RestorePath, UnixPermissions.OwnerOnlyFolder);
+        }
+
         var before = workspace.RestoreSnapshot();
 
         var pending = (await workspace.RestoreAsync()).PendingWarnings();
@@ -46,6 +103,44 @@ public sealed class RestoreSafetyTests
             () => Assert.Equal(before.Files["sub/other.txt"], after.Files["sub/other.txt"]),
             () => Assert.Equal(4, after.Files.Count),
             () => Assert.True(File.Exists(unrelated) && File.Exists(unrelatedNested))
+        );
+    }
+
+    [Fact]
+    internal async Task RestoreIntoAFolderWhoseListingFailsAsksFirstAndTouchesNothing()
+    {
+        using var workspace = new BackupWorkspace();
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 101));
+        _ = (await workspace.CreateAsync()).Completed();
+        _ = workspace.Root.WriteFile(Path.Join("restore", "a.txt"), DeterministicData.CompressibleBytes(1_000, 102));
+        _ = workspace.Root.WriteFile(Path.Join("restore", "sub", "b.txt"), DeterministicData.CompressibleBytes(1_000, 103));
+        var before = workspace.RestoreSnapshot();
+        workspace.Files.Fail(
+            call => call.Operation == nameof(IFileOperationsService.GetFilesAsync) && call.Path == workspace.RestorePath,
+            static () => new PathTooLongException()
+        );
+
+        var pending = (await workspace.RestoreAsync()).PendingWarnings();
+
+        DirectorySnapshot.AssertEquivalent(before, workspace.RestoreSnapshot());
+        Assert.Equal(["DestinationExistingFilesFormat(2)", "DestinationNotFullyRead"], pending);
+    }
+
+    [Fact]
+    internal async Task RestoreIntoAFolderWithAnUnreadableSubfolderSaysItWasNotFullyRead()
+    {
+        using var workspace = new BackupWorkspace();
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(1_000, 104));
+        _ = (await workspace.CreateAsync()).Completed();
+        var locked = workspace.Root.CreateDirectory(Path.Join("restore", "locked"));
+        _ = workspace.Root.WriteFile(Path.Join("restore", "locked", "hidden.txt"), DeterministicData.CompressibleBytes(1_000, 105));
+        using var denial = DirectoryAccess.DenyListingOrSkip(locked);
+
+        var pending = (await workspace.RestoreAsync()).PendingWarnings();
+
+        Assert.Multiple(
+            () => Assert.Equal(["DestinationNotFullyRead"], pending),
+            () => Assert.False(File.Exists(Path.Join(workspace.RestorePath, "a.txt")))
         );
     }
 

@@ -46,6 +46,12 @@ internal sealed class BackupRestorer(
     /// place. Flushing every new file would dominate the restore of many small ones, and one a power
     /// loss leaves empty can be restored again from the backup.
     /// </para>
+    /// <para>
+    /// A backup does not record the permissions of folders, so every folder the restore creates can be
+    /// opened only by its owner: a file that was private because of the folder it was in stays private.
+    /// A folder that already exists keeps its permissions, and the request validation warns before the
+    /// restore starts when other users can open the destination.
+    /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
     /// <param name="destinationPath">The directory into which files are reconstructed.</param>
@@ -93,7 +99,7 @@ internal sealed class BackupRestorer(
             var plan = PlanRestore(manifest, sourcePath, destinationPath, errors);
 
             await fileOperationsService
-                .CreateDirectoryAsync(destinationPath, cancellationToken)
+                .CreatePrivateDirectoryAsync(destinationPath, cancellationToken)
                 .ConfigureAwait(false);
 
             await this.RestoreDirectoriesAsync(
@@ -222,7 +228,8 @@ internal sealed class BackupRestorer(
     /// <see cref="BackupConstants.QuarantineExtension"/> extension once the run has finished. The next
     /// update then regenerates every chunk of that pack from the source, while restore and verify keep
     /// reading its undamaged chunks from the renamed file until that update no longer needs it and
-    /// prunes it.
+    /// prunes it. Nothing is renamed when the chunks folder is a link, because the packs may then
+    /// belong to another backup.
     /// </para>
     /// </remarks>
     /// <param name="sourcePath">The directory containing the backup chunks and manifest.</param>
@@ -300,7 +307,7 @@ internal sealed class BackupRestorer(
                 verifiedBytes += fileEntry.TotalSize;
             }
 
-            var setAside = this.QuarantineChunks(damagedChunks.Keys);
+            var setAside = this.QuarantineChunks(sourcePath, damagedChunks.Keys);
             stopwatch.Stop();
 
             return Result<BackupResult>.Success(
@@ -445,7 +452,7 @@ internal sealed class BackupRestorer(
             {
                 targetPath = RestorePathGuard.ResolveSafeDestination(destinationPath, entry.OriginalPath);
             }
-            catch (InvalidDataException exception)
+            catch (Exception exception) when (FileFailures.IsConfinedToOneFile(exception))
             {
                 errors.Add(
                     new LocalizableMessage(
@@ -521,7 +528,7 @@ internal sealed class BackupRestorer(
 
                 RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, targetPath);
                 await fileOperationsService
-                    .CreateDirectoryAsync(targetPath, cancellationToken)
+                    .CreatePrivateDirectoryAsync(targetPath, cancellationToken)
                     .ConfigureAwait(false);
                 RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, targetPath);
             }
@@ -541,11 +548,16 @@ internal sealed class BackupRestorer(
     /// <summary>
     /// Renames the packs holding damaged chunks so the next update regenerates their chunks. A pack
     /// that cannot be renamed, for example on read-only media or because an earlier verification
-    /// already set it aside, is left as it is.
+    /// already set it aside, is left as it is, and so is one in a chunks folder reached through a
+    /// link, which may belong to another backup.
     /// </summary>
+    /// <param name="backupRoot">The backup folder being verified.</param>
     /// <param name="damagedChunks">The damaged chunks found during verification, with the pack each one is in.</param>
     /// <returns>The number of damaged chunks whose pack was set aside.</returns>
-    private int QuarantineChunks(IEnumerable<(string PackFile, ChunkHash ChunkHash)> damagedChunks)
+    private int QuarantineChunks(
+        string backupRoot,
+        IEnumerable<(string PackFile, ChunkHash ChunkHash)> damagedChunks
+    )
     {
         var count = 0;
 
@@ -557,10 +569,16 @@ internal sealed class BackupRestorer(
         {
             try
             {
+                RestorePathGuard.EnsureNoReparsePointDescendants(
+                    fileOperationsService,
+                    backupRoot,
+                    Path.GetDirectoryName(pack.Key)!
+                );
                 fileOperationsService.MoveFile(pack.Key, pack.Key + BackupConstants.QuarantineExtension);
                 count += pack.Count();
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception)
+                when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 continue;
             }
@@ -612,13 +630,19 @@ internal sealed class BackupRestorer(
 
     /// <summary>
     /// Reconstructs one backed-up file on disk, creating its parent directory, writing the decrypted
-    /// chunks to a path confined to the restore root, and then applying the recorded modification time
-    /// and attributes.
+    /// chunks to a path confined to the restore root, and applying the recorded modification time and
+    /// attributes before the file is put in place.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The parent directory is checked for links and created before the first file restored into it, and
     /// not again for the ones that follow, so a link another program puts in its place during the run is
     /// not noticed. A directory deleted since is checked and created again.
+    /// </para>
+    /// <para>
+    /// Nothing is applied to the file by its path once it is in place, because anyone who can write to
+    /// its folder could have put a link to another file there.
+    /// </para>
     /// </remarks>
     /// <param name="fileEntry">The manifest entry describing the file and its chunks.</param>
     /// <param name="destFilePath">The resolved path the file is written to.</param>
@@ -641,6 +665,7 @@ internal sealed class BackupRestorer(
     )
     {
         var destDir = Path.GetDirectoryName(destFilePath)!;
+        var unixMode = WithoutGroupOnlyAccess(fileEntry.UnixMode);
         var started = false;
         var written = false;
 
@@ -659,13 +684,16 @@ internal sealed class BackupRestorer(
                 await fileOperationsService
                     .WriteFileAtomicallyAsync(
                         destFilePath,
-                        (destStream, token) =>
+                        async (destStream, token) =>
                         {
                             started = true;
-                            return reader.ReadFileAsync(fileEntry, destStream, tracker, budget, token);
+                            await reader
+                                .ReadFileAsync(fileEntry, destStream, tracker, budget, token)
+                                .ConfigureAwait(false);
+                            this.TryApplyMetadata(destStream, fileEntry, unixMode);
                         },
                         WriteDurability.WhenReplacing,
-                        fileEntry.UnixMode,
+                        unixMode,
                         cancellationToken
                     )
                     .ConfigureAwait(false);
@@ -676,8 +704,21 @@ internal sealed class BackupRestorer(
                 _ = readyFolders.TryRemove(destDir, out _);
             }
         }
+    }
 
-        this.TryApplyMetadata(destFilePath, fileEntry);
+    /// <summary>
+    /// Takes from recorded Unix permission bits the access only the file's group had. A backup does not
+    /// record which group that was, and a restored file belongs to whichever group the system gives it,
+    /// so its group may do only what everyone may.
+    /// </summary>
+    /// <param name="recordedMode">The recorded permission bits, or <see langword="null"/>.</param>
+    /// <returns>The permission bits to restore, or <see langword="null"/> when none were recorded.</returns>
+    private static int? WithoutGroupOnlyAccess(int? recordedMode)
+    {
+        const int groupBits = 0b111_000;
+        const int everyoneBits = 0b111;
+
+        return recordedMode & (~groupBits | ((recordedMode & everyoneBits) << 3));
     }
 
     /// <summary>
@@ -699,28 +740,29 @@ internal sealed class BackupRestorer(
     {
         RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, folder);
         await fileOperationsService
-            .CreateDirectoryAsync(folder, cancellationToken)
+            .CreatePrivateDirectoryAsync(folder, cancellationToken)
             .ConfigureAwait(false);
         RestorePathGuard.EnsureNoReparsePointDescendants(fileOperationsService, destinationPath, folder);
         readyFolders[folder] = 0;
     }
 
     /// <summary>
-    /// Applies the modification time and attributes recorded for a restored file. The content is
-    /// already in place, so a file system that cannot store them leaves the file as written.
+    /// Applies the modification time and attributes recorded for a file whose content has just been
+    /// written. A file system that cannot store them leaves the file as written.
     /// </summary>
-    /// <param name="filePath">The restored file.</param>
+    /// <param name="file">The stream the file was written with, still open.</param>
     /// <param name="fileEntry">The manifest entry carrying the recorded metadata.</param>
-    private void TryApplyMetadata(string filePath, ChunkManifestFileEntry fileEntry)
+    /// <param name="unixMode">The Unix permission bits to restore, or <see langword="null"/>.</param>
+    private void TryApplyMetadata(Stream file, ChunkManifestFileEntry fileEntry, int? unixMode)
     {
         try
         {
             fileMetadataService.ApplyFileMetadata(
-                filePath,
+                file,
                 fileEntry.LastWriteTimeUtc,
                 fileEntry.Attributes?.HasFlag(ManifestFileAttributes.ReadOnly),
                 fileEntry.Attributes?.HasFlag(ManifestFileAttributes.Hidden),
-                fileEntry.UnixMode
+                unixMode
             );
         }
         catch (Exception exception)

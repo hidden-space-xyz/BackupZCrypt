@@ -29,6 +29,22 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     private static readonly TimeSpan FirstRenameDelay = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
+    /// The permission bits that let only the owner of a directory open it.
+    /// </summary>
+    private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    /// <summary>
+    /// The permission bits that give access to an account other than the owner.
+    /// </summary>
+    private const UnixFileMode AnyOtherUser =
+        UnixFileMode.GroupRead
+        | UnixFileMode.GroupWrite
+        | UnixFileMode.GroupExecute
+        | UnixFileMode.OtherRead
+        | UnixFileMode.OtherWrite
+        | UnixFileMode.OtherExecute;
+
+    /// <summary>
     /// Enumerates files recursively under <paramref name="directoryPath"/>, skipping inaccessible
     /// entries. Reparse points of every kind (symbolic links, junctions, and others) are neither
     /// descended into nor returned, so traversal cannot cycle, descend outside the source tree, or copy
@@ -101,6 +117,13 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
         return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
     }
 
+    /// <inheritdoc/>
+    public bool IsOpenToOtherUsers(string directoryPath)
+    {
+        return !OperatingSystem.IsWindows()
+            && (File.GetUnixFileMode(directoryPath) & AnyOtherUser) is not UnixFileMode.None;
+    }
+
     /// <summary>
     /// Creates the specified directory (and any missing parents) on a background thread.
     /// </summary>
@@ -113,6 +136,56 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     )
     {
         _ = await Task.Run(() => Directory.CreateDirectory(directoryPath), cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the specified directory (and any missing parents) on a background thread so that only its
+    /// owner can open the ones it creates.
+    /// </summary>
+    /// <param name="directoryPath">The directory path to create.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that completes when the directory has been created.</returns>
+    public async Task CreatePrivateDirectoryAsync(
+        string directoryPath,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await Task.Run(() => CreatePrivateDirectory(directoryPath), cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates a directory and its missing parents, outermost first, each with owner-only permissions
+    /// outside Windows.
+    /// </summary>
+    /// <remarks>
+    /// The missing parents are created one by one because
+    /// <see cref="Directory.CreateDirectory(string, UnixFileMode)"/> gives the mode only to the last
+    /// directory and the default one to the parents it creates.
+    /// </remarks>
+    /// <param name="directoryPath">The directory path to create.</param>
+    private static void CreatePrivateDirectory(string directoryPath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            _ = Directory.CreateDirectory(directoryPath);
+            return;
+        }
+
+        var missing = new Stack<string>();
+
+        for (
+            var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directoryPath));
+            !string.IsNullOrEmpty(current) && !Directory.Exists(current);
+            current = Path.GetDirectoryName(current)
+        )
+        {
+            missing.Push(current);
+        }
+
+        while (missing.TryPop(out var directory))
+        {
+            _ = Directory.CreateDirectory(directory, OwnerOnly);
+        }
     }
 
     /// <inheritdoc/>
@@ -359,8 +432,8 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     }
 
     /// <summary>
-    /// Deletes the temporary file a failed write left behind, without letting a failure to delete it
-    /// replace the exception that failed the write.
+    /// Deletes the temporary file a failed write left behind, even if the writer had already made it
+    /// read-only, without letting a failure to delete it replace the exception that failed the write.
     /// </summary>
     /// <param name="tempPath">The temporary file to delete.</param>
     /// <returns><see langword="true"/> if the file is gone; otherwise, <see langword="false"/>.</returns>
@@ -368,6 +441,7 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
     {
         try
         {
+            ClearReadOnlyAttribute(tempPath);
             File.Delete(tempPath);
             return true;
         }
@@ -467,9 +541,10 @@ internal sealed class FileOperationsService(TimeProvider? timeProvider = null) :
 
     /// <summary>
     /// Clears the read-only attribute of an existing file on Windows, where it would otherwise stop
-    /// the file from being replaced, for example when a backup is restored again into the same folder.
+    /// the file from being replaced, for example when a backup is restored again into the same folder,
+    /// or deleted.
     /// </summary>
-    /// <param name="filePath">The file about to be replaced.</param>
+    /// <param name="filePath">The file about to be replaced or deleted.</param>
     private static void ClearReadOnlyAttribute(string filePath)
     {
         if (OperatingSystem.IsWindows())

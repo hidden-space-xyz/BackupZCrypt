@@ -87,6 +87,62 @@ public sealed class FileOperationsServiceTests
     }
 
     [Fact]
+    internal async Task CreatePrivateDirectoryCreatesEveryMissingFolderAndAcceptsAnExistingOne()
+    {
+        using var directory = new TemporaryDirectory();
+        var folder = directory.Combine("a", "b", "c");
+
+        await this.service.CreatePrivateDirectoryAsync(folder + Path.DirectorySeparatorChar, BackupWorkspace.Token);
+        var file = directory.WriteText(Path.Join("a", "b", "c", "kept.txt"), "1");
+        await this.service.CreatePrivateDirectoryAsync(folder, BackupWorkspace.Token);
+
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    internal async Task CreatePrivateDirectoryLetsOnlyTheOwnerOpenWhatItCreatesAndLeavesTheRestAsItWasOutsideWindows()
+    {
+        UnixPermissions.SkipOnWindows();
+
+        using var directory = new TemporaryDirectory();
+        var existing = directory.CreateDirectory("existing");
+        UnixPermissions.Set(existing, UnixPermissions.SharedFolder);
+
+        await this.service.CreatePrivateDirectoryAsync(Path.Join(existing, "a", "b"), BackupWorkspace.Token);
+
+        Assert.Multiple(
+            () => Assert.Equal(UnixPermissions.SharedFolder, UnixPermissions.Of(existing)),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(Path.Join(existing, "a"))),
+            () => Assert.Equal(UnixPermissions.OwnerOnlyFolder, UnixPermissions.Of(Path.Join(existing, "a", "b")))
+        );
+    }
+
+    [Theory]
+    [InlineData(0b111_000_000, false)]
+    [InlineData(0b111_101_101, true)]
+    [InlineData(0b111_001_000, true)]
+    [InlineData(0b111_000_001, true)]
+    internal void IsOpenToOtherUsersReportsAnyGroupOrOtherPermissionOutsideWindows(int mode, bool expected)
+    {
+        UnixPermissions.SkipOnWindows();
+
+        using var directory = new TemporaryDirectory();
+        UnixPermissions.Set(directory.FullPath, (UnixFileMode)mode);
+
+        Assert.Equal(expected, this.service.IsOpenToOtherUsers(directory.FullPath));
+    }
+
+    [Fact]
+    internal void IsOpenToOtherUsersIsNeverReportedOnWindows()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has no Unix permission bits.");
+
+        using var directory = new TemporaryDirectory();
+
+        Assert.False(this.service.IsOpenToOtherUsers(directory.FullPath));
+    }
+
+    [Fact]
     internal void DeleteEmptyDirectoryRefusesAFolderThatStillHoldsAFile()
     {
         using var directory = new TemporaryDirectory();
@@ -285,6 +341,32 @@ public sealed class FileOperationsServiceTests
             () => Assert.Equal("previous", File.ReadAllText(path)),
             () => Assert.Equal([path], Directory.GetFiles(directory.FullPath))
         );
+    }
+
+    [Fact]
+    internal async Task WriteFileAtomicallyThatFailsRemovesATemporaryFileItsWriterMadeReadOnly()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory.Combine("target.txt");
+        var metadata = new FileMetadataService();
+        bool? readOnly = null;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => this.service.WriteFileAtomicallyAsync(
+                path,
+                (stream, _) =>
+                {
+                    metadata.ApplyFileMetadata(stream, null, isReadOnly: true, isHidden: null, unixMode: null);
+                    readOnly = metadata.GetFileMetadata(Assert.Single(Directory.GetFiles(directory.FullPath))).IsReadOnly;
+                    throw new InvalidOperationException("writer failed");
+                },
+                WriteDurability.Always,
+                cancellationToken: BackupWorkspace.Token
+            )
+        );
+
+        Assert.True(readOnly);
+        Assert.Empty(Directory.GetFileSystemEntries(directory.FullPath));
     }
 
     [Fact]

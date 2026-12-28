@@ -88,10 +88,22 @@ internal sealed class InterceptingFileOperations(IFileOperationsService inner) :
         return inner.IsReparsePoint(path);
     }
 
+    public bool IsOpenToOtherUsers(string directoryPath)
+    {
+        this.Intercept(nameof(this.IsOpenToOtherUsers), directoryPath);
+        return inner.IsOpenToOtherUsers(directoryPath);
+    }
+
     public async Task CreateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default)
     {
         this.Intercept(nameof(this.CreateDirectoryAsync), directoryPath);
         await inner.CreateDirectoryAsync(directoryPath, cancellationToken);
+    }
+
+    public async Task CreatePrivateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default)
+    {
+        this.Intercept(nameof(this.CreatePrivateDirectoryAsync), directoryPath);
+        await inner.CreatePrivateDirectoryAsync(directoryPath, cancellationToken);
     }
 
     public void DeleteEmptyDirectory(string directoryPath)

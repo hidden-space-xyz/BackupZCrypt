@@ -523,7 +523,7 @@ public sealed class BackupOperationsTests
     {
         var fixture = new Fixture { UpdatePreview = Result<BackupPreview>.Success(new BackupPreview(2, 5000, 2, [], 1000)) };
         _ = fixture.FileSystem.AddDirectory(Destination);
-        _ = fixture.Storage.GetAvailableFreeSpace(TestPaths.SystemRoot).Returns(available);
+        _ = fixture.Storage.GetAvailableFreeSpace(Destination).Returns(available);
 
         var result = await fixture.RunAsync("update");
 
@@ -544,7 +544,7 @@ public sealed class BackupOperationsTests
     internal async Task ARestoreWarnsWhenTheDestinationDriveCannotHoldEveryFile()
     {
         var fixture = new Fixture { RestorePreview = Result<BackupPreview>.Success(new BackupPreview(2, 5000, 2, [], 0)) };
-        _ = fixture.Storage.GetAvailableFreeSpace(TestPaths.SystemRoot).Returns(4999);
+        _ = fixture.Storage.GetAvailableFreeSpace(Destination).Returns(4999);
 
         var result = await fixture.RunAsync("restore");
 
@@ -553,6 +553,30 @@ public sealed class BackupOperationsTests
             result.Value.PendingWarnings
         );
         _ = fixture.Storage.Received().GetPathRoot(Destination);
+    }
+
+    [Theory]
+    [InlineData(5000, true)]
+    [InlineData(0, false)]
+    internal async Task ARestoreAsksFirstWhenTheFreeSpaceForItsFilesCannotBeRead(long totalBytes, bool asks)
+    {
+        var fixture = new Fixture { RestorePreview = Result<BackupPreview>.Success(new BackupPreview(2, totalBytes, 2, [], 0)) };
+        _ = fixture.Storage.GetAvailableFreeSpace(Destination).Returns(-1);
+
+        var result = await fixture.RunAsync("restore");
+
+        if (asks)
+        {
+            MessageAssert.Equal(
+                [MessageAssert.Message(MessageCode.UnknownDiskSpaceFormat, new ByteCount(5000))],
+                result.Value.PendingWarnings
+            );
+            Assert.Null(result.Value.Completion);
+        }
+        else
+        {
+            Assert.Same(fixture.EngineResult, result.Value.Completion);
+        }
     }
 
     [Theory]

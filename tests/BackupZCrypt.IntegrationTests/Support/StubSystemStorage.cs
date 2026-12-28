@@ -17,7 +17,7 @@ internal sealed class StubSystemStorage(long availableFreeSpace) : ISystemStorag
         return Path.GetPathRoot(fullPath);
     }
 
-    public long GetAvailableFreeSpace(string rootPath)
+    public long GetAvailableFreeSpace(string fullPath)
     {
         return availableFreeSpace;
     }

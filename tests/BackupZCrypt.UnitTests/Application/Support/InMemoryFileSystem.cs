@@ -24,6 +24,10 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     private readonly HashSet<string> inaccessible = new(StringComparer.Ordinal);
 
+    private readonly HashSet<string> openToOtherUsers = new(StringComparer.Ordinal);
+
+    private readonly HashSet<string> createdPrivate = new(StringComparer.Ordinal);
+
     private readonly ConcurrentQueue<(FileOperation Operation, string Path)> log = new();
 
     private readonly ConcurrentQueue<(string Path, WriteDurability Durability)> writes = new();
@@ -42,6 +46,17 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
     public IReadOnlyList<MemoryRandomAccessFile> RandomAccessFiles => [.. this.randomAccessFiles];
 
+    public IReadOnlyList<string> DirectoriesCreatedPrivate
+    {
+        get
+        {
+            lock (this.gate)
+            {
+                return [.. this.createdPrivate.Order(StringComparer.Ordinal)];
+            }
+        }
+    }
+
     public static string Normalize(string path)
     {
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -53,7 +68,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
         lock (this.gate)
         {
-            this.AddDirectoryLocked(normalized);
+            _ = this.AddDirectoryLocked(normalized);
         }
 
         return normalized;
@@ -67,7 +82,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
         lock (this.gate)
         {
-            this.AddDirectoryLocked(Path.GetDirectoryName(normalized)!);
+            _ = this.AddDirectoryLocked(Path.GetDirectoryName(normalized)!);
             this.files[normalized] = new FileNode([.. content], lastWriteTimeUtc ?? DefaultWriteTime);
         }
 
@@ -98,6 +113,14 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         lock (this.gate)
         {
             _ = this.inaccessible.Add(Normalize(path));
+        }
+    }
+
+    public void MarkOpenToOtherUsers(string path)
+    {
+        lock (this.gate)
+        {
+            _ = this.openToOtherUsers.Add(Normalize(path));
         }
     }
 
@@ -236,19 +259,29 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         }
     }
 
-    public Task CreateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default)
+    public bool IsOpenToOtherUsers(string directoryPath)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var normalized = this.Record(FileOperation.CreateDirectory, directoryPath);
+        var normalized = this.Record(FileOperation.Probe, directoryPath);
 
         lock (this.gate)
         {
-            if (this.files.ContainsKey(normalized))
-            {
-                throw new IOException("A file exists at " + normalized);
-            }
+            return this.openToOtherUsers.Contains(normalized);
+        }
+    }
 
-            this.AddDirectoryLocked(normalized);
+    public Task CreateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default)
+    {
+        _ = this.CreateDirectory(directoryPath, cancellationToken);
+        return Task.CompletedTask;
+    }
+
+    public Task CreatePrivateDirectoryAsync(string directoryPath, CancellationToken cancellationToken = default)
+    {
+        var created = this.CreateDirectory(directoryPath, cancellationToken);
+
+        lock (this.gate)
+        {
+            this.createdPrivate.UnionWith(created);
         }
 
         return Task.CompletedTask;
@@ -338,7 +371,7 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
             }
         }
 
-        using var stream = new MemoryStream();
+        using var stream = new UnpublishedFileStream(normalized, unixMode);
         await writer(stream, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -349,7 +382,8 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
 
         lock (this.gate)
         {
-            this.files[normalized] = new FileNode(stream.ToArray(), DefaultWriteTime) { UnixMode = unixMode };
+            stream.Node.Content = stream.ToArray();
+            this.files[normalized] = stream.Node;
         }
     }
 
@@ -439,22 +473,21 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
     }
 
     public void ApplyFileMetadata(
-        string filePath,
+        Stream file,
         DateTime? lastWriteTimeUtc,
         bool? isReadOnly,
         bool? isHidden,
         int? unixMode
     )
     {
-        var node = this.Node(FileOperation.ApplyMetadata, filePath);
+        var unpublished = (UnpublishedFileStream)file;
+        _ = this.Record(FileOperation.ApplyMetadata, unpublished.FinalPath);
 
-        lock (this.gate)
-        {
-            node.LastWriteTimeUtc = lastWriteTimeUtc ?? node.LastWriteTimeUtc;
-            node.IsReadOnly = isReadOnly ?? node.IsReadOnly;
-            node.IsHidden = isHidden ?? node.IsHidden;
-            node.UnixMode = unixMode ?? node.UnixMode;
-        }
+        var node = unpublished.Node;
+        node.LastWriteTimeUtc = lastWriteTimeUtc ?? node.LastWriteTimeUtc;
+        node.IsReadOnly = isReadOnly ?? node.IsReadOnly;
+        node.IsHidden = isHidden ?? node.IsHidden;
+        node.UnixMode = unixMode ?? node.UnixMode;
     }
 
     private string Record(FileOperation operation, string path)
@@ -480,15 +513,33 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         }
     }
 
-    private void AddDirectoryLocked(string normalized)
+    private List<string> CreateDirectory(string directoryPath, CancellationToken cancellationToken)
     {
-        for (var current = normalized; current is not null; current = Path.GetDirectoryName(current))
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalized = this.Record(FileOperation.CreateDirectory, directoryPath);
+
+        lock (this.gate)
         {
-            if (!this.directories.Add(current))
-            {
-                return;
-            }
+            return this.files.ContainsKey(normalized)
+                ? throw new IOException("A file exists at " + normalized)
+                : this.AddDirectoryLocked(normalized);
         }
+    }
+
+    private List<string> AddDirectoryLocked(string normalized)
+    {
+        List<string> added = [];
+
+        for (
+            var current = normalized;
+            current is not null && this.directories.Add(current);
+            current = Path.GetDirectoryName(current)
+        )
+        {
+            added.Add(current);
+        }
+
+        return added;
     }
 
     private List<(string Path, bool IsDirectory)> ChildrenLocked(string directory)
@@ -526,5 +577,17 @@ internal sealed class InMemoryFileSystem : IFileOperationsService, IDirectorySca
         {
             return new FileMetadata(this.Content.LongLength, this.LastWriteTimeUtc, this.IsReadOnly, this.IsHidden, this.UnixMode);
         }
+    }
+
+    /// <summary>
+    /// The stream a file is written with before it is published, carrying the metadata it will have.
+    /// </summary>
+    /// <param name="finalPath">The normalized path the file is published at.</param>
+    /// <param name="unixMode">The Unix permission bits the file is created with, if any.</param>
+    private sealed class UnpublishedFileStream(string finalPath, int? unixMode) : MemoryStream
+    {
+        public string FinalPath { get; } = finalPath;
+
+        public FileNode Node { get; } = new([], DefaultWriteTime) { UnixMode = unixMode };
     }
 }

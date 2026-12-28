@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+
 using BackupZCrypt.Application.FileSystem;
 
 namespace BackupZCrypt.Infrastructure.FileSystem;
@@ -16,6 +19,16 @@ internal sealed class SystemStorageService : ISystemStorageService
     private const string SharePrefix = @"\\";
 
     /// <summary>
+    /// The start of a Windows path the system takes as it is, whatever its length.
+    /// </summary>
+    private const string ExtendedPrefix = @"\\?\";
+
+    /// <summary>
+    /// The start of a Windows path that names a device.
+    /// </summary>
+    private const string DevicePrefix = @"\\.\";
+
+    /// <summary>
     /// Returns the path that identifies the volume holding the supplied path: its root on Windows (for
     /// example, <c>C:\</c> or <c>\\server\share</c>), and elsewhere the nearest existing folder.
     /// </summary>
@@ -27,15 +40,32 @@ internal sealed class SystemStorageService : ISystemStorageService
     }
 
     /// <summary>
-    /// Returns the number of bytes available on the drive identified by <paramref name="rootPath"/>.
+    /// Returns the number of bytes available on the volume that holds the nearest existing folder at or
+    /// above <paramref name="fullPath"/>.
     /// </summary>
-    /// <param name="rootPath">The drive root to inspect.</param>
-    /// <returns>The available free space in bytes, or <c>-1</c> if the drive is not ready or cannot be read.</returns>
-    public long GetAvailableFreeSpace(string rootPath)
+    /// <remarks>
+    /// <see cref="DriveInfo"/> only takes drive letters on Windows and reports the drive itself, so there the
+    /// system is asked about the folder, which also covers network shares, device paths, links to another
+    /// drive or share, and volumes mounted in a folder.
+    /// </remarks>
+    /// <param name="fullPath">The path to inspect, which need not exist.</param>
+    /// <returns>The available free space in bytes, or <c>-1</c> if it cannot be read.</returns>
+    public long GetAvailableFreeSpace(string fullPath)
     {
         try
         {
-            var driveInfo = new DriveInfo(rootPath);
+            var folder = FindNearestFolder(fullPath);
+            if (string.IsNullOrEmpty(folder))
+            {
+                return -1;
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                return GetDiskFreeSpaceEx(ToExtendedFolderPath(folder), out var available, 0, 0) ? available : -1;
+            }
+
+            var driveInfo = new DriveInfo(folder);
             return driveInfo.IsReady ? driveInfo.AvailableFreeSpace : -1;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -111,4 +141,48 @@ internal sealed class SystemStorageService : ISystemStorageService
 
         return Path.GetPathRoot(fullPath);
     }
+
+    /// <summary>
+    /// Writes the path of a folder the way the free space query needs it: with a trailing separator, which a
+    /// network share requires, and in the extended form, which has no length limit.
+    /// </summary>
+    /// <param name="folder">The absolute path of the folder.</param>
+    /// <returns>The path to query.</returns>
+    [SupportedOSPlatform("windows")]
+    private static string ToExtendedFolderPath(string folder)
+    {
+        var path = Path.GetFullPath(folder);
+        if (!Path.EndsInDirectorySeparator(path))
+        {
+            path += Path.DirectorySeparatorChar;
+        }
+
+        if (!path.StartsWith(SharePrefix, StringComparison.Ordinal))
+        {
+            return ExtendedPrefix + path;
+        }
+
+        return path.StartsWith(ExtendedPrefix, StringComparison.Ordinal) || path.StartsWith(DevicePrefix, StringComparison.Ordinal)
+            ? path
+            : ExtendedPrefix + @"UNC\" + path[SharePrefix.Length..];
+    }
+
+    /// <summary>
+    /// Reads the free space of the volume that holds a folder, following links and mount points.
+    /// </summary>
+    /// <param name="directoryName">The folder, with a trailing separator.</param>
+    /// <param name="freeBytesAvailable">Receives the number of bytes the current user may still write.</param>
+    /// <param name="totalNumberOfBytes">Zero, as the size of the volume is not requested.</param>
+    /// <param name="totalNumberOfFreeBytes">Zero, as the free space of all users is not requested.</param>
+    /// <returns><see langword="true"/> if the free space was read; otherwise <see langword="false"/>.</returns>
+    [SupportedOSPlatform("windows")]
+    [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceEx(
+        string directoryName,
+        out long freeBytesAvailable,
+        nint totalNumberOfBytes,
+        nint totalNumberOfFreeBytes
+    );
 }

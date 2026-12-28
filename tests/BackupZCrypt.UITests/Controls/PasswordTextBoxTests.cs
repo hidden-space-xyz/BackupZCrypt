@@ -1,18 +1,24 @@
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Threading;
 
 using BackupZCrypt.Application.Passwords;
 using BackupZCrypt.Desktop.Controls;
+using BackupZCrypt.TestUtilities.Desktop;
 using BackupZCrypt.UITests.Headless;
 
 namespace BackupZCrypt.UITests.Controls;
 
 /// <summary>
 /// Tests the password box: it is drawn as a text box, takes no more characters than a backup password may have,
-/// and never hands the typed text to an accessibility client while it is masked.
+/// never hands the typed text to an accessibility client while it is masked, and lets the revealed text reach a
+/// clipboard only as a secret.
 /// </summary>
 /// <param name="session">The headless session the box is shown in.</param>
 public sealed class PasswordTextBoxTests(HeadlessSession session)
@@ -154,6 +160,171 @@ public sealed class PasswordTextBoxTests(HeadlessSession session)
         });
 
         Assert.Equal((AutomationControlType.Edit, "Enter the password", false, true), description);
+    }
+
+    [Theory]
+    [InlineData('\0')]
+    [InlineData('●')]
+    internal async Task RevealedTextIsCopiedAndCutOnlyAsASecret(char passwordChar)
+    {
+        await session.RunAsync(async () =>
+        {
+            var clipboard = new FakeClipboardService();
+            var box = new PasswordTextBox { PasswordChar = passwordChar, RevealPassword = true, Text = "s3cret!" };
+            using var host = TestWindow.Show(box, 400, 200);
+            PasswordTextBox.SetSecretCopier(host.Window, clipboard.SetSensitiveTextAsync);
+            await host.Window.Clipboard!.SetTextAsync("sentinel");
+            Assert.True(box.Focus());
+            (box.SelectionStart, box.SelectionEnd) = (0, 6);
+
+            host.Window.PressKey(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            Assert.Equal(["s3cret"], clipboard.Writes);
+            Assert.Equal("s3cret!", box.Text);
+
+            host.Window.PressKey(Key.X, PhysicalKey.X, RawInputModifiers.Control);
+            Assert.Equal(["s3cret", "s3cret"], clipboard.Writes);
+            Assert.Equal("!", box.Text);
+            Assert.Equal("sentinel", await host.Window.Clipboard!.TryGetTextAsync());
+        });
+    }
+
+    [Fact]
+    internal async Task CutKeepsTheTextThatCouldNotBeCopied()
+    {
+        await session.RunAsync(() =>
+        {
+            var clipboard = new FakeClipboardService { IsBusy = true };
+            var box = new PasswordTextBox { Text = "s3cret!" };
+            using var host = TestWindow.Show(box, 400, 200);
+            PasswordTextBox.SetSecretCopier(host.Window, clipboard.SetSensitiveTextAsync);
+
+            box.SelectAll();
+            box.Cut();
+
+            Assert.Empty(clipboard.Writes);
+            Assert.Equal("s3cret!", box.Text);
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 7, "")]
+    [InlineData(0, 3, "s3cret!")]
+    internal async Task CutDeletesTheCopiedTextOnlyWhileItIsStillSelected(int start, int end, string expected)
+    {
+        await session.RunAsync(async () =>
+        {
+            var copy = new TaskCompletionSource<bool>();
+            var box = new PasswordTextBox { Text = "s3cret!" };
+            using var host = TestWindow.Show(box, 400, 200);
+            PasswordTextBox.SetSecretCopier(host.Window, _ => copy.Task);
+
+            box.SelectAll();
+            box.Cut();
+            Assert.Equal("s3cret!", box.Text);
+            (box.SelectionStart, box.SelectionEnd) = (start, end);
+            copy.SetResult(true);
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+
+            Assert.Equal(expected, box.Text ?? string.Empty);
+        });
+    }
+
+    [Fact]
+    internal async Task NothingIsCopiedOrCutWithoutASecretCopier()
+    {
+        await session.RunAsync(async () =>
+        {
+            var box = new PasswordTextBox { Text = "s3cret!" };
+            using var host = TestWindow.Show(box, 400, 200);
+            await host.Window.Clipboard!.SetTextAsync("sentinel");
+
+            box.SelectAll();
+            box.Copy();
+            box.Cut();
+
+            Assert.Equal("sentinel", await host.Window.Clipboard!.TryGetTextAsync());
+            Assert.Equal("s3cret!", box.Text);
+        });
+    }
+
+    [Theory]
+    [InlineData('\0', "drag")]
+    [InlineData('●', "drag")]
+    [InlineData('●', "double click")]
+    [InlineData('●', "double tap")]
+    internal async Task SelectingRevealedTextDoesNotPublishItToThePrimarySelection(char passwordChar, string gesture)
+    {
+        await session.RunAsync(async () =>
+        {
+            var password = new PasswordTextBox { PasswordChar = passwordChar, RevealPassword = true };
+
+            Assert.Equal(("secret", "secret"), await SelectWithPrimarySelectionAsync(new TextBox(), gesture));
+            Assert.Equal(("secret", "sentinel"), await SelectWithPrimarySelectionAsync(password, gesture));
+        });
+    }
+
+    [Fact]
+    internal async Task TappingPlacesTheCaretWhereATextBoxDoes()
+    {
+        var (stock, password) = await session.RunAsync(() => (CaretAfterTapping(new TextBox()), CaretAfterTapping(new PasswordTextBox())));
+
+        Assert.InRange(stock, 1, 5);
+        Assert.Equal(stock, password);
+    }
+
+    private static async Task<(string Selected, string? Published)> SelectWithPrimarySelectionAsync(TextBox box, string gesture)
+    {
+        box.Text = "secret";
+        using var host = TestWindow.Show(box, 400, 200);
+        PrimarySelection.OfferTo(host.Window);
+        await host.Window.Clipboard!.SetTextAsync("sentinel");
+        var (start, middle, end) = TextPointsOf(box, host.Window);
+
+        switch (gesture)
+        {
+            case "drag":
+                host.Window.MouseDown(start, MouseButton.Left);
+                host.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+                host.Window.MouseUp(end, MouseButton.Left);
+                break;
+            case "double click":
+                host.Window.MouseClickAt(middle);
+                host.Window.MouseClickAt(middle);
+                break;
+            default:
+                host.Window.TouchEnd(host.Window.TouchBegin(middle), middle);
+                host.Window.TouchEnd(host.Window.TouchBegin(middle), middle);
+                break;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        return (box.SelectedText, await host.Window.Clipboard!.TryGetTextAsync());
+    }
+
+    private static int CaretAfterTapping(TextBox box)
+    {
+        box.Text = "secret";
+        using var host = TestWindow.Show(box, 400, 200);
+        var (_, middle, _) = TextPointsOf(box, host.Window);
+
+        host.Window.TouchEnd(host.Window.TouchBegin(middle), middle);
+        Dispatcher.UIThread.RunJobs();
+
+        return box.CaretIndex;
+    }
+
+    private static (Point Start, Point Middle, Point End) TextPointsOf(TextBox box, Window window)
+    {
+        var presenter = box.Descendants<TextPresenter>().Single();
+        var line = presenter.TextLayout.TextLines[0];
+        var origin = presenter.TranslatePoint(new Point(0, line.Height / 2), window);
+        Assert.NotNull(origin);
+
+        return (
+            origin.Value,
+            origin.Value + new Point(line.WidthIncludingTrailingWhitespace / 2, 0),
+            origin.Value + new Point(line.WidthIncludingTrailingWhitespace, 0)
+        );
     }
 
     private static IValueProvider ValueProviderOf(PasswordTextBox box)

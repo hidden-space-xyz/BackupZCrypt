@@ -9,10 +9,13 @@ using Avalonia.Layout;
 using BackupZCrypt.Application.Common;
 using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Desktop;
+using BackupZCrypt.Desktop.Controls;
 using BackupZCrypt.Desktop.Platform;
 using BackupZCrypt.Desktop.Resources;
 using BackupZCrypt.Desktop.ViewModels;
 using BackupZCrypt.Desktop.Views;
+using BackupZCrypt.TestUtilities.Data;
+using BackupZCrypt.TestUtilities.Desktop;
 using BackupZCrypt.TestUtilities.Fakes;
 using BackupZCrypt.UITests.Headless;
 using BackupZCrypt.UITests.Hosting;
@@ -82,6 +85,25 @@ public sealed class AppTests(HeadlessSession session)
             Assert.Equal(startup.Store.GetFilePath<BackupCreationSettings>(), settings.SettingsFilePath);
             Assert.IsType<CreateBackupViewModel>(shell.CurrentPage);
             Assert.False(window.IsVisible);
+        });
+    }
+
+    [Fact]
+    internal async Task StartupMakesThePasswordBoxesOfTheMainWindowCopyAsASecret()
+    {
+        await session.RunAsync(() =>
+        {
+            using var startup = new Startup();
+            startup.Run();
+            using var host = TestWindow.Show(Assert.IsType<MainWindow>(startup.Lifetime.MainWindow));
+            var password = host.Window.ByAutomationId<PasswordTextBox>("CreatePassword");
+            password.TypeText(TestPasswords.Strong);
+            host.Window.ByAutomationId<ToggleButton>("CreateRevealPassword").MouseClick();
+
+            password.SelectAll();
+            password.Copy();
+
+            Assert.Equal([TestPasswords.Strong], startup.Clipboard.Writes);
         });
     }
 
@@ -260,13 +282,15 @@ public sealed class AppTests(HeadlessSession session)
                 ApplicationLifetime = this.Lifetime,
                 ServiceOverrides = services =>
                 {
-                    DesktopServices.Configure(services, this.Store, new(), new(), new());
+                    DesktopServices.Configure(services, this.Store, new(), this.Clipboard, new());
                     configure?.Invoke(services);
                 },
             };
         }
 
         public InMemorySettingsStore Store { get; } = new();
+
+        public FakeClipboardService Clipboard { get; } = new();
 
         public IResourceDictionary Resources => this.app.Resources;
 

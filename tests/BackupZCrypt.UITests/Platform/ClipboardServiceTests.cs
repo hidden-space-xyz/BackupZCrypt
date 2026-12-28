@@ -51,25 +51,61 @@ public sealed class ClipboardServiceTests(HeadlessSession session)
     }
 
     [Fact]
-    internal async Task SecretIsKeptOutOfTheClipboardHistoryOnWindowsOnly()
+    internal async Task SecretIsCopiedWithTheMarkersOfThePlatform()
     {
         await session.RunAsync(async () =>
         {
             using var host = TestWindow.Show(new Border(), 200, 200);
             var clipboard = await EmptyClipboardOfAsync(host.Window);
             using var service = new ClipboardService(() => clipboard, new FakeTimeProvider());
-            var exclusion = DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing");
-            DataFormat[] expected = OperatingSystem.IsWindows() ? [DataFormat.Text, exclusion] : [DataFormat.Text];
+            var markers = ClipboardService.GetSecretMarkers(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
 
             Assert.True(await service.SetSensitiveTextAsync("Quartz-Meadow-Lantern"));
 
             using var copied = await clipboard.TryGetDataAsync();
             Assert.NotNull(copied);
             var item = Assert.Single(copied.Items);
-            Assert.Equal(expected, item.Formats);
+            Assert.Equal([DataFormat.Text, .. markers.Select(marker => marker.Format)], item.Formats);
             Assert.Equal("Quartz-Meadow-Lantern", await clipboard.TryGetTextAsync());
-            Assert.Equal(OperatingSystem.IsWindows(), await clipboard.TryGetValueAsync(exclusion) is { Length: > 0 });
+
+            foreach (var (format, value) in markers)
+            {
+                Assert.Equal(value, await clipboard.TryGetValueAsync(format));
+            }
         });
+    }
+
+    [Fact]
+    internal void WindowsMarkerExcludesTheSecretFromTheClipboardHistory()
+    {
+        var (format, value) = Assert.Single(ClipboardService.GetSecretMarkers(isWindows: true, isMacOS: false));
+
+        Assert.Equal(DataFormat.CreateBytesPlatformFormat("ExcludeClipboardContentFromMonitorProcessing"), format);
+        Assert.Equal([1], value);
+    }
+
+    [Fact]
+    internal void LinuxMarkerIsThePasswordManagerHintWithTheValueSecret()
+    {
+        var (format, value) = Assert.Single(ClipboardService.GetSecretMarkers(isWindows: false, isMacOS: false));
+
+        Assert.Equal(DataFormat.CreateBytesPlatformFormat("x-kde-passwordManagerHint"), format);
+        Assert.Equal("secret"u8.ToArray(), value);
+    }
+
+    [Fact]
+    internal void MacOSMarkersAreTheConcealedAndTransientTypes()
+    {
+        DataFormat[] expected =
+        [
+            DataFormat.CreateBytesPlatformFormat("org.nspasteboard.ConcealedType"),
+            DataFormat.CreateBytesPlatformFormat("org.nspasteboard.TransientType"),
+        ];
+
+        var markers = ClipboardService.GetSecretMarkers(isWindows: false, isMacOS: true);
+
+        Assert.Equal(expected, markers.Select(marker => marker.Format));
+        Assert.All(markers, marker => Assert.Equal([1], marker.Value));
     }
 
     [Fact]

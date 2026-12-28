@@ -45,6 +45,7 @@ public sealed class MessageLocalizerTests
         [MessageCode.DamagedChunksSetAsideFormat] = [3],
         [MessageCode.ReasonIoErrorFormat] = ["The device is not ready."],
         [MessageCode.ManifestUnreadableFormat] = [Reason],
+        [MessageCode.UnknownDiskSpaceFormat] = [new ByteCount(1_048_576)],
     };
 
     /// <summary>

@@ -130,16 +130,39 @@ public sealed class CreateBackupViewTests(HeadlessSession session)
             Assert.Equal("sentinel", await page.Clipboard.TryGetTextAsync());
             page.Press(Key.X, PhysicalKey.X, RawInputModifiers.Control);
             Assert.Equal("sentinel", await page.Clipboard.TryGetTextAsync());
+            Assert.Empty(page.Services.Clipboard.Writes);
             Assert.Equal(TestPasswords.Strong, password.Text);
 
             reveal.MouseClick();
             Assert.True(page.ViewModel.RevealPassword);
             Assert.All([password, confirm], box => Assert.Equal(('\0', true), (box.PasswordChar, box.RevealPassword)));
             page.CopySelectionOf(confirm);
-            Assert.Equal(TestPasswords.Strong, await page.Clipboard.TryGetTextAsync());
+            Assert.Equal([TestPasswords.Strong], page.Services.Clipboard.Writes);
 
             reveal.MouseClick();
             Assert.All([password, confirm], box => Assert.Equal(('●', false), (box.PasswordChar, box.RevealPassword)));
+        });
+    }
+
+    [Fact]
+    internal async Task RevealedPasswordIsCopiedAndCutOnlyAsASecret()
+    {
+        await session.RunAsync(async () =>
+        {
+            using var page = await ShowAsync();
+            var password = page.Find<PasswordTextBox>("CreatePassword");
+            password.TypeText(TestPasswords.Strong);
+            page.Find<ToggleButton>("CreateRevealPassword").MouseClick();
+            await page.Clipboard.SetTextAsync("sentinel");
+
+            page.CopySelectionOf(password);
+            Assert.Equal([TestPasswords.Strong], page.Services.Clipboard.Writes);
+            Assert.Equal(TestPasswords.Strong, page.ViewModel.Password);
+
+            page.Press(Key.X, PhysicalKey.X, RawInputModifiers.Control);
+            Assert.Equal([TestPasswords.Strong, TestPasswords.Strong], page.Services.Clipboard.Writes);
+            Assert.True(string.IsNullOrEmpty(page.ViewModel.Password));
+            Assert.Equal("sentinel", await page.Clipboard.TryGetTextAsync());
         });
     }
 

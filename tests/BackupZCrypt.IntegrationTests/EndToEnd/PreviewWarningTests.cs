@@ -55,4 +55,20 @@ public sealed class PreviewWarningTests
         Assert.Equal(["LowDiskSpaceFormat(100, 14000)"], pending);
         Assert.False(Directory.Exists(workspace.RestorePath));
     }
+
+    [Fact]
+    internal async Task RestoreAsksFirstWithItsSizeWhenTheFreeSpaceCannotBeRead()
+    {
+        using var workspace = new BackupWorkspace(StubSystemStorage.WithFreeSpace(-1));
+        _ = workspace.WriteSource("a.txt", DeterministicData.CompressibleBytes(7_000, 187));
+        _ = workspace.WriteSource("b.txt", DeterministicData.CompressibleBytes(7_000, 187));
+        _ = (await workspace.CreateAsync()).Completed();
+
+        var pending = (await workspace.RestoreAsync()).PendingWarnings();
+
+        Assert.Equal(["UnknownDiskSpaceFormat(14000)"], pending);
+        Assert.False(Directory.Exists(workspace.RestorePath));
+        _ = (await workspace.RestoreAsync(workspace.RestoreRequest(proceed: true))).Completed();
+        DirectorySnapshot.AssertEquivalent(workspace.SourceSnapshot(), workspace.RestoreSnapshot());
+    }
 }

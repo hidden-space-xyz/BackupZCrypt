@@ -15,11 +15,13 @@ public interface ISystemStorageService
     public string? GetPathRoot(string fullPath);
 
     /// <summary>
-    /// Gets the number of bytes available on the drive identified by the given root.
+    /// Gets the number of bytes available where the given path is written, which its root does not tell
+    /// when a folder on the way links to another drive or share or mounts another volume. It looks for the
+    /// nearest folder that exists, so check first that the root is ready.
     /// </summary>
-    /// <param name="rootPath">The root (drive or volume) to query.</param>
-    /// <returns>The available free space in bytes, or <c>-1</c> if the drive is not ready or cannot be queried.</returns>
-    public long GetAvailableFreeSpace(string rootPath);
+    /// <param name="fullPath">The path to query, which need not exist.</param>
+    /// <returns>The available free space in bytes, or <c>-1</c> if it cannot be read.</returns>
+    public long GetAvailableFreeSpace(string fullPath);
 
     /// <summary>
     /// Determines whether the drive identified by the given root is present and ready for I/O.

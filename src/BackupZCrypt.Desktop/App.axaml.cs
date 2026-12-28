@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 
 using BackupZCrypt.Application.Settings;
 using BackupZCrypt.Composition;
+using BackupZCrypt.Desktop.Controls;
 using BackupZCrypt.Desktop.Platform;
 using BackupZCrypt.Desktop.Resources;
 using BackupZCrypt.Desktop.ViewModels;
@@ -53,6 +54,10 @@ internal sealed class App : Avalonia.Application
             {
                 DataContext = services.GetRequiredService<MainWindowViewModel>(),
             };
+            PasswordTextBox.SetSecretCopier(
+                desktop.MainWindow,
+                services.GetRequiredService<IClipboardService>().SetSensitiveTextAsync
+            );
         }
 
         base.OnFrameworkInitializationCompleted();

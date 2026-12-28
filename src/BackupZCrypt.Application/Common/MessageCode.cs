@@ -400,4 +400,22 @@ public enum MessageCode
     /// nothing about its content; formatted with the reason.
     /// </summary>
     ManifestUnreadableFormat = 99,
+
+    /// <summary>
+    /// A restore is about to write into an existing folder other users of the computer can open, and folder
+    /// permissions are not restored.
+    /// </summary>
+    DestinationOpenToOtherUsers = 100,
+
+    /// <summary>
+    /// The destination of a restore could not be read completely, so it may hold files that were not
+    /// counted and that the restore may overwrite.
+    /// </summary>
+    DestinationNotFullyRead = 101,
+
+    /// <summary>
+    /// The free space of a restore's destination could not be read, so nothing says whether the restored
+    /// files fit; formatted with their total size.
+    /// </summary>
+    UnknownDiskSpaceFormat = 102,
 }
