@@ -101,7 +101,7 @@ jobs:
           mkdir -p "staging/${name}" artifacts
           cp -R publish/. "staging/${name}/"
           cp LICENSE README.md "staging/${name}/"
-          rm -f "staging/${name}"/*.pdb
+          rm -f "staging/${name}"/*.pdb "staging/${name}"/*.xml
           if [ "$ARCHIVE" = "zip" ]; then
             (cd staging && zip -q -r -X "../artifacts/${name}.zip" "$name")
           else
